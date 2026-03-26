@@ -58,11 +58,6 @@ in
         user = "git";
         identityFile = "~/.ssh/id_rsa";
       };
-      "git.example.invalid" = {
-        hostname = "git.example.invalid";
-        user = "git";
-        identityFile = "~/.ssh/id_ed25519_work";
-      };
     };
   };
 
