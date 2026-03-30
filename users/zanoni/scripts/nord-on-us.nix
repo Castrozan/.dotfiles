@@ -1,9 +1,12 @@
 { pkgs, ... }:
 let
-  nord-on-us = pkgs.writeShellScriptBin "nord-on-us" (
-    builtins.readFile ../../../home/modules/network/scripts/nord-on-us
-  );
+  buildSetuidRootScriptWrapper = import ./build-setuid-root-script-wrapper.nix { inherit pkgs; };
 in
 {
-  environment.systemPackages = [ nord-on-us ];
+  security.wrappers.nord-on-us = {
+    source = "${buildSetuidRootScriptWrapper ../../../home/modules/network/scripts/nord-on-us}";
+    owner = "root";
+    group = "root";
+    setuid = true;
+  };
 }
