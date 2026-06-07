@@ -24,6 +24,7 @@ ppid=) printf '%s\n' "$parentProcessId" ;;
 esac
 STUB
 	chmod +x "$stubbedProcessTreeDirectory/ps"
+	sessionScriptsDirectory="$DOTFILES_SKILLS_DIRECTORY/session/scripts"
 }
 
 teardown() {
@@ -46,8 +47,8 @@ teardown() {
 	assert_script_source_matches "SIGTERM"
 }
 
-@test "walks the ancestor chain to find claude even when nested behind a shell" {
-	PATH="$stubbedProcessTreeDirectory:$PATH" \
+@test "delegates to find-claude-ancestor-pid and reports the target without killing" {
+	PATH="$stubbedProcessTreeDirectory:$sessionScriptsDirectory:$PATH" \
 		CLAUDE_EXIT_ANCESTOR_SCAN_START_PROCESS_ID=2100 \
 		run_script_under_test --print-target
 	[ "$status" -eq 0 ]
@@ -55,7 +56,7 @@ teardown() {
 }
 
 @test "fails safe when no claude process is in the ancestor chain" {
-	PATH="$stubbedProcessTreeDirectory:$PATH" \
+	PATH="$stubbedProcessTreeDirectory:$sessionScriptsDirectory:$PATH" \
 		CLAUDE_EXIT_ANCESTOR_SCAN_START_PROCESS_ID=9100 \
 		run_script_under_test --print-target
 	[ "$status" -ne 0 ]
