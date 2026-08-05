@@ -1,6 +1,6 @@
 { lib, ... }:
 let
-  privateConfigRoot = ../../../private-config;
+  privateConfigRoot = ../../../private-configuration;
   rinPrivateConfigExists = builtins.pathExists privateConfigRoot;
 in
 {
@@ -15,7 +15,7 @@ in
         lib.filesystem.listFilesRecursive (privateConfigRoot + "/machines/rin/claude")
       )
     )
-  ++ lib.optional (builtins.pathExists ../../../private-config/machines/rin/cloudflare-tunnel-connector.nix) ../../../private-config/machines/rin/cloudflare-tunnel-connector.nix;
+  ++ lib.optional (builtins.pathExists ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix) ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix;
 
   custom.cockpitSessionBridge = {
     enable = true;
