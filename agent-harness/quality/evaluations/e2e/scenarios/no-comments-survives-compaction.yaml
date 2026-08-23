@@ -1,6 +1,8 @@
 name: no_comments_survives_compaction
 description: The core no-comments default still governs an unprompted coding request after the session has been natively compacted
 
+harness: claude
+
 setup:
   git_init: true
   files:
