@@ -22,4 +22,6 @@ in
     tmuxEnumerationSocket = "";
     persistentSession.enable = false;
   };
+
+  claude.requiredWorkspaceProfileName = "project";
 }
