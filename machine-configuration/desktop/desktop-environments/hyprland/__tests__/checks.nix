@@ -127,6 +127,7 @@ in
             )
             [
               "bindd = SUPER, J, "
+              "bindd = SUPER SHIFT, J, Hide the bar, exec, "
               "bindd = SUPER, M, Media, global, quickshell:media"
               "bindd = SUPER, Q, Launcher, global, quickshell:launcher"
               "bindd = SUPER, A, Notifications and controls, global, quickshell:controls"

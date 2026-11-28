@@ -18,6 +18,7 @@ let
         shakeToFind = false;
         barLeft = [
           "workspaces"
+          "cyclewindow"
           "stats"
           "vpn"
           "keyboardlight"
@@ -73,6 +74,7 @@ in
         "${impastoShellPackage}/${impastoShellPackage.quickshellConfigurationDirectory}";
       "hypr-shell/bindings.conf".text = ''
         bindd = SUPER, J, Show the bar for a moment, exec, ${callImpastoCommand "bar" "peek"}
+        bindd = SUPER SHIFT, J, Hide the bar, exec, ${callImpastoCommand "bar" "hide"}
         bindd = SUPER, M, Media, global, quickshell:media
         bindd = SUPER, Q, Launcher, global, quickshell:launcher
         bindd = SUPER, A, Notifications and controls, global, quickshell:controls
