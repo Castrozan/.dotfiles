@@ -8,6 +8,8 @@ let
   onDemandServices = config.custom.onDemandActivation.services;
   proxyUnitName = serviceName: "${serviceName}-proxy";
   socketProxyBinary = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd";
+  wakeEndpoint = config.custom.onDemandActivation.wakeEndpoint;
+  wakeSubrequestLocation = serviceName: "/wake-on-demand/${serviceName}";
 in
 {
   options.custom.onDemandActivation.services = lib.mkOption {
@@ -43,7 +45,61 @@ in
     );
   };
 
+  options.custom.onDemandActivation.wakeEndpoint = {
+    enable = lib.mkEnableOption "an HTTP endpoint that wakes every on-demand service in the background";
+    listenPort = lib.mkOption {
+      type = lib.types.port;
+      description = "Loopback port of the wake endpoint that the tunnel connector forwards to.";
+    };
+    path = lib.mkOption {
+      type = lib.types.str;
+      default = "/stack/wake";
+      description = "Request path that wakes the services.";
+    };
+  };
+
   config = {
+    services.nginx = lib.mkIf wakeEndpoint.enable {
+      enable = true;
+      appendHttpConfig = ''
+        limit_req_zone $server_name zone=onDemandWake:1m rate=2r/s;
+      '';
+      virtualHosts.on-demand-wake = {
+        listen = [
+          {
+            addr = "127.0.0.1";
+            port = wakeEndpoint.listenPort;
+            ssl = false;
+          }
+        ];
+        locations = {
+          "= ${wakeEndpoint.path}".extraConfig = ''
+            if ($request_method != GET) { return 405; }
+            limit_req zone=onDemandWake burst=5 nodelay;
+            add_header Cache-Control "no-store" always;
+            ${lib.concatMapStringsSep "\n" (serviceName: "mirror ${wakeSubrequestLocation serviceName};") (
+              builtins.attrNames onDemandServices
+            )}
+            mirror_request_body off;
+            empty_gif;
+          '';
+        }
+        // lib.mapAttrs' (
+          serviceName: onDemandService:
+          lib.nameValuePair "= ${wakeSubrequestLocation serviceName}" {
+            proxyPass = "http://${builtins.head onDemandService.listenStreams}/";
+            extraConfig = ''
+              internal;
+              proxy_pass_request_body off;
+              proxy_set_header Content-Length "";
+              proxy_connect_timeout 60s;
+              proxy_read_timeout 60s;
+            '';
+          }
+        ) onDemandServices;
+      };
+    };
+
     systemd.sockets = lib.mapAttrs (serviceName: onDemandService: {
       description = "On-demand listener for ${serviceName}";
       wantedBy = [ "sockets.target" ];

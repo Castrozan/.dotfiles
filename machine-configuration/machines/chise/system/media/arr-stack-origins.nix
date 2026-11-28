@@ -1,6 +1,7 @@
 { lib, ... }:
 let
   chiseTailnetBindAddress = import ../../../../media/tailnet-bind-address.nix { inherit lib; };
+  stackWakeListenPort = 9447;
   arrStackCloudflareProxyApplications = [
     {
       hostname = "watch.lucaszanoni.com";
@@ -46,8 +47,17 @@ in
           hostname = "stream.lucaszanoni.com";
           localServiceUrl = "http://127.0.0.1:9446";
         }
+        {
+          hostname = "stack-wake-origin.lucaszanoni.com";
+          localServiceUrl = "http://127.0.0.1:${toString stackWakeListenPort}";
+        }
       ]
     );
+
+    onDemandActivation.wakeEndpoint = {
+      enable = true;
+      listenPort = stackWakeListenPort;
+    };
 
     arrMediaLoginRateLimitProxy = {
       enable = true;
