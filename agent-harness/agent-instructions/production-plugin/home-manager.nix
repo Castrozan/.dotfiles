@@ -14,6 +14,7 @@ let
   source = import ./. {
     inherit
       pkgs
+      inputs
       lib
       hostname
       isDarwin

@@ -1,9 +1,10 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 let
   browser = pkgs.writeShellScriptBin "chromium" ''
     printf '%s\n' "$@"
   '';
   arguments = {
+    inherit inputs;
     pkgs = pkgs // {
       chromium = browser;
     };
