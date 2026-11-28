@@ -4,9 +4,13 @@ let
   personalChromeProfileDirectoryName = "Profile 2";
   workChromeProfileDirectoryName = "Profile 1";
 
+  chromeExperimentFlags = import ./chrome-experiment-flags.nix;
+
   chromeGlobalLauncherScript = ''
     exec /usr/bin/open --new -a "Google Chrome" --args \
       --user-data-dir="$HOME/${chromeGlobalUserDataDirectoryRelativeToHome}" \
+      --enable-features=${pkgs.lib.concatStringsSep "," chromeExperimentFlags.enabledFeatures} \
+      ${pkgs.lib.concatStringsSep " " chromeExperimentFlags.commandLineSwitches} \
       "$@"
   '';
 
