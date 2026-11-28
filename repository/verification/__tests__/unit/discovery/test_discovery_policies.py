@@ -5,16 +5,12 @@ import shutil
 import subprocess
 
 HARNESS_TESTS_ROOT = pathlib.Path(__file__).resolve().parents[3]
-DISCOVERY_LIBRARY = HARNESS_TESTS_ROOT / "runner" / "discovery.sh"
-LINUX_ONLY_TEST_ROOTS_FILE = HARNESS_TESTS_ROOT / "runner" / "linux-only-test-roots.txt"
-DARWIN_ONLY_TEST_ROOTS_FILE = (
-    HARNESS_TESTS_ROOT / "runner" / "darwin-only-test-roots.txt"
-)
+RUNNER_DIRECTORY = HARNESS_TESTS_ROOT / "runner"
 
 UNIT_TIER_TEST_PATTERN = "*/__tests__/unit/test_*.py"
 
-LINUX_ONLY_CAPABILITY = LINUX_ONLY_TEST_ROOTS_FILE.read_text().split()[0]
-DARWIN_ONLY_CAPABILITY = DARWIN_ONLY_TEST_ROOTS_FILE.read_text().split()[0]
+LINUX_ONLY_CAPABILITY = "machine-configuration/linux_only_capability"
+DARWIN_ONLY_CAPABILITY = "machine-configuration/darwin_only_capability"
 SHARED_CAPABILITY_MODULE = "machine-configuration/included_capability"
 AGENT_HARNESS_MODULE = "agent-harness/included_harness"
 PRUNED_MODULES = (
@@ -52,9 +48,24 @@ def _relative_planted_test(module_directory):
 
 
 def _discover_with_policy(fake_repository_root, discovery_policy):
+    runner_directory = fake_repository_root / "runner"
+    runner_directory.mkdir()
+    discovery_library = runner_directory / "discovery.sh"
+    shutil.copyfile(RUNNER_DIRECTORY / discovery_library.name, discovery_library)
+    platform_roots_library = "foreign-platform-test-roots.sh"
+    shutil.copyfile(
+        RUNNER_DIRECTORY / platform_roots_library,
+        runner_directory / platform_roots_library,
+    )
+    (runner_directory / "linux-only-test-roots.txt").write_text(
+        f"{LINUX_ONLY_CAPABILITY}\n"
+    )
+    (runner_directory / "darwin-only-test-roots.txt").write_text(
+        f"{DARWIN_ONLY_CAPABILITY}\n"
+    )
     bash_executable = shutil.which("bash") or "/bin/bash"
     shell_program = (
-        f"source {DISCOVERY_LIBRARY}\n"
+        f'source "{discovery_library}"\n'
         f'_discover_test_files "{discovery_policy}" "{UNIT_TIER_TEST_PATTERN}"\n'
     )
     completed = subprocess.run(
