@@ -39,7 +39,7 @@ in
             }
           );
 
-      applyChromeGlobalPersonalProfileDistinctiveIcon =
+      applyChromeGlobalProfileIdentities =
         config.lib.dag.entryAfter
           [
             "writeBoundary"
@@ -48,8 +48,8 @@ in
             chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
               browserDisplayProcessName = "Google Chrome";
               browserUserDataDirectoryRelativeToHome = ".config/chrome-global";
-              preferencesOverridesJsonFile = ./program-configuration/local-state-personal-profile-overrides.json;
-              sentinelBasename = "chrome-global-personal-profile-icon-applied";
+              preferencesOverridesJsonFile = ./program-configuration/local-state-profile-identity-overrides.json;
+              sentinelBasename = "chrome-global-profile-identities-applied";
               targetFileRelativeToUserDataDirectory = "Local State";
             }
           );
