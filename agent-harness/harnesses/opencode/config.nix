@@ -1,6 +1,7 @@
 {
   pkgs,
   config,
+  inputs,
   lib,
   ...
 }:
@@ -20,7 +21,7 @@ let
   opencodePythonLspEnvironment =
     import ../../../machine-configuration/development/testing/python-test-environment.nix
       {
-        inherit pkgs;
+        inherit pkgs inputs;
       };
 
   fullAccessPermissions = [
