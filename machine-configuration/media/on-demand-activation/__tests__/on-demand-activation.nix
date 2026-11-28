@@ -63,6 +63,19 @@ let
       backendService = "arr-stack-on-demand-suwayomi";
     };
   };
+  wakeEndpoint = chiseConfiguration.custom.onDemandActivation.wakeEndpoint;
+  wakeVirtualHost = chiseConfiguration.services.nginx.virtualHosts.on-demand-wake;
+  wakeEntryLocation = wakeVirtualHost.locations."= ${wakeEndpoint.path}";
+  wakeSubrequestMirrorsEveryService = builtins.all (
+    name:
+    let
+      subrequest = wakeVirtualHost.locations."= /wake-on-demand/${name}";
+    in
+    lib.hasInfix "mirror /wake-on-demand/${name};" wakeEntryLocation.extraConfig
+    && subrequest.proxyPass == "http://${builtins.head onDemandServices.${name}.listenStreams}/"
+    && lib.hasInfix "internal;" subrequest.extraConfig
+    && lib.hasInfix "proxy_pass_request_body off;" subrequest.extraConfig
+  ) onDemandServiceNames;
   readinessGateMatches =
     healthUrl: unit:
     unit.serviceConfig.Type == "exec"
@@ -99,4 +112,32 @@ in
         && readinessGateMatches "http://127.0.0.1:21470/" chiseSystemd.services.stremio-streaming-server
       )
       "the Stremio backends must start on demand and report started only after their loopback health endpoint answers, so the socket proxy never forwards to a half-started server";
+
+  chise-on-demand-wake-endpoint-mirrors-every-service-from-loopback-only =
+    mkEvalCheck "chise-on-demand-wake-endpoint-mirrors-every-service-from-loopback-only"
+      (
+        wakeEndpoint.enable
+        && wakeEndpoint.path == "/stack/wake"
+        &&
+          wakeVirtualHost.listen == [
+            {
+              addr = "127.0.0.1";
+              port = wakeEndpoint.listenPort;
+              ssl = false;
+            }
+          ]
+        && wakeSubrequestMirrorsEveryService
+        && lib.hasInfix "if ($request_method != GET) { return 405; }" wakeEntryLocation.extraConfig
+        && lib.hasInfix "limit_req zone=onDemandWake" wakeEntryLocation.extraConfig
+        && lib.hasInfix "empty_gif;" wakeEntryLocation.extraConfig
+      )
+      "the wake endpoint must listen on loopback only, answer GET with an immediate empty response, rate limit, and mirror one body-less request to the public socket of every on-demand service";
+
+  chise-on-demand-wake-endpoint-is-reachable-through-the-tunnel =
+    mkEvalCheck "chise-on-demand-wake-endpoint-is-reachable-through-the-tunnel"
+      (builtins.elem {
+        hostname = "stack-wake-origin.lucaszanoni.com";
+        localServiceUrl = "http://127.0.0.1:${toString wakeEndpoint.listenPort}";
+      } chiseConfiguration.custom.cloudflareTunnelConnector.ingress)
+      "the tunnel connector must forward the wake origin hostname to the loopback wake endpoint";
 }
