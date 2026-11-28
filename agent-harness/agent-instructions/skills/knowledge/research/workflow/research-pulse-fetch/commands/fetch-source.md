@@ -1,1 +1,0 @@
-$INPUTS.source_prompt

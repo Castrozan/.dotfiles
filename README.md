@@ -68,6 +68,7 @@ This is a personal configuration, not an installer. The host declarations, hardw
 ```sh
 git clone https://github.com/Castrozan/.dotfiles.git
 cd .dotfiles
+git submodule update --init -- agent-harness
 ```
 
 For a new machine, adapt a [host configuration](machine-configuration/machines) and register it in the [host outputs](repository/flake-assembly/outputs.nix). Review the [private dependencies](repository/flake-assembly/dependencies/flake.nix) and [private submodule](.gitmodules): a public clone does not grant access to either private repository.

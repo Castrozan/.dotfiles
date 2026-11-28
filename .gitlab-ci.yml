@@ -8,6 +8,8 @@ agent-forge:
     - saas-linux-small-amd64
   variables:
     NIX_CONFIG: "experimental-features = nix-command flakes"
+    GIT_SUBMODULE_STRATEGY: normal
+    GIT_SUBMODULE_PATHS: agent-harness
   script:
     - validation_status=0
     - >-

@@ -36,21 +36,40 @@ class BaselineDrift:
     recorded_line_count: int | None
 
 
-def list_repository_file_paths() -> list[Path]:
-    completed_process = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+def git_file_listing(directory: Path, *arguments: str) -> bytes:
+    return subprocess.run(
+        ["git", "ls-files", "-z", *arguments],
         check=True,
         capture_output=True,
-        cwd=REPOSITORY_ROOT,
+        cwd=directory,
+    ).stdout
+
+
+def list_repository_file_paths() -> list[Path]:
+    public_paths = ("--", ".", ":(exclude)private-configuration")
+    tracked = git_file_listing(REPOSITORY_ROOT, "--recurse-submodules", *public_paths)
+    untracked_options = ("--others", "--exclude-standard")
+    untracked = git_file_listing(REPOSITORY_ROOT, *untracked_options, *public_paths)
+    repository_file_paths = {
+        REPOSITORY_ROOT / os.fsdecode(relative_path)
+        for relative_path in (tracked + untracked).split(b"\0")
+        if relative_path
+    }
+
+    agent_harness = REPOSITORY_ROOT / "agent-harness"
+    agent_harness_index = git_file_listing(
+        REPOSITORY_ROOT, "--stage", "--", "agent-harness"
     )
-    repository_file_paths = []
-    for relative_path_bytes in completed_process.stdout.split(b"\0"):
-        if not relative_path_bytes:
-            continue
-        absolute_path = REPOSITORY_ROOT / os.fsdecode(relative_path_bytes)
-        if absolute_path.is_file():
-            repository_file_paths.append(absolute_path)
-    return repository_file_paths
+    if agent_harness_index.startswith(b"160000 ") and (agent_harness / ".git").exists():
+        repository_file_paths.update(
+            agent_harness / os.fsdecode(relative_path)
+            for relative_path in git_file_listing(
+                agent_harness, *untracked_options
+            ).split(b"\0")
+            if relative_path
+        )
+
+    return sorted(path for path in repository_file_paths if path.is_file())
 
 
 def line_count_per_over_limit_file() -> dict[str, int]:

@@ -12,7 +12,15 @@ GIT_TIMEOUT_SECONDS = 10
 
 def tracked_files(repository):
     listing = subprocess.run(
-        ["git", "ls-files", "-z", "--", ".", ":!private-configuration"],
+        [
+            "git",
+            "ls-files",
+            "--recurse-submodules",
+            "-z",
+            "--",
+            ".",
+            ":(exclude)private-configuration",
+        ],
         cwd=repository,
         check=True,
         capture_output=True,
