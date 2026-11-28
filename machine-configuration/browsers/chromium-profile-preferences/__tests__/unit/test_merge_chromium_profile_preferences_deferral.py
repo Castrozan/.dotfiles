@@ -85,7 +85,7 @@ def test_merge_targets_local_state_and_preserves_unrelated_keys_when_target_is_o
     overrides_path = tmp_path / "overrides.json"
     _write_json(
         overrides_path,
-        {"profile": {"info_cache": {"Profile 2": {"avatar_icon": "distinctive"}}}},
+        {"profile": {"info_cache": {"Personal": {"avatar_icon": "distinctive"}}}},
     )
     browser_user_data_directory = tmp_path / "chrome-global"
     local_state_path = browser_user_data_directory / "Local State"
@@ -96,7 +96,7 @@ def test_merge_targets_local_state_and_preserves_unrelated_keys_when_target_is_o
         local_state_path,
         {
             "browser": {"last_version": "137"},
-            "profile": {"info_cache": {"Profile 1": {"avatar_icon": "work"}}},
+            "profile": {"info_cache": {"Work": {"avatar_icon": "work"}}},
         },
     )
     monkeypatch.setattr(
@@ -117,8 +117,8 @@ def test_merge_targets_local_state_and_preserves_unrelated_keys_when_target_is_o
     with local_state_path.open() as merged_local_state_file:
         merged = json.load(merged_local_state_file)
     assert merged["browser"] == {"last_version": "137"}
-    assert merged["profile"]["info_cache"]["Profile 1"] == {"avatar_icon": "work"}
-    assert merged["profile"]["info_cache"]["Profile 2"] == {
+    assert merged["profile"]["info_cache"]["Work"] == {"avatar_icon": "work"}
+    assert merged["profile"]["info_cache"]["Personal"] == {
         "avatar_icon": "distinctive"
     }
 

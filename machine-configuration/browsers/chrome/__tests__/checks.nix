@@ -27,7 +27,7 @@ let
 
   chromePersonalProfileLauncherDelegatesToChromeGlobal = lib.hasInfix "/bin/summon-chrome-global" chromeGlobalLauncher.chromePersonalProfileLauncherScript;
 
-  chromePersonalProfileLauncherTargetsPersonalProfileDirectory = lib.hasInfix ''--profile-directory="Profile 2"'' chromeGlobalLauncher.chromePersonalProfileLauncherScript;
+  chromePersonalProfileLauncherTargetsPersonalProfileDirectory = lib.hasInfix ''--profile-directory="Personal"'' chromeGlobalLauncher.chromePersonalProfileLauncherScript;
 
   chromePersonalProfileLauncherHasNoRemoteDebuggingFlag =
     !lib.hasInfix "--remote-debugging-port" chromeGlobalLauncher.chromePersonalProfileLauncherScript;
@@ -38,7 +38,7 @@ let
 
   chromeWorkProfileLauncherDelegatesToChromeGlobal = lib.hasInfix "/bin/summon-chrome-global" chromeGlobalLauncher.chromeWorkProfileLauncherScript;
 
-  chromeWorkProfileLauncherTargetsWorkProfileDirectory = lib.hasInfix ''--profile-directory="Profile 1"'' chromeGlobalLauncher.chromeWorkProfileLauncherScript;
+  chromeWorkProfileLauncherTargetsWorkProfileDirectory = lib.hasInfix ''--profile-directory="Work"'' chromeGlobalLauncher.chromeWorkProfileLauncherScript;
 
   chromeWorkProfileLauncherHasNoRemoteDebuggingFlag =
     !lib.hasInfix "--remote-debugging-port" chromeGlobalLauncher.chromeWorkProfileLauncherScript;
@@ -71,7 +71,7 @@ in
   domain-desktop-chrome-personal-profile-launcher-targets-personal-profile-directory =
     mkEvalCheck "domain-desktop-chrome-personal-profile-launcher-targets-personal-profile-directory"
       chromePersonalProfileLauncherTargetsPersonalProfileDirectory
-      "summon-chrome-personal-profile must pass --profile-directory=\"Profile 2\" so the Cmd+B summon opens the personal profile window, not the work profile";
+      "summon-chrome-personal-profile must pass --profile-directory=\"Personal\" so the Cmd+B summon opens the personal profile window, not the work profile";
 
   domain-desktop-chrome-personal-profile-launcher-no-remote-debugging-flag =
     mkEvalCheck "domain-desktop-chrome-personal-profile-launcher-no-remote-debugging-flag"
@@ -91,7 +91,7 @@ in
   domain-desktop-chrome-work-profile-launcher-targets-work-profile-directory =
     mkEvalCheck "domain-desktop-chrome-work-profile-launcher-targets-work-profile-directory"
       chromeWorkProfileLauncherTargetsWorkProfileDirectory
-      "summon-chrome-work-profile must pass --profile-directory=\"Profile 1\" so the Cmd+C summon opens the work profile window, not the personal profile";
+      "summon-chrome-work-profile must pass --profile-directory=\"Work\" so the Cmd+C summon opens the work profile window, not the personal profile";
 
   domain-desktop-chrome-work-profile-launcher-no-remote-debugging-flag =
     mkEvalCheck "domain-desktop-chrome-work-profile-launcher-no-remote-debugging-flag"
@@ -123,7 +123,7 @@ in
     helpers
     ;
 }
-// import ./home-manager/checks/personal-profile-icon-checks.nix {
+// import ./home-manager/checks/profile-identity-checks.nix {
   inherit
     pkgs
     lib
