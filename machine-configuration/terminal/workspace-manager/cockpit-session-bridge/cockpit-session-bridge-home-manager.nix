@@ -16,7 +16,7 @@ let
 
   pythonWithWebsockets = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.websockets ]);
 
-  cockpitSessionBridgePackage = ./scripts/cockpit_session_bridge;
+  cockpitSessionBridgePackage = inputs.cockpit-session-bridge + "/scripts/cockpit_session_bridge";
 
   tmuxTemporaryDirectory = "/tmp";
 

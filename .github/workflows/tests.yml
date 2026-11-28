@@ -82,6 +82,8 @@ jobs:
         uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
       - name: Run Swift tests with native coverage
         run: |
+          WORKSPACE_WINDOW_SWITCHER_SOURCE=$(nix eval --raw --impure --expr '(builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.workspace-window-switcher.outPath')
+          export WORKSPACE_WINDOW_SWITCHER_SOURCE
           nix shell --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in pkgs.python312.withPackages (packages: [ packages.coverage ])' --command bash -e -c '
             mkdir -p .coverage-reports
             python3 -m coverage run --rcfile=repository/verification/cover/coverage.ini repository/verification/cover/swift-coverage.py

@@ -47,6 +47,26 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    a2a-client = {
+      url = "github:Castrozan/a2a/61104a66d0feec7c0c10dfb0e4b57f9b603abc43";
+      flake = false;
+    };
+
+    cockpit-session-bridge = {
+      url = "github:Castrozan/cockpit-session-bridge/52936ce427ede179715f3e5ebcb2283d44672d59";
+      flake = false;
+    };
+
+    quickshell-workspace-tools = {
+      url = "github:Castrozan/quickshell-workspace-tools/83304727985fab09cb4b4a687e315a1b815275c8";
+      flake = false;
+    };
+
+    workspace-window-switcher = {
+      url = "github:Castrozan/workspace-window-switcher/fa3313b55b70d54318635b931a1dc61c77ccf0aa";
+      flake = false;
+    };
+
     home-assistant.url = "github:Castrozan/home-assistant/4118267d43166a5b52d0836b72a9e93ab82cab5a";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 

@@ -1,5 +1,8 @@
-{ pkgs }:
-pkgs.writeShellScriptBin "a2a" ''
-  export PYTHONPATH=${./scripts}:${../../servants}:${../../hooks/runtime/common}
-  exec ${pkgs.python312}/bin/python3 -m a2a_cli "$@"
-''
+{ pkgs, inputs }:
+import (inputs.a2a-client + "/a2a-client-package.nix") {
+  inherit pkgs;
+  identityPythonPaths = [
+    ../../servants
+    ../../hooks/runtime/common
+  ];
+}

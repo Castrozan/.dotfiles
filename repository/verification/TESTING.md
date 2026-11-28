@@ -61,7 +61,7 @@ number, because a wrong count reads exactly like a right one.
 | Tier                    | Content                                                                                                                                                                                             | Flag                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Map                     | prints the discovered suite tree, runs nothing                                                                                                                                                      | `--map`                                    |
-| Quick                   | line counts + `unit/` bats + `unit/` pytest + qml + qmllint + lua                                                                                                                                   | `--quick` (default)                        |
+| Quick                   | line counts + `unit/` bats + `unit/` pytest + qml + lua                                                                                                                                   | `--quick` (default)                        |
 | Nix                     | quick + every flake check attribute, built (`*/__tests__/checks.nix`)                                                                                                                               | `--nix`                                    |
 | Integration (scripts)   | `integration/` bats + `integration/` pytest                                                                                                                                                         | `--integration-scripts` (alias `--docker`) |
 | Runtime / e2e (scripts) | `e2e/` bats + `e2e/` pytest                                                                                                                                                                         | `--runtime`                                |
@@ -73,10 +73,10 @@ Additional modes: `--all` runs quick + nix + integration-scripts. `--coverage`
 runs the `machine-configuration` `unit/` bats through kcov.
 
 `--ci` is its own tier list, not the quick tier with skips. It drops pytest, qml,
-qmllint and lua, and adds `integration/` bats, the flake checks, and the rebuild and
+and lua, and adds `integration/` bats, the flake checks, and the rebuild and
 desktop baseline checks. Nothing it drops goes unrun: `.github/workflows/tests.yml`
-runs pytest, the qml suites, qmllint (with `QMLLINT_REQUIRED` set, so the lint is
-mandatory there) and lua in a second job.
+runs pytest, the pinned Quickshell QML suites, and Lua. The
+[Quickshell workspace tools repository](https://github.com/Castrozan/quickshell-workspace-tools) owns QML lint.
 
 ## Run
 
@@ -103,8 +103,7 @@ pytest machine-configuration/development/testing/__tests__/unit/test_dotfiles_pe
 Missing tools do not all fail the same way. Absent bats, nix, kcov or python3 make
 their check print a warning and skip. Absent pytest is a failure whenever python test
 files were collected: the runner refuses to skip silently and hand back a green run
-that inspected nothing. Absent qmllint or quickshell skip too, unless
-`QMLLINT_REQUIRED` is set. Docker is not detected by the runner at all — the
+that inspected nothing. Docker is not detected by the runner at all — the
 docker-backed tests skip themselves through
 `repository/verification/helpers/docker-container-assertions.bash`. The `--integration` and
 `--e2e` tiers run real agent sessions inside a `bwrap` sandbox that exists only on Linux, so

@@ -17,7 +17,7 @@ let
 in
 {
   xdg.configFile."quickshell/overview" = {
-    source = ./program-configuration;
+    source = inputs.quickshell-workspace-tools + "/overview";
     recursive = true;
   };
 
