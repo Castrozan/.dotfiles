@@ -109,6 +109,7 @@ in
       (
         lib.hasInfix "g0ldyy/comet@sha256:dca62133336e02784d02aaad861381820674d1c8e3e98a03797610b81ee4defe" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--network host" cometUnit.serviceConfig.ExecStart
+        && lib.hasInfix "--env PYTHONPYCACHEPREFIX=/app/data/pycache" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--dns 127.0.0.53" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--env FASTAPI_HOST=127.0.0.1" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--env FASTAPI_PORT=43224" cometUnit.serviceConfig.ExecStart
