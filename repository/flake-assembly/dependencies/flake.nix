@@ -92,7 +92,7 @@
     install-nothing.inputs.nixpkgs.follows = "nixpkgs";
     lazygit.url = "github:Castrozan/lazygit";
     lazygit.inputs.nixpkgs.follows = "nixpkgs";
-    impasto.url = "github:Castrozan/impasto/670f0d206bae8085165860502431922d5595f0c6";
+    impasto.url = "github:Castrozan/impasto/fe359c4d646b24de7491e0e4354bc2b5753db3ec";
     impasto.inputs.nixpkgs.follows = "nixpkgs-unstable";
     viu.url = "github:viu-media/viu";
     viu.inputs.nixpkgs.follows = "nixpkgs";
