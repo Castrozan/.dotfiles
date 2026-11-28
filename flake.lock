@@ -1496,17 +1496,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795883595,
-        "narHash": "sha256-HEuqYs5hgOD7FSC9CGKRSN1/0d8SitwWRX5DQ0kKFuU=",
+        "lastModified": 1795885110,
+        "narHash": "sha256-xSJNDqNzu7nhhF2TB18ljvM4QEwPQtfR15TXs88heTg=",
         "owner": "Castrozan",
         "repo": "impasto",
-        "rev": "fe359c4d646b24de7491e0e4354bc2b5753db3ec",
+        "rev": "9b3c11592e2f91daee8fc6796a99d8071233d9e4",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "impasto",
-        "rev": "fe359c4d646b24de7491e0e4354bc2b5753db3ec",
+        "rev": "9b3c11592e2f91daee8fc6796a99d8071233d9e4",
         "type": "github"
       }
     },
