@@ -24,58 +24,60 @@ in
     '';
   };
 
-  config.networking.firewall.interfaces.docker0.allowedTCPPorts = [
-    11470
-    43212
-  ];
-
-  config.systemd.services.stremio-streaming-server = {
-    description = "Private Stremio torrent streaming server";
-    after = [
-      "docker.service"
-      "network-online.target"
-      "tailscaled.service"
+  config = {
+    networking.firewall.interfaces.docker0.allowedTCPPorts = [
+      11470
+      43212
     ];
-    wants = [ "network-online.target" ];
-    requires = [ "docker.service" ];
-    unitConfig.RequiresMountsFor = [ streamCacheDirectory ];
 
-    serviceConfig = {
-      ExecStartPre = [ "-${pkgs.docker}/bin/docker rm --force ${containerName}" ];
-      ExecStart = lib.concatStringsSep " " [
-        "${pkgs.docker}/bin/docker run"
-        "--rm"
-        "--name ${containerName}"
-        "--cgroup-parent media-containers.slice"
-        "--memory 512m"
-        "--dns 1.1.1.1"
-        "--dns 8.8.8.8"
-        ''--health-cmd "curl -fsS http://127.0.0.1:11470/"''
-        "--health-interval 30s"
-        "--health-timeout 5s"
-        "--health-start-period 60s"
-        "--health-retries 3"
-        "--env NO_CORS=1"
-        "--env CASTING_DISABLED=1"
-        "--publish 127.0.0.1:21470:11470"
-        "--volume ${stateDirectory}:/root/.stremio-server"
-        "--volume ${streamCacheDirectory}:/root/.stremio-server/stremio-cache"
-        image
+    systemd.services.stremio-streaming-server = {
+      description = "Private Stremio torrent streaming server";
+      after = [
+        "docker.service"
+        "network-online.target"
+        "tailscaled.service"
       ];
-      ExecStartPost = "${pkgs.curl}/bin/curl --fail --silent --retry 120 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:21470/";
-      ExecStop = "-${pkgs.docker}/bin/docker stop --time 20 ${containerName}";
-      Restart = "on-failure";
-      RestartSec = "5s";
-      StateDirectory = "stremio-streaming-server";
-      TimeoutStartSec = "330s";
-      TimeoutStopSec = "30s";
-      Type = "exec";
-    };
-  };
+      wants = [ "network-online.target" ];
+      requires = [ "docker.service" ];
+      unitConfig.RequiresMountsFor = [ streamCacheDirectory ];
 
-  config.custom.onDemandActivation.services.stremio-streaming-server = {
-    listenStreams = [ "${tailnetBindAddress}:11470" ];
-    backendAddress = "127.0.0.1:21470";
-    backendService = "stremio-streaming-server";
+      serviceConfig = {
+        ExecStartPre = [ "-${pkgs.docker}/bin/docker rm --force ${containerName}" ];
+        ExecStart = lib.concatStringsSep " " [
+          "${pkgs.docker}/bin/docker run"
+          "--rm"
+          "--name ${containerName}"
+          "--cgroup-parent media-containers.slice"
+          "--memory 512m"
+          "--dns 1.1.1.1"
+          "--dns 8.8.8.8"
+          ''--health-cmd "curl -fsS http://127.0.0.1:11470/"''
+          "--health-interval 30s"
+          "--health-timeout 5s"
+          "--health-start-period 60s"
+          "--health-retries 3"
+          "--env NO_CORS=1"
+          "--env CASTING_DISABLED=1"
+          "--publish 127.0.0.1:21470:11470"
+          "--volume ${stateDirectory}:/root/.stremio-server"
+          "--volume ${streamCacheDirectory}:/root/.stremio-server/stremio-cache"
+          image
+        ];
+        ExecStartPost = "${pkgs.curl}/bin/curl --fail --silent --retry 120 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:21470/";
+        ExecStop = "-${pkgs.docker}/bin/docker stop --time 20 ${containerName}";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        StateDirectory = "stremio-streaming-server";
+        TimeoutStartSec = "330s";
+        TimeoutStopSec = "30s";
+        Type = "exec";
+      };
+    };
+
+    custom.onDemandActivation.services.stremio-streaming-server = {
+      listenStreams = [ "${tailnetBindAddress}:11470" ];
+      backendAddress = "127.0.0.1:21470";
+      backendService = "stremio-streaming-server";
+    };
   };
 }
