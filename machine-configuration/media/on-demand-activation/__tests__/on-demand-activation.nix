@@ -118,14 +118,10 @@ in
       (
         wakeEndpoint.enable
         && wakeEndpoint.path == "/stack/wake/"
-        &&
-          wakeVirtualHost.listen == [
-            {
-              addr = "127.0.0.1";
-              port = wakeEndpoint.listenPort;
-              ssl = false;
-            }
-          ]
+        && builtins.length wakeVirtualHost.listen == 1
+        && builtins.all (
+          listener: listener.addr == "127.0.0.1" && listener.port == wakeEndpoint.listenPort && !listener.ssl
+        ) wakeVirtualHost.listen
         && wakeVirtualHost.locations."/".return == "404"
         && wakeSubrequestMirrorsEveryService
         && lib.hasInfix "if ($request_method != GET) { return 405; }" wakeEntryLocation.extraConfig
