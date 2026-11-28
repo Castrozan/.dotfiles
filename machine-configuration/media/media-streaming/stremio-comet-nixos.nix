@@ -8,7 +8,9 @@ let
   containerName = "stremio-comet";
   image = "g0ldyy/comet@sha256:dca62133336e02784d02aaad861381820674d1c8e3e98a03797610b81ee4defe";
   tailnetBindAddress = import ../tailnet-bind-address.nix { inherit lib; };
-  port = "43214";
+  publicPort = "43214";
+  backendHost = "127.0.0.1";
+  backendPort = "43224";
   runtimeEnvironmentFile = "/run/stremio-comet/prowlarr.env";
   prowlarrConfigFile = "${config.users.users.zanoni.home}/arr-stack/config/prowlarr/config.xml";
   environmentWriter = ./scripts/stremio_comet_environment.py;
@@ -23,7 +25,6 @@ in
     ];
     wants = [ "network-online.target" ];
     requires = [ "docker.service" ];
-    wantedBy = [ "multi-user.target" ];
 
     serviceConfig = {
       ExecStartPre = [
@@ -44,7 +45,7 @@ in
         "--memory 1g"
         "--cpus 2"
         "--pids-limit 256"
-        "--health-cmd \"python -c \\\"import urllib.request; urllib.request.urlopen('http://${tailnetBindAddress}:${port}/health', timeout=5)\\\"\""
+        "--health-cmd \"python -c \\\"import urllib.request; urllib.request.urlopen('http://${backendHost}:${backendPort}/health', timeout=5)\\\"\""
         "--health-interval 30s"
         "--health-timeout 5s"
         "--health-start-period 90s"
@@ -55,8 +56,8 @@ in
         "--env DATABASE_TYPE=sqlite"
         "--env DATABASE_PATH=data/comet.db"
         "--env DATABASE_STARTUP_CLEANUP_INTERVAL=86400"
-        "--env FASTAPI_HOST=${tailnetBindAddress}"
-        "--env FASTAPI_PORT=${port}"
+        "--env FASTAPI_HOST=${backendHost}"
+        "--env FASTAPI_PORT=${backendPort}"
         "--env FASTAPI_WORKERS=1"
         "--env EXECUTOR_MAX_WORKERS=1"
         "--env SCRAPE_PROWLARR=live"
@@ -76,15 +77,23 @@ in
         "--env REMOVE_ADULT_CONTENT=True"
         image
       ];
+      ExecStartPost = "${pkgs.curl}/bin/curl --fail --silent --retry 120 --retry-all-errors --retry-delay 1 --max-time 3 http://${backendHost}:${backendPort}/health";
       ExecStop = "-${pkgs.docker}/bin/docker stop --time 20 ${containerName}";
-      Restart = "always";
+      Restart = "on-failure";
       RestartSec = "5s";
       RuntimeDirectory = "stremio-comet";
       RuntimeDirectoryMode = "0700";
       StateDirectory = "stremio-comet";
       StateDirectoryMode = "0700";
-      TimeoutStartSec = 0;
+      TimeoutStartSec = "330s";
       TimeoutStopSec = "30s";
+      Type = "exec";
     };
+  };
+
+  custom.onDemandActivation.services.stremio-comet = {
+    listenStreams = [ "${tailnetBindAddress}:${publicPort}" ];
+    backendAddress = "${backendHost}:${backendPort}";
+    backendService = "stremio-comet";
   };
 }

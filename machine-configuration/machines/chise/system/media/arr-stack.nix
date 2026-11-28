@@ -10,6 +10,13 @@ let
     file = config.age.secrets.${name}.path;
     source = config.age.secrets.${name}.file;
   };
+  suwayomiOnDemandFrontEnd = {
+    composeServices = [
+      "flaresolverr"
+      "suwayomi"
+    ];
+    backendPort = 24567;
+  };
 in
 {
   imports = [
@@ -61,6 +68,7 @@ in
       audiobookshelfPassword = secret "arr-audiobookshelf-password";
       readmeabookPassword = secret "arr-readmeabook-password";
     };
+    onDemandFrontEnds.suwayomi = suwayomiOnDemandFrontEnd;
   };
 
   networking.hosts = lib.optionalAttrs (bindAddress != "127.0.0.1") {
@@ -68,4 +76,10 @@ in
   };
 
   custom.stremioStreamingServer.streamCacheDirectory = "${config.services.arrStack.directory}/data/stremio-cache";
+
+  custom.onDemandActivation.services.suwayomi = {
+    listenStreams = [ "${bindAddress}:4567" ];
+    backendAddress = "127.0.0.1:${toString suwayomiOnDemandFrontEnd.backendPort}";
+    backendService = "arr-stack-on-demand-suwayomi";
+  };
 }

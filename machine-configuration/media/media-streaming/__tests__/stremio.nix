@@ -110,12 +110,13 @@ in
         lib.hasInfix "g0ldyy/comet@sha256:dca62133336e02784d02aaad861381820674d1c8e3e98a03797610b81ee4defe" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--network host" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--dns 127.0.0.53" cometUnit.serviceConfig.ExecStart
-        && lib.hasInfix "--env FASTAPI_HOST=${tailnetBindAddress}" cometUnit.serviceConfig.ExecStart
+        && lib.hasInfix "--env FASTAPI_HOST=127.0.0.1" cometUnit.serviceConfig.ExecStart
+        && lib.hasInfix "--env FASTAPI_PORT=43224" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--memory 1g" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--cgroup-parent media-containers.slice" cometUnit.serviceConfig.ExecStart
         && !(lib.hasInfix "--memory-swap" cometUnit.serviceConfig.ExecStart)
         && lib.hasInfix "--cpus 2" cometUnit.serviceConfig.ExecStart
-        && lib.hasInfix "urllib.request.urlopen('http://${tailnetBindAddress}:43214/health', timeout=5)" cometUnit.serviceConfig.ExecStart
+        && lib.hasInfix "urllib.request.urlopen('http://127.0.0.1:43224/health', timeout=5)" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--health-start-period 90s" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--env INDEXER_MANAGER_TIMEOUT=15" cometUnit.serviceConfig.ExecStart
         && lib.hasInfix "--env GET_TORRENT_TIMEOUT=10" cometUnit.serviceConfig.ExecStart
@@ -128,9 +129,9 @@ in
         && lib.hasInfix "PROWLARR_API_KEY" cometEnvironmentSource
         && !(lib.hasInfix "PROWLARR_API_KEY=" cometUnit.serviceConfig.ExecStart)
         && !(lib.hasInfix "PUBLIC_BASE_URL=" cometUnit.serviceConfig.ExecStart)
-        && cometUnit.wantedBy == [ "multi-user.target" ]
+        && !(cometUnit ? wantedBy)
       )
-      "Comet must be digest-pinned, tailnet-bound, resource-bounded and receive the live Prowlarr key outside the Nix store";
+      "Comet must be digest-pinned, bound to loopback behind its socket activation, resource-bounded and receive the live Prowlarr key outside the Nix store";
 
   chise-stremio-public-origin-rewrites-hls-media-url =
     mkEvalCheck "chise-stremio-public-origin-rewrites-hls-media-url"
@@ -158,16 +159,16 @@ in
       (
         lib.hasInfix "stremio/server:v4.21.1@sha256:3dc145603defba397467b2a2aa2354be2da1f86585d4ab825a70bd72782f2ef4" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--publish " streamingUnit.serviceConfig.ExecStart
-        && lib.hasInfix ":11470:11470" streamingUnit.serviceConfig.ExecStart
+        && lib.hasInfix "--publish 127.0.0.1:21470:11470" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--cgroup-parent media-containers.slice" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--memory 512m" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--health-cmd \"curl -fsS http://127.0.0.1:11470/\"" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--dns 1.1.1.1" streamingUnit.serviceConfig.ExecStart
         && lib.hasInfix "--dns 8.8.8.8" streamingUnit.serviceConfig.ExecStart
         && !(lib.hasInfix "0.0.0.0" streamingUnit.serviceConfig.ExecStart)
-        && streamingUnit.wantedBy == [ "multi-user.target" ]
+        && !(streamingUnit ? wantedBy)
       )
-      "the official streaming server must be digest-pinned, tailnet-bound, systemd-owned and able to resolve public torrent trackers";
+      "the official streaming server must be digest-pinned, bound to loopback behind its socket activation, systemd-owned and able to resolve public torrent trackers";
 
   chise-stremio-streaming-server-keeps-its-stream-cache-on-the-media-drive =
     mkEvalCheck "chise-stremio-streaming-server-keeps-its-stream-cache-on-the-media-drive"
