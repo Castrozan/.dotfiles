@@ -1,9 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 {
-  home.packages = [
-    (import ./image-package.nix { inherit pkgs; })
-    (import ./movie-package.nix { inherit pkgs; })
-    (import ./speech-package.nix { inherit pkgs; })
-    (import ./video-package.nix { inherit pkgs; })
+  home.packages = with inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}; [
+    media-image
+    media-movie
+    media-speech
+    media-video
   ];
 }

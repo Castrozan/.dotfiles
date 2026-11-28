@@ -36,7 +36,7 @@ let
         inputs.devenv.packages.${system}.devenv.drvPath;
     test_environment =
       (import (source + "/machine-configuration/development/testing/test-suite-environment.nix") {
-        inherit pkgs;
+        inherit pkgs inputs;
       }).drvPath;
     latest_selected = map (package: package.drvPath) latestPackages;
   };

@@ -37,6 +37,16 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    agent-api = {
+      url = "github:Castrozan/agent-api/6f315a474dc4f6cd940422d78f4a444991d2acd1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    shorts-automation = {
+      url = "github:Castrozan/shorts-automation/cff0819bbbc5048feb6e60002b6b82ea8bb84377";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     home-assistant.url = "github:Castrozan/home-assistant/4118267d43166a5b52d0836b72a9e93ab82cab5a";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 

@@ -16,39 +16,38 @@ swift_coverage = importlib.util.module_from_spec(specification)
 specification.loader.exec_module(swift_coverage)
 
 
-def test_records_every_segment_and_fails_after_writing_the_report(
-    monkeypatch, tmp_path
-):
-    def run_segment(binary, segment_count, directory, environment):
-        if segment_count == 2:
-            raise subprocess.CalledProcessError(1, [str(binary)])
+def test_writes_report_before_failing(monkeypatch, tmp_path):
+    def fail(*arguments, **options):
+        raise subprocess.CalledProcessError(1, ["binary"])
 
-    monkeypatch.setattr(swift_coverage, "_run_coverage_segment", run_segment)
+    monkeypatch.setattr(swift_coverage.subprocess, "run", fail)
     monkeypatch.setenv("DOTFILES_TEST_REPORT_DIRECTORY", str(tmp_path))
-    suite = (Path("desktop/ambient-canvas"), "main.swift", "__tests__/integration", (1, 2))
+    outcome = swift_coverage._run_switcher_suite(Path("binary"), {})
 
-    outcomes = swift_coverage._run_coverage_suite(suite, Path("binary"), tmp_path, {})
-    with pytest.raises(SystemExit, match="ambient-canvas __tests__/integration \\(2 segments\\)"):
-        swift_coverage._write_junit_report(outcomes)
+    with pytest.raises(
+        SystemExit, match="workspace-window-switcher swift-sources/__tests__"
+    ):
+        swift_coverage._write_junit_report([outcome])
 
     document = ElementTree.parse(tmp_path / "swift-junit.xml").getroot()
-    assert document.get("tests") == "2"
+    assert document.get("tests") == "1"
     assert document.get("failures") == "1"
-    assert [case.get("name") for case in document.findall("testcase")] == [
-        "ambient-canvas __tests__/integration (1 segment)",
-        "ambient-canvas __tests__/integration (2 segments)",
-    ]
+    assert document.find("testcase/failure") is not None
 
 
-def test_passing_suites_write_the_report_without_failing(monkeypatch, tmp_path):
-    monkeypatch.setattr(swift_coverage, "_run_coverage_segment", lambda *arguments: None)
+def test_passing_suite_writes_report_without_failing(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        swift_coverage.subprocess, "run", lambda *arguments, **options: None
+    )
     monkeypatch.setenv("DOTFILES_TEST_REPORT_DIRECTORY", str(tmp_path))
-    suite = (Path("desktop/switcher"), "main.swift", "swift-sources/__tests__", ())
 
     swift_coverage._write_junit_report(
-        swift_coverage._run_coverage_suite(suite, Path("binary"), tmp_path, {})
+        [swift_coverage._run_switcher_suite(Path("binary"), {})]
     )
 
     document = ElementTree.parse(tmp_path / "swift-junit.xml").getroot()
     assert document.get("failures") == "0"
-    assert document.find("testcase").get("name") == "switcher swift-sources/__tests__"
+    assert (
+        document.find("testcase").get("name")
+        == "workspace-window-switcher swift-sources/__tests__"
+    )

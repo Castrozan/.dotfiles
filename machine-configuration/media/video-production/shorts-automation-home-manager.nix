@@ -2,12 +2,13 @@
   config,
   lib,
   pkgs,
+  inputs,
   hostname,
   ...
 }:
 let
-  directory = ./shorts-automation;
-  speech = import ../media-generation/speech-package.nix { inherit pkgs; };
+  directory = inputs.shorts-automation.outPath;
+  speech = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
   configuration = pkgs.writeText "shorts-production-config.json" (
     builtins.toJSON {
       channel_id = "UC6Vso0wnLrqyf60Nn-rrpfw";

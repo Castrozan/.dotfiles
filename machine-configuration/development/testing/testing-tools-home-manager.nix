@@ -1,5 +1,6 @@
 {
   pkgs,
+  inputs,
   lib,
   hostname,
   ...
@@ -7,7 +8,7 @@
 let
   kcovPackages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.kcov;
 
-  testSuiteEnvironment = import ./test-suite-environment.nix { inherit pkgs; };
+  testSuiteEnvironment = import ./test-suite-environment.nix { inherit pkgs inputs; };
 
   mkTestingPythonScript = import ./make-testing-python-script.nix {
     inherit pkgs hostname;
