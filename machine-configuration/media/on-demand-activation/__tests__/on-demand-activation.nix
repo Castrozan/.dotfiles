@@ -132,9 +132,11 @@ in
 
   chise-on-demand-wake-endpoint-is-reachable-through-the-tunnel =
     mkEvalCheck "chise-on-demand-wake-endpoint-is-reachable-through-the-tunnel"
-      (builtins.elem {
-        hostname = "stack-wake-origin.lucaszanoni.com";
-        localServiceUrl = "http://127.0.0.1:${toString wakeEndpoint.listenPort}";
-      } chiseConfiguration.custom.cloudflareTunnelConnector.ingress)
-      "the tunnel connector must forward the wake origin hostname to the loopback wake endpoint";
+      (
+        chiseConfiguration.custom.cloudflareTunnelConnector.anyHostnamePathRoute == {
+          pathRegex = "^/stack/wake/$";
+          localServiceUrl = "http://127.0.0.1:${toString wakeEndpoint.listenPort}";
+        }
+      )
+      "the tunnel connector must forward exactly the wake path to the loopback wake endpoint on its existing hostnames, so the wake needs no hostname of its own";
 }

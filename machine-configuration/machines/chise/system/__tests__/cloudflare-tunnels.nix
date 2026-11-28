@@ -55,8 +55,39 @@ let
 
   cloudflareTunnelConnectorEnabledTunnel =
     cloudflareTunnelConnectorEnabled.services.cloudflared.tunnels.${cloudflareTunnelConnectorTunnelId};
+
+  cloudflareTunnelConnectorWithPathRouteTunnel =
+    (evalCloudflareTunnelConnector {
+      enable = true;
+      tunnelId = cloudflareTunnelConnectorTunnelId;
+      ingress = [
+        {
+          hostname = "jarvis-session-origin.lucaszanoni.com";
+          localServiceUrl = "http://127.0.0.1:8787";
+        }
+      ];
+      anyHostnamePathRoute = {
+        pathRegex = "^/stack/wake/$";
+        localServiceUrl = "http://127.0.0.1:9447";
+      };
+    }).services.cloudflared.tunnels.${cloudflareTunnelConnectorTunnelId};
 in
 {
+  chise-cloudflare-tunnel-connector-path-route-matches-every-hostname-beside-the-hostname-routes =
+    mkEvalCheck
+      "chise-cloudflare-tunnel-connector-path-route-matches-every-hostname-beside-the-hostname-routes"
+      (
+        cloudflareTunnelConnectorWithPathRouteTunnel.ingress."*" == {
+          path = "^/stack/wake/$";
+          service = "http://127.0.0.1:9447";
+        }
+        &&
+          cloudflareTunnelConnectorWithPathRouteTunnel.ingress."jarvis-session-origin.lucaszanoni.com"
+          == "http://127.0.0.1:8787"
+        && !(cloudflareTunnelConnectorEnabledTunnel.ingress ? "*")
+      )
+      "a declared path route must become one any-hostname path rule that leaves every hostname route intact, and no such rule may exist when none is declared";
+
   chise-cloudflare-tunnel-connector-disabled-publishes-nothing =
     mkEvalCheck "chise-cloudflare-tunnel-connector-disabled-publishes-nothing"
       (!(cloudflareTunnelConnectorDisabled.services.cloudflared.enable or false))

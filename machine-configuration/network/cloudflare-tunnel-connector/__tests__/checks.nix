@@ -63,8 +63,46 @@ let
         ++ [ { service = "http_status:404"; } ];
     }
   );
+
+  cloudflareTunnelConnectorPathRoute = {
+    pathRegex = "^/stack/wake/$";
+    localServiceUrl = "http://127.0.0.1:9447";
+  };
+
+  cloudflareTunnelConnectorWithPathRouteProgramArguments =
+    (evalCloudflareTunnelConnector {
+      enable = true;
+      tunnelId = cloudflareTunnelConnectorTunnelId;
+      ingress = cloudflareTunnelConnectorIngress;
+      credentialsFile = cloudflareTunnelConnectorCredentialsFile;
+      anyHostnamePathRoute = cloudflareTunnelConnectorPathRoute;
+    }).launchd.agents.cloudflare-tunnel-connector.config.ProgramArguments;
+
+  expectedCloudflaredPathRouteConfiguration = pkgs.writeText "cloudflared.yml" (
+    builtins.toJSON {
+      tunnel = cloudflareTunnelConnectorTunnelId;
+      "credentials-file" = cloudflareTunnelConnectorCredentialsFile;
+      ingress = [
+        {
+          hostname = "*";
+          path = cloudflareTunnelConnectorPathRoute.pathRegex;
+          service = cloudflareTunnelConnectorPathRoute.localServiceUrl;
+        }
+      ]
+      ++ map (route: {
+        inherit (route) hostname;
+        service = route.localServiceUrl;
+      }) cloudflareTunnelConnectorIngress
+      ++ [ { service = "http_status:404"; } ];
+    }
+  );
 in
 {
+  domain-darwin-cloudflare-tunnel-connector-path-route-precedes-the-hostname-routes =
+    mkEvalCheck "domain-darwin-cloudflare-tunnel-connector-path-route-precedes-the-hostname-routes"
+      (lib.elem "--config=${expectedCloudflaredPathRouteConfiguration}" cloudflareTunnelConnectorWithPathRouteProgramArguments)
+      "a declared path route must be the first ingress rule and match every hostname, so it wins over the hostname routes that follow it";
+
   domain-darwin-cloudflare-tunnel-connector-disabled-publishes-nothing =
     mkEvalCheck "domain-darwin-cloudflare-tunnel-connector-disabled-publishes-nothing"
       (!(cloudflareTunnelConnectorDisabled.launchd.agents ? cloudflare-tunnel-connector))

@@ -6,6 +6,7 @@
 }:
 let
   cloudflareTunnelConnectorConfig = config.custom.cloudflareTunnelConnector;
+  inherit (cloudflareTunnelConnectorConfig) anyHostnamePathRoute;
   cloudflaredPackage = import ./cloudflared-package.nix { inherit pkgs; };
   ingressRouteSubmodule = lib.types.submodule {
     options = {
@@ -21,12 +22,31 @@ let
     };
   };
 
+  pathRouteSubmodule = lib.types.submodule {
+    options = {
+      pathRegex = lib.mkOption {
+        type = lib.types.str;
+        description = "Regular expression the request path must match.";
+      };
+
+      localServiceUrl = lib.mkOption {
+        type = lib.types.str;
+        description = "Loopback URL the connector serves for matching requests.";
+      };
+    };
+  };
+
   cloudflaredIngressConfiguration = pkgs.writeText "cloudflared.yml" (
     builtins.toJSON {
       tunnel = cloudflareTunnelConnectorConfig.tunnelId;
       "credentials-file" = cloudflareTunnelConnectorConfig.credentialsFile;
       ingress =
-        map (route: {
+        lib.optional (anyHostnamePathRoute != null) {
+          hostname = "*";
+          path = anyHostnamePathRoute.pathRegex;
+          service = anyHostnamePathRoute.localServiceUrl;
+        }
+        ++ map (route: {
           inherit (route) hostname;
           service = route.localServiceUrl;
         }) cloudflareTunnelConnectorConfig.ingress
@@ -54,6 +74,12 @@ in
       type = lib.types.listOf ingressRouteSubmodule;
       default = [ ];
       description = "Explicit hostname-to-loopback routes published through this tunnel; every undeclared hostname receives a 404.";
+    };
+
+    anyHostnamePathRoute = lib.mkOption {
+      type = lib.types.nullOr pathRouteSubmodule;
+      default = null;
+      description = "Route matched by request path on every hostname of this tunnel, ahead of the hostname routes.";
     };
   };
 

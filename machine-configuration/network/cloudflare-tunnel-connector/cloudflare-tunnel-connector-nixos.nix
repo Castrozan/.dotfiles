@@ -6,6 +6,7 @@
 }:
 let
   cloudflareTunnelConnectorConfig = config.custom.cloudflareTunnelConnector;
+  inherit (cloudflareTunnelConnectorConfig) anyHostnamePathRoute;
   ingressRouteSubmodule = lib.types.submodule {
     options = {
       hostname = lib.mkOption {
@@ -16,6 +17,19 @@ let
       localServiceUrl = lib.mkOption {
         type = lib.types.str;
         description = "Loopback URL the connector serves for this hostname.";
+      };
+    };
+  };
+  pathRouteSubmodule = lib.types.submodule {
+    options = {
+      pathRegex = lib.mkOption {
+        type = lib.types.str;
+        description = "Regular expression the request path must match.";
+      };
+
+      localServiceUrl = lib.mkOption {
+        type = lib.types.str;
+        description = "Loopback URL the connector serves for matching requests.";
       };
     };
   };
@@ -41,6 +55,12 @@ in
       default = [ ];
       description = "Explicit hostname-to-loopback routes published through this tunnel; every undeclared hostname receives a 404.";
     };
+
+    anyHostnamePathRoute = lib.mkOption {
+      type = lib.types.nullOr pathRouteSubmodule;
+      default = null;
+      description = "Route matched by request path on every hostname of this tunnel, ahead of the hostname routes.";
+    };
   };
 
   config = lib.mkIf cloudflareTunnelConnectorConfig.enable {
@@ -50,12 +70,19 @@ in
       tunnels.${cloudflareTunnelConnectorConfig.tunnelId} = {
         inherit (cloudflareTunnelConnectorConfig) credentialsFile;
         default = "http_status:404";
-        ingress = builtins.listToAttrs (
-          map (route: {
-            name = route.hostname;
-            value = route.localServiceUrl;
-          }) cloudflareTunnelConnectorConfig.ingress
-        );
+        ingress =
+          builtins.listToAttrs (
+            map (route: {
+              name = route.hostname;
+              value = route.localServiceUrl;
+            }) cloudflareTunnelConnectorConfig.ingress
+          )
+          // lib.optionalAttrs (anyHostnamePathRoute != null) {
+            "*" = {
+              path = anyHostnamePathRoute.pathRegex;
+              service = anyHostnamePathRoute.localServiceUrl;
+            };
+          };
       };
     };
   };

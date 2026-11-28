@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 let
   chiseTailnetBindAddress = import ../../../../media/tailnet-bind-address.nix { inherit lib; };
   stackWakeListenPort = 9447;
@@ -47,12 +47,13 @@ in
           hostname = "stream.lucaszanoni.com";
           localServiceUrl = "http://127.0.0.1:9446";
         }
-        {
-          hostname = "stack-wake-origin.lucaszanoni.com";
-          localServiceUrl = "http://127.0.0.1:${toString stackWakeListenPort}";
-        }
       ]
     );
+
+    cloudflareTunnelConnector.anyHostnamePathRoute = {
+      pathRegex = "^${lib.escapeRegex config.custom.onDemandActivation.wakeEndpoint.path}$";
+      localServiceUrl = "http://127.0.0.1:${toString stackWakeListenPort}";
+    };
 
     onDemandActivation.wakeEndpoint = {
       enable = true;
