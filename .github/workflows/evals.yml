@@ -5,11 +5,13 @@ on:
     paths:
       - "agent-harness"
       - "agent-harness/**"
+      - "evals/config.yaml"
       - "CLAUDE.md"
   pull_request:
     paths:
       - "agent-harness"
       - "agent-harness/**"
+      - "evals/config.yaml"
       - "CLAUDE.md"
 
 jobs:
@@ -32,8 +34,6 @@ jobs:
           nix build --impure --out-link agent-evals --expr '(builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.agent-evals.packages).default'
 
       - name: Check the recorded baseline without model providers
-        env:
-          AGENT_EVALS_CONFIG: agent-harness/quality/evaluations/config.yaml
         shell: bash
         run: ./agent-evals/bin/agent-evals check --gravado | tee recorded-baseline-report.txt
 
