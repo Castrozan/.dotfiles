@@ -1,12 +1,12 @@
-{ pkgs }:
+{ pkgs, inputs }:
 let
-  pythonTestEnvironment = import ./python-test-environment.nix { inherit pkgs; };
+  pythonTestEnvironment = import ./python-test-environment.nix { inherit pkgs inputs; };
 in
 pkgs.buildEnv {
   name = "dotfiles-test-suite-environment";
   paths = [
     pythonTestEnvironment
-    (import ../../media/media-generation/video-ffmpeg-package.nix { inherit pkgs; })
+    inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-ffmpeg
     pkgs.neovim
     pkgs.nodejs_22
     pkgs.pyright

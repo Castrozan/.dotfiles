@@ -19,7 +19,7 @@ def test_records_each_suite_run_with_its_failure():
             [
                 reporting.SwiftSuiteOutcome("switcher swift-sources/__tests__", 1.25),
                 reporting.SwiftSuiteOutcome(
-                    "ambient-canvas __tests__/integration (2 segments)",
+                    "other swift-sources/__tests__",
                     0.5,
                     "Command returned non-zero exit status 1.",
                 ),
@@ -36,7 +36,7 @@ def test_records_each_suite_run_with_its_failure():
     cases = document.findall("testcase")
     assert [case.get("name") for case in cases] == [
         "switcher swift-sources/__tests__",
-        "ambient-canvas __tests__/integration (2 segments)",
+        "other swift-sources/__tests__",
     ]
     assert cases[0].find("failure") is None
     assert cases[1].find("failure").get("message") == (

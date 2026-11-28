@@ -55,10 +55,6 @@
   "agent-harness/session-control/__tests__/integration/test_exclusive_run_scope.py": 8.585,
   "agent-harness/session-control/__tests__/integration/test_exclusive_run_scope_terminal.py": 1.068,
   "machine-configuration/desktop/appearance/screensaver/__tests__/integration/test_precompute_loop_terminal.py": 5.242,
-  "machine-configuration/desktop/appearance/screensaver/ambient-canvas/__tests__/integration/test_ambient_canvas_launcher_diagnostics.py": 1.718,
-  "machine-configuration/desktop/appearance/screensaver/ambient-canvas/__tests__/integration/test_ambient_canvas_mpv_player_close_requests.py": 1.248,
-  "machine-configuration/desktop/appearance/screensaver/ambient-canvas/__tests__/integration/test_ambient_canvas_player_diagnostics.py": 5.108,
-  "machine-configuration/desktop/appearance/screensaver/ambient-canvas/__tests__/integration/test_ambient_canvas_video_presentation.py": 0.001,
   "machine-configuration/development/system-rebuild/__tests__/integration/test_home_manager_lock.py": 0.653,
   "machine-configuration/development/system-rebuild/__tests__/integration/test_managed_rebuild_lock.py": 5.301,
   "machine-configuration/development/system-rebuild/__tests__/integration/test_rebuild_boot.py": 8.989,
@@ -69,13 +65,5 @@
   "machine-configuration/development/system-rebuild/__tests__/integration/test_staged_relative_sources.py": 8.561,
   "machine-configuration/development/system-rebuild/__tests__/integration/test_staged_source_selection.py": 27.679,
   "machine-configuration/development/system-rebuild/__tests__/integration/test_staged_sources.py": 22.311,
-  "machine-configuration/machines/__tests__/integration/test_declared_launchd_agents_are_registered.py": 0.001,
-  "machine-configuration/media/media-generation/__tests__/integration/test_elevenlabs_adapter.py": 0.017,
-  "machine-configuration/media/media-generation/__tests__/integration/test_elevenlabs_usage.py": 0.076,
-  "machine-configuration/media/media-generation/__tests__/integration/test_elevenlabs_voice_catalog.py": 0.131,
-  "machine-configuration/media/media-generation/__tests__/integration/test_image_providers.py": 0.544,
-  "machine-configuration/media/media-generation/__tests__/integration/test_movie_cli.py": 7.618,
-  "machine-configuration/media/media-generation/__tests__/integration/test_movie_render.py": 1.062,
-  "machine-configuration/media/media-generation/__tests__/integration/test_speech_delivery.py": 0.002,
-  "machine-configuration/media/media-generation/__tests__/integration/test_video_process.py": 1.046
+  "machine-configuration/machines/__tests__/integration/test_declared_launchd_agents_are_registered.py": 0.001
 }

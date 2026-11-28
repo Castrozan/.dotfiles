@@ -1,4 +1,4 @@
-{ pkgs }:
+{ pkgs, inputs }:
 let
   pythonWithoutCurlCffiNetworkTests = pkgs.python312.override {
     packageOverrides = _: previousPackages: {
@@ -22,8 +22,7 @@ in
     pythonPackages.jsonschema
   ]
   ++ import ../../../agent-harness/quality/evaluations/instructions/python-packages.nix pythonPackages
-  ++ import ../../media/media-generation/image-python-packages.nix pythonPackages
-  ++ import ../cloud-services/agent-api/python-packages.nix pythonPackages
+  ++ inputs.agent-api.lib.testPythonPackages pythonPackages
 )).overrideAttrs
   (previous: {
     postBuild = (previous.postBuild or "") + ''

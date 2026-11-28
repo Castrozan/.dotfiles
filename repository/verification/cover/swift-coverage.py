@@ -1,4 +1,3 @@
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +11,7 @@ from swift_junit_report import SwiftSuiteOutcome, swift_junit_xml
 REPOSITORY = Path(__file__).resolve().parents[3]
 DESKTOP = Path("machine-configuration/desktop")
 SWITCHER = DESKTOP / "window-management/workspace-window-switcher"
-AMBIENT = DESKTOP / "appearance/screensaver/ambient-canvas"
+SWITCHER_TESTS = "swift-sources/__tests__"
 
 
 def compile_test_binary(source_directories, entry_point, test_sources, binary):
@@ -39,66 +38,30 @@ def compile_test_binary(source_directories, entry_point, test_sources, binary):
     )
 
 
-def _compile_coverage_suite(suite, directory, binaries, index):
-    owner, entry_point, test_directory, _ = suite
-    test_sources = sorted((REPOSITORY / owner / test_directory).rglob("*.swift"))
+def _compile_switcher_suite(binary):
+    test_sources = sorted((REPOSITORY / SWITCHER / SWITCHER_TESTS).rglob("*.swift"))
     if not test_sources:
-        raise ValueError(f"No Swift tests found: {owner / test_directory}")
-    binary = directory / f"suite-{index}"
-    source_directories = [owner / "swift-sources"]
-    if owner == SWITCHER:
-        source_directories.append(DESKTOP / "input/command-sockets/swift-sources")
-    compile_test_binary(source_directories, entry_point, test_sources, binary)
-    binaries.append(binary)
-    return binary
+        raise ValueError(f"No Swift tests found: {SWITCHER / SWITCHER_TESTS}")
+    compile_test_binary(
+        [SWITCHER / "swift-sources", DESKTOP / "input/command-sockets/swift-sources"],
+        "main.swift",
+        test_sources,
+        binary,
+    )
 
 
-def _run_coverage_segment(binary, segment_count, directory, environment):
-    arguments = []
-    if segment_count is not None:
-        manifest = directory / "loop.segments.json"
-        manifest.write_text(
-            json.dumps(
-                {
-                    "segments": [
-                        {
-                            "file": f"segment-{number}.mp4",
-                            "durationSeconds": 30,
-                        }
-                        for number in range(segment_count)
-                    ]
-                }
-            )
-        )
-        arguments.append(str(manifest))
-    subprocess.run([str(binary), *arguments], env=environment, check=True, timeout=30)
-
-
-def _suite_outcome_name(suite, segment_count):
-    owner, _, test_directory, _ = suite
-    name = f"{owner.name} {test_directory}"
-    if segment_count is None:
-        return name
-    return f"{name} ({segment_count} segment{'' if segment_count == 1 else 's'})"
-
-
-def _run_coverage_suite(suite, binary, directory, environment):
-    outcomes = []
-    for segment_count in suite[3] or (None,):
-        started = time.monotonic()
-        failure_message = None
-        try:
-            _run_coverage_segment(binary, segment_count, directory, environment)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            failure_message = str(error)
-        outcomes.append(
-            SwiftSuiteOutcome(
-                _suite_outcome_name(suite, segment_count),
-                time.monotonic() - started,
-                failure_message,
-            )
-        )
-    return outcomes
+def _run_switcher_suite(binary, environment):
+    started = time.monotonic()
+    failure_message = None
+    try:
+        subprocess.run([str(binary)], env=environment, check=True, timeout=30)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        failure_message = str(error)
+    return SwiftSuiteOutcome(
+        f"{SWITCHER.name} {SWITCHER_TESTS}",
+        time.monotonic() - started,
+        failure_message,
+    )
 
 
 def _write_junit_report(outcomes):
@@ -116,27 +79,14 @@ def _write_junit_report(outcomes):
 
 def collect_coverage(output_directory):
     output_directory.mkdir(parents=True, exist_ok=True)
-    suites = [
-        (SWITCHER, "main.swift", "swift-sources/__tests__", ()),
-        (AMBIENT, "ambient-canvas-player-main.swift", "__tests__/unit", ()),
-        (AMBIENT, "ambient-canvas-player-main.swift", "__tests__/integration", (1, 2)),
-    ]
     with tempfile.TemporaryDirectory(prefix="dotfiles-swift-coverage-") as temporary:
         directory = Path(temporary)
         environment = dict(
             os.environ, LLVM_PROFILE_FILE=str(directory / "%m-%p.profraw")
         )
-        binaries = []
-        outcomes = []
-        for index, suite in enumerate(suites):
-            binary = _compile_coverage_suite(
-                suite,
-                directory,
-                binaries,
-                index,
-            )
-            outcomes.extend(_run_coverage_suite(suite, binary, directory, environment))
-        _write_junit_report(outcomes)
+        binary = directory / "workspace-window-switcher-tests"
+        _compile_switcher_suite(binary)
+        _write_junit_report([_run_switcher_suite(binary, environment)])
         profile = directory / "coverage.profdata"
         subprocess.run(
             [
@@ -151,15 +101,11 @@ def collect_coverage(output_directory):
             check=True,
             timeout=60,
         )
-        objects = [
-            argument for binary in binaries[1:] for argument in ("-object", str(binary))
-        ]
         command = [
             "xcrun",
             "llvm-cov",
             "export",
-            str(binaries[0]),
-            *objects,
+            str(binary),
             f"-instr-profile={profile}",
             "-format=lcov",
         ]
@@ -174,8 +120,7 @@ def collect_coverage(output_directory):
                 "xcrun",
                 "llvm-cov",
                 "report",
-                str(binaries[0]),
-                *objects,
+                str(binary),
                 f"-instr-profile={profile}",
             ],
             check=True,

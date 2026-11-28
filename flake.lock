@@ -24,6 +24,28 @@
         "type": "github"
       }
     },
+    "agent-api": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795898291,
+        "narHash": "sha256-XtoAOODsyhvbgpDj4W3UN6qI8EaIUg48JyNBUDfG+e8=",
+        "owner": "Castrozan",
+        "repo": "agent-api",
+        "rev": "6f315a474dc4f6cd940422d78f4a444991d2acd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "agent-api",
+        "rev": "6f315a474dc4f6cd940422d78f4a444991d2acd1",
+        "type": "github"
+      }
+    },
     "agent-evals": {
       "inputs": {
         "nixpkgs": [
@@ -426,6 +448,7 @@
     "dependencies": {
       "inputs": {
         "agenix": "agenix",
+        "agent-api": "agent-api",
         "agent-evals": "agent-evals",
         "arr-stack": "arr-stack",
         "avatar": "avatar",
@@ -457,6 +480,7 @@
         "private-config": "private-config",
         "read-it-later": "read-it-later",
         "rex": "rex",
+        "shorts-automation": "shorts-automation",
         "stylix": "stylix",
         "systemd-manager-tui": "systemd-manager-tui",
         "tuisvn": "tuisvn",
@@ -2195,6 +2219,28 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "shorts-automation": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795898291,
+        "narHash": "sha256-2t9L3Hq4/XkpFnmK/NN4Sqc86E1vRpxuq3GSfQRCg0A=",
+        "owner": "Castrozan",
+        "repo": "shorts-automation",
+        "rev": "cff0819bbbc5048feb6e60002b6b82ea8bb84377",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "shorts-automation",
+        "rev": "cff0819bbbc5048feb6e60002b6b82ea8bb84377",
         "type": "github"
       }
     },

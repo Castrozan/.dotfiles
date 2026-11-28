@@ -31,7 +31,7 @@ in
     servantRoster = agentHarness + "/servants/roster.txt";
     herdrPackage = inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
     a2aPackage = import (agentToAgentClient + "/a2a-client-package.nix") { inherit pkgs; };
-    speechPackage = import ../media-generation/speech-package.nix { inherit pkgs; };
+    speechPackage = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
     mac = {
       browserApplication = "${chromeForTesting}/lib/Google Chrome for Testing.app";
       launchAgent = rebuildSafeLaunchAgentLibrary.mkRebuildSafeLaunchAgent;

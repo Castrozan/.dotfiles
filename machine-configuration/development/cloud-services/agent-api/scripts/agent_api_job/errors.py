@@ -1,2 +1,0 @@
-class JobError(Exception):
-    pass

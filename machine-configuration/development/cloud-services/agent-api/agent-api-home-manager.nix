@@ -1,6 +1,12 @@
-{ pkgs, hostname, ... }:
+{
+  pkgs,
+  inputs,
+  hostname,
+  ...
+}:
 let
   inherit (pkgs) lib;
+  packages = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system};
   machineRegistryPath = ../../../../private-configuration/machines.nix;
   machineRegistry = lib.optionalAttrs (builtins.pathExists machineRegistryPath) (
     import machineRegistryPath
@@ -34,7 +40,7 @@ let
 in
 {
   home.packages = [
-    (import ./package.nix { inherit pkgs computeInventoryFile; })
-    (import ./job-package.nix { inherit pkgs; })
+    (packages.agent-api.override { inherit computeInventoryFile; })
+    packages.agent-api-job
   ];
 }
