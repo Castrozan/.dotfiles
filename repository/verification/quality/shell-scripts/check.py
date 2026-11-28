@@ -2,32 +2,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+VERIFICATION_DIRECTORY = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = VERIFICATION_DIRECTORY.parents[1]
+sys.path.insert(0, str(VERIFICATION_DIRECTORY))
+
+from helpers.git_inventory import tracked_public_paths as tracked_files  # noqa: E402
+
 SHELL_EXTENSIONS = {".sh", ".bash", ".bats"}
 SHELL_INTERPRETERS = ("bash", "sh")
 SHEBANG_BYTES = 128
 SHELLCHECK_TIMEOUT_SECONDS = 45
-GIT_TIMEOUT_SECONDS = 10
-
-
-def tracked_files(repository):
-    listing = subprocess.run(
-        [
-            "git",
-            "ls-files",
-            "--recurse-submodules",
-            "-z",
-            "--",
-            ".",
-            ":(exclude)private-configuration",
-        ],
-        cwd=repository,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=GIT_TIMEOUT_SECONDS,
-    )
-    return [name for name in listing.stdout.split("\0") if name]
 
 
 def names_a_shell_interpreter(first_line):

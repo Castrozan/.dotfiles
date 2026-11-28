@@ -8,6 +8,7 @@ import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 CHECKER_RELATIVE_PATH = "repository/verification/check-line-counts.py"
+INVENTORY_RELATIVE_PATH = "repository/verification/helpers/git_inventory.py"
 BASELINE_RELATIVE_PATH = "repository/verification/line-count-baseline.json"
 POLICY_RELATIVE_PATH = "agent-harness/hooks/runtime/post-tool-use/line-count"
 POLICY_MODULE_NAMES = ("line_count_policy.py", "line_count_baseline.py")
@@ -24,6 +25,9 @@ def make_checkout(
     checker_path = root / CHECKER_RELATIVE_PATH
     checker_path.parent.mkdir(parents=True)
     shutil.copy(REPOSITORY_ROOT / CHECKER_RELATIVE_PATH, checker_path)
+    inventory_path = root / INVENTORY_RELATIVE_PATH
+    inventory_path.parent.mkdir()
+    shutil.copy(REPOSITORY_ROOT / INVENTORY_RELATIVE_PATH, inventory_path)
     policy_directory = root / POLICY_RELATIVE_PATH
     policy_directory.mkdir(parents=True)
     for module_name in POLICY_MODULE_NAMES:
@@ -36,9 +40,11 @@ def make_checkout(
     )
     for relative_path, line_count in tracked_line_counts.items():
         write_file_with_line_count(root / relative_path, line_count)
-    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "init", "-q", str(root)], check=True, timeout=10)
     subprocess.run(
-        ["git", "-C", str(root), "add", "--", *tracked_line_counts], check=True
+        ["git", "-C", str(root), "add", "--", *tracked_line_counts],
+        check=True,
+        timeout=10,
     )
     return root
 

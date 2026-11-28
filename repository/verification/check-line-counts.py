@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+VERIFICATION_DIRECTORY = Path(__file__).resolve().parent
+REPOSITORY_ROOT = VERIFICATION_DIRECTORY.parents[1]
 SHARED_POLICY_DIRECTORY = (
     REPOSITORY_ROOT
     / "agent-harness"
@@ -21,6 +20,9 @@ SHARED_POLICY_DIRECTORY = (
 BASELINE_FILE_PATH = Path(__file__).resolve().parent / "line-count-baseline.json"
 
 sys.path.insert(0, str(SHARED_POLICY_DIRECTORY))
+sys.path.insert(0, str(VERIFICATION_DIRECTORY))
+
+from helpers.git_inventory import tracked_public_paths, untracked_public_paths  # noqa: E402
 
 from line_count_baseline import grandfathered_line_counts  # noqa: E402
 from line_count_policy import (  # noqa: E402
@@ -36,40 +38,12 @@ class BaselineDrift:
     recorded_line_count: int | None
 
 
-def git_file_listing(directory: Path, *arguments: str) -> bytes:
-    return subprocess.run(
-        ["git", "ls-files", "-z", *arguments],
-        check=True,
-        capture_output=True,
-        cwd=directory,
-    ).stdout
-
-
 def list_repository_file_paths() -> list[Path]:
-    public_paths = ("--", ".", ":(exclude)private-configuration")
-    tracked = git_file_listing(REPOSITORY_ROOT, "--recurse-submodules", *public_paths)
-    untracked_options = ("--others", "--exclude-standard")
-    untracked = git_file_listing(REPOSITORY_ROOT, *untracked_options, *public_paths)
-    repository_file_paths = {
-        REPOSITORY_ROOT / os.fsdecode(relative_path)
-        for relative_path in (tracked + untracked).split(b"\0")
-        if relative_path
-    }
-
-    agent_harness = REPOSITORY_ROOT / "agent-harness"
-    agent_harness_index = git_file_listing(
-        REPOSITORY_ROOT, "--stage", "--", "agent-harness"
+    paths = set(tracked_public_paths(REPOSITORY_ROOT))
+    paths.update(untracked_public_paths(REPOSITORY_ROOT))
+    return sorted(
+        path for relative in paths if (path := REPOSITORY_ROOT / relative).is_file()
     )
-    if agent_harness_index.startswith(b"160000 ") and (agent_harness / ".git").exists():
-        repository_file_paths.update(
-            agent_harness / os.fsdecode(relative_path)
-            for relative_path in git_file_listing(
-                agent_harness, *untracked_options
-            ).split(b"\0")
-            if relative_path
-        )
-
-    return sorted(path for path in repository_file_paths if path.is_file())
 
 
 def line_count_per_over_limit_file() -> dict[str, int]:

@@ -1,7 +1,12 @@
+import sys
 from pathlib import Path
-import subprocess
 
-REPOSITORY = Path(__file__).resolve().parents[5]
+VERIFICATION_DIRECTORY = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(VERIFICATION_DIRECTORY))
+
+from helpers.git_inventory import tracked_public_paths  # noqa: E402
+
+REPOSITORY = VERIFICATION_DIRECTORY.parents[1]
 REMOVED_CACHE_FILES = (
     ".github/workflows/nix-binary-cache.yml",
     "machine-configuration/development/system-rebuild/dotfiles-binary-cache.json",
@@ -23,19 +28,7 @@ ACTIVE_CONFIGURATION_SUFFIXES = (
 
 
 def tracked_active_configuration_files():
-    tracked = subprocess.check_output(
-        [
-            "git",
-            "ls-files",
-            "--recurse-submodules",
-            "--",
-            ".",
-            ":(exclude)private-configuration",
-        ],
-        cwd=REPOSITORY,
-        text=True,
-        timeout=30,
-    ).splitlines()
+    tracked = tracked_public_paths(REPOSITORY)
     own_file = Path(__file__).resolve()
     candidates = (REPOSITORY / relative for relative in tracked)
     return [
