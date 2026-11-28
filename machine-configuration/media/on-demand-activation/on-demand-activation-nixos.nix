@@ -53,7 +53,7 @@ in
     };
     path = lib.mkOption {
       type = lib.types.str;
-      default = "/stack/wake";
+      default = "/stack/wake/";
       description = "Request path that wakes the services.";
     };
   };
@@ -73,6 +73,7 @@ in
           }
         ];
         locations = {
+          "/".return = "404";
           "= ${wakeEndpoint.path}".extraConfig = ''
             if ($request_method != GET) { return 405; }
             limit_req zone=onDemandWake burst=5 nodelay;

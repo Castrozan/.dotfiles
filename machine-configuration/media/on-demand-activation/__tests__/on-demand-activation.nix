@@ -117,7 +117,7 @@ in
     mkEvalCheck "chise-on-demand-wake-endpoint-mirrors-every-service-from-loopback-only"
       (
         wakeEndpoint.enable
-        && wakeEndpoint.path == "/stack/wake"
+        && wakeEndpoint.path == "/stack/wake/"
         &&
           wakeVirtualHost.listen == [
             {
@@ -126,6 +126,7 @@ in
               ssl = false;
             }
           ]
+        && wakeVirtualHost.locations."/".return == "404"
         && wakeSubrequestMirrorsEveryService
         && lib.hasInfix "if ($request_method != GET) { return 405; }" wakeEntryLocation.extraConfig
         && lib.hasInfix "limit_req zone=onDemandWake" wakeEntryLocation.extraConfig
