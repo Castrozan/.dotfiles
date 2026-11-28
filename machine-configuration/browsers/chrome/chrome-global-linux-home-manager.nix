@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   latest,
   hostname,
   ...
@@ -9,11 +10,20 @@ let
     inherit pkgs latest hostname;
   };
 
+  chromeExperimentFlags = import ./chrome-experiment-flags.nix;
+
+  chromeGlobalEnabledFeatures = [
+    "UseNativeNotifications"
+    "WebRTCPipeWireCapturer"
+  ]
+  ++ chromeExperimentFlags.enabledFeatures;
+
   chromeGlobalLauncher = pkgs.writeShellScript "chrome-global-launcher" ''
     exec ${chromeForMachine}/bin/google-chrome-stable \
       --user-data-dir="$HOME/.config/chrome-global" \
       --class=chrome-global \
-      --enable-features=UseNativeNotifications,WebRTCPipeWireCapturer \
+      --enable-features=${lib.concatStringsSep "," chromeGlobalEnabledFeatures} \
+      ${lib.concatStringsSep " " chromeExperimentFlags.commandLineSwitches} \
       "$@"
   '';
 
