@@ -35,7 +35,7 @@ let
     && builtins.elem "${name}.socket" proxy.requires
     && proxy.wantedBy == [ ];
   backendMatches =
-    name: service:
+    _name: service:
     let
       backend = chiseSystemd.services.${service.backendService};
     in
