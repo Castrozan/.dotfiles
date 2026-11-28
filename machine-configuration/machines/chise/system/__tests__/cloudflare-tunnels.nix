@@ -34,7 +34,7 @@ let
     tunnelId = cloudflareTunnelConnectorTunnelId;
     ingress = [
       {
-        hostname = "jarvis-session-origin.lucaszanoni.com";
+        hostname = "chise-session-origin.lucaszanoni.com";
         localServiceUrl = "http://127.0.0.1:8787";
       }
       {
@@ -50,7 +50,7 @@ let
         localServiceUrl = "http://127.0.0.1:9446";
       }
     ];
-    credentialsFile = "/run/agenix/jarvis-session-connector-credentials";
+    credentialsFile = "/run/agenix/chise-session-connector-credentials";
   };
 
   cloudflareTunnelConnectorEnabledTunnel =
@@ -62,7 +62,7 @@ let
       tunnelId = cloudflareTunnelConnectorTunnelId;
       ingress = [
         {
-          hostname = "jarvis-session-origin.lucaszanoni.com";
+          hostname = "chise-session-origin.lucaszanoni.com";
           localServiceUrl = "http://127.0.0.1:8787";
         }
       ];
@@ -82,7 +82,7 @@ in
           service = "http://127.0.0.1:9447";
         }
         &&
-          cloudflareTunnelConnectorWithPathRouteTunnel.ingress."jarvis-session-origin.lucaszanoni.com"
+          cloudflareTunnelConnectorWithPathRouteTunnel.ingress."chise-session-origin.lucaszanoni.com"
           == "http://127.0.0.1:8787"
         && !(cloudflareTunnelConnectorEnabledTunnel.ingress ? "*")
       )
@@ -91,12 +91,12 @@ in
   chise-cloudflare-tunnel-connector-disabled-publishes-nothing =
     mkEvalCheck "chise-cloudflare-tunnel-connector-disabled-publishes-nothing"
       (!(cloudflareTunnelConnectorDisabled.services.cloudflared.enable or false))
-      "the Cloudflare Tunnel connector must publish no cloudflared service while disabled, so a host that does not opt in exposes no public origin and the Jarvis bridge stays reachable only over loopback";
+      "the Cloudflare Tunnel connector must publish no cloudflared service while disabled, so a host that does not opt in exposes no public origin and the cockpit session bridge stays reachable only over loopback";
 
   chise-cloudflare-tunnel-connector-enabled-turns-on-cloudflared =
     mkEvalCheck "chise-cloudflare-tunnel-connector-enabled-turns-on-cloudflared"
       cloudflareTunnelConnectorEnabled.services.cloudflared.enable
-      "an enabled Cloudflare Tunnel connector must turn cloudflared on so the owner-only cockpit terminal reaches the Jarvis bridge over the named tunnel";
+      "an enabled Cloudflare Tunnel connector must turn cloudflared on so the owner-only cockpit terminal reaches the cockpit session bridge over the named tunnel";
 
   chise-cloudflare-tunnel-connector-runs-emudhra-distrusting-cloudflared =
     mkEvalCheck "chise-cloudflare-tunnel-connector-runs-emudhra-distrusting-cloudflared"
@@ -111,7 +111,7 @@ in
   chise-cloudflare-tunnel-connector-ingress-routes-declared-origins-to-loopback =
     mkEvalCheck "chise-cloudflare-tunnel-connector-ingress-routes-declared-origins-to-loopback"
       (
-        cloudflareTunnelConnectorEnabledTunnel.ingress."jarvis-session-origin.lucaszanoni.com"
+        cloudflareTunnelConnectorEnabledTunnel.ingress."chise-session-origin.lucaszanoni.com"
         == "http://127.0.0.1:8787"
         && cloudflareTunnelConnectorEnabledTunnel.ingress."watch.lucaszanoni.com" == "http://127.0.0.1:9443"
         &&
@@ -119,13 +119,13 @@ in
         &&
           cloudflareTunnelConnectorEnabledTunnel.ingress."stream.lucaszanoni.com" == "http://127.0.0.1:9446"
       )
-      "the connector must route each declared Jarvis and private media origin hostname to its loopback service so it exposes no undeclared host service";
+      "the connector must route each declared session and private media origin hostname to its loopback service so it exposes no undeclared host service";
 
   chise-cloudflare-tunnel-connector-credentials-from-agenix =
     mkEvalCheck "chise-cloudflare-tunnel-connector-credentials-from-agenix"
       (
         cloudflareTunnelConnectorEnabledTunnel.credentialsFile
-        == "/run/agenix/jarvis-session-connector-credentials"
+        == "/run/agenix/chise-session-connector-credentials"
       )
       "the connector must take its tunnel credentials from the agenix-provisioned path so the account tag and tunnel secret never enter the Nix store";
 }

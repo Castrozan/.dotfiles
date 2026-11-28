@@ -37,7 +37,7 @@ in
     ../../../terminal/workspace-manager/cockpit-session-bridge/cockpit-session-bridge-nixos.nix
     ../../../network/cloudflare-tunnel-connector/cloudflare-tunnel-connector-nixos.nix
   ]
-  ++ lib.optional (builtins.pathExists ../../../../private-configuration/machines/chise/jarvis-connector.nix) ../../../../private-configuration/machines/chise/jarvis-connector.nix;
+  ++ lib.optional (builtins.pathExists ../../../../private-configuration/machines/chise/cloudflare-tunnel-connector.nix) ../../../../private-configuration/machines/chise/cloudflare-tunnel-connector.nix;
 
   custom = {
     cockpitSessionBridge = {

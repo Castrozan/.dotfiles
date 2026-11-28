@@ -83,7 +83,7 @@ in
   "infrastructure/gpg-private-key.age".publicKeys = all_keys;
   "infrastructure/wifi-psk-zanoni.age".publicKeys = all_keys;
   "infrastructure/telegram-ids.age".publicKeys = all_keys;
-  "infrastructure/jarvis-session-connector-credentials.age".publicKeys = all_keys;
+  "infrastructure/chise-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/kira-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/rin-session-connector-credentials.age".publicKeys = all_keys;
 }
