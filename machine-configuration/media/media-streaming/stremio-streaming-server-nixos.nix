@@ -38,7 +38,6 @@ in
     ];
     wants = [ "network-online.target" ];
     requires = [ "docker.service" ];
-    wantedBy = [ "multi-user.target" ];
     unitConfig.RequiresMountsFor = [ streamCacheDirectory ];
 
     serviceConfig = {
@@ -58,17 +57,25 @@ in
         "--health-retries 3"
         "--env NO_CORS=1"
         "--env CASTING_DISABLED=1"
-        "--publish ${tailnetBindAddress}:11470:11470"
+        "--publish 127.0.0.1:21470:11470"
         "--volume ${stateDirectory}:/root/.stremio-server"
         "--volume ${streamCacheDirectory}:/root/.stremio-server/stremio-cache"
         image
       ];
+      ExecStartPost = "${pkgs.curl}/bin/curl --fail --silent --retry 120 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:21470/";
       ExecStop = "-${pkgs.docker}/bin/docker stop --time 20 ${containerName}";
-      Restart = "always";
+      Restart = "on-failure";
       RestartSec = "5s";
       StateDirectory = "stremio-streaming-server";
-      TimeoutStartSec = 0;
+      TimeoutStartSec = "330s";
       TimeoutStopSec = "30s";
+      Type = "exec";
     };
+  };
+
+  config.custom.onDemandActivation.services.stremio-streaming-server = {
+    listenStreams = [ "${tailnetBindAddress}:11470" ];
+    backendAddress = "127.0.0.1:21470";
+    backendService = "stremio-streaming-server";
   };
 }
