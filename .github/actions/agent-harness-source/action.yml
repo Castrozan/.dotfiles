@@ -1,0 +1,42 @@
+name: Agent Harness source
+description: Check out the pinned public Agent Harness and optionally export the public dotfiles source.
+
+inputs:
+  working-directory:
+    description: Dotfiles checkout relative to the workspace.
+    default: "."
+  archive:
+    description: Export both pinned source trees for Nix evaluation.
+    default: "false"
+
+outputs:
+  path:
+    description: Absolute path to the exported public source directory.
+    value: ${{ steps.archive.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check out the pinned Agent Harness
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        entry=$(git ls-tree HEAD -- agent-harness)
+        if [[ "$entry" == "160000 "* ]]; then
+          git submodule update --init --checkout -- agent-harness
+        fi
+
+    - name: Export the public dotfiles source
+      id: archive
+      if: ${{ inputs.archive == 'true' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        source_directory=$(mktemp -d "$RUNNER_TEMP/dotfiles-source.XXXXXXXX")
+        git archive HEAD -- . ':(exclude)private-configuration' | tar -xf - -C "$source_directory"
+        entry=$(git ls-tree HEAD -- agent-harness)
+        if [[ "$entry" == "160000 "* ]]; then
+          revision=$(git rev-parse HEAD:agent-harness)
+          git -C agent-harness archive --prefix=agent-harness/ "$revision" | tar -xf - -C "$source_directory"
+        fi
+        printf 'path=%s\n' "$source_directory" >> "$GITHUB_OUTPUT"

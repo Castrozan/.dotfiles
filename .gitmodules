@@ -1,3 +1,6 @@
 [submodule "private-configuration"]
 	path = private-configuration
 	url = git@github.com:Castrozan/dotfiles-private.git
+[submodule "agent-harness"]
+	path = agent-harness
+	url = https://github.com/Castrozan/agent-harness.git

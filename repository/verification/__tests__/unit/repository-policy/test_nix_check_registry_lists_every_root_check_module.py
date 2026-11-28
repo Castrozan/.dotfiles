@@ -9,7 +9,15 @@ CHECK_REGISTRY_PATH = (
 
 def tracked_repository_paths():
     return subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files"],
+        [
+            "git",
+            "ls-files",
+            "--recurse-submodules",
+            "--",
+            ".",
+            ":(exclude)private-configuration",
+        ],
+        cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=True,

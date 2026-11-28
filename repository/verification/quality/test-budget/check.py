@@ -23,7 +23,15 @@ SUITES = {
 
 def tracked_files(repository):
     listing = subprocess.run(
-        ["git", "ls-files", "-z"],
+        [
+            "git",
+            "ls-files",
+            "--recurse-submodules",
+            "-z",
+            "--",
+            ".",
+            ":(exclude)private-configuration",
+        ],
         cwd=repository,
         check=True,
         capture_output=True,

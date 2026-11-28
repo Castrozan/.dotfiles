@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/agent-harness-source
+        id: public-source
+        with:
+          archive: 'true'
 
       - uses: ./.github/actions/nix-setup
         with:
@@ -33,6 +37,7 @@ jobs:
             -exec nix run nixpkgs#nixfmt-rfc-style -- --check {} +
 
       - name: Flake metadata (syntax check)
+        working-directory: ${{ steps.public-source.outputs.path }}
         if: ${{ !cancelled() }}
         run: nix flake metadata $ARR_STACK_STUB_OVERRIDE $READ_IT_LATER_STUB_OVERRIDE $COMMIT_PROVENANCE_STUB_OVERRIDE $ORCHESTRATOR_STUB_OVERRIDE $NEOVIM_STUB_OVERRIDE $HAMMERSPOON_STUB_OVERRIDE
 
@@ -65,6 +70,10 @@ jobs:
             command: nix build $ARR_STACK_STUB_OVERRIDE $READ_IT_LATER_STUB_OVERRIDE $COMMIT_PROVENANCE_STUB_OVERRIDE $ORCHESTRATOR_STUB_OVERRIDE $NEOVIM_STUB_OVERRIDE $HAMMERSPOON_STUB_OVERRIDE .#nixosConfigurations.chise.config.system.build.toplevel --dry-run 2>&1
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/agent-harness-source
+        id: public-source
+        with:
+          archive: 'true'
 
       - uses: ./.github/actions/nix-setup
         id: nix-setup
@@ -74,9 +83,11 @@ jobs:
           nix-distribution: ${{ matrix.nix-distribution || 'upstream' }}
 
       - name: ${{ matrix.name }}
+        working-directory: ${{ steps.public-source.outputs.path }}
         run: ${{ matrix.command }}
 
       - name: Retain native package outputs for the store cache
+        working-directory: ${{ steps.public-source.outputs.path }}
         if: ${{ matrix.cache-key == 'flake-check' }}
         run: |
           nix build $ARR_STACK_STUB_OVERRIDE $READ_IT_LATER_STUB_OVERRIDE $COMMIT_PROVENANCE_STUB_OVERRIDE $ORCHESTRATOR_STUB_OVERRIDE $NEOVIM_STUB_OVERRIDE $HAMMERSPOON_STUB_OVERRIDE $PRIVATE_CONFIG_STUB_OVERRIDE --out-link "$RUNNER_TEMP/native-cache-package" \
@@ -84,6 +95,7 @@ jobs:
             .#checks.x86_64-linux.domain-local-model-tokenizer-long-input.tokenizerPackage
 
       - name: Retain locally built check dependencies for the new store archive
+        working-directory: ${{ steps.public-source.outputs.path }}
         if: ${{ matrix.cache-key == 'flake-check' && github.ref == 'refs/heads/main' && steps.nix-setup.outputs.store-cache-primary-key-hit != 'true' }}
         run: |
           python3 repository/verification/nix-checks/retain-check-dependencies.py x86_64-linux "$RUNNER_TEMP/check-dependency-roots" \

@@ -23,6 +23,7 @@ jobs:
       USAGE_REPORTING_PUBLISHERS: .quality-results/usage-reporting/publishers
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/agent-harness-source
       - name: Require the private publishing configuration
         env:
           INGEST_BASE_URL: ${{ vars.INGEST_BASE_URL }}
@@ -75,7 +76,9 @@ jobs:
         with:
           ref: ${{ env.SOURCE_REVISION }}
           path: .quality-results/source
-          submodules: false
+      - uses: ./.github/actions/agent-harness-source
+        with:
+          working-directory: .quality-results/source
       - uses: ./.github/actions/nix-setup
         with:
           cache-key: publish-agent-evals

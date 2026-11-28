@@ -12,6 +12,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/agent-harness-source
+        id: public-source
+        with:
+          archive: 'true'
       - uses: ./.github/actions/nix-build-space
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
       - uses: actions/setup-node@v4
@@ -41,9 +45,11 @@ jobs:
           node agent-harness/measurement-and-reporting/quality-overview/discovery_startup_control.mjs \
             "$PWD/.quality-results/verdr" "$PWD/.quality-results/startup-controls" "$RUNNER_TEMP/codex/bin/codex"
       - name: Build and evaluate the complete public production package
+        env:
+          PUBLIC_SOURCE: ${{ steps.public-source.outputs.path }}
         run: |
           bundle=$(nix build --impure --no-link --print-out-paths \
-            --file agent-harness/measurement-and-reporting/quality-overview/ci-bundle.nix --argstr repository "$PWD")
+            --file agent-harness/measurement-and-reporting/quality-overview/ci-bundle.nix --argstr repository "$PUBLIC_SOURCE")
           tar -czf .quality-results/complete-bundle.tar.gz -C "$bundle" .
           nix shell nixpkgs#python312 --command node agent-harness/measurement-and-reporting/quality-overview/build_artifact_evidence.mjs \
             "$PWD/.quality-results/verdr" "$bundle" "$PWD/.quality-results/artifact-evidence" \
