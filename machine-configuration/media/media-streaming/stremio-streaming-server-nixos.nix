@@ -46,6 +46,7 @@ in
         ExecStart = lib.concatStringsSep " " [
           "${pkgs.docker}/bin/docker run"
           "--rm"
+          "--init"
           "--name ${containerName}"
           "--cgroup-parent media-containers.slice"
           "--memory 512m"
@@ -70,6 +71,7 @@ in
         StateDirectory = "stremio-streaming-server";
         TimeoutStartSec = "330s";
         TimeoutStopSec = "30s";
+        SuccessExitStatus = 143;
         Type = "exec";
       };
     };

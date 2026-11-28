@@ -167,6 +167,8 @@ in
         && lib.hasInfix "--dns 8.8.8.8" streamingUnit.serviceConfig.ExecStart
         && !(lib.hasInfix "0.0.0.0" streamingUnit.serviceConfig.ExecStart)
         && !(streamingUnit ? wantedBy)
+        && lib.hasInfix "--init" streamingUnit.serviceConfig.ExecStart
+        && streamingUnit.serviceConfig.SuccessExitStatus == 143
       )
       "the official streaming server must be digest-pinned, bound to loopback behind its socket activation, systemd-owned and able to resolve public torrent trackers";
 
