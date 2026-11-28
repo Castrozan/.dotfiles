@@ -1,5 +1,6 @@
 {
   pkgs,
+  inputs,
   lib,
   hostname,
   homeDirectory,
@@ -12,6 +13,7 @@ let
   artifacts = import ./artifacts.nix {
     inherit
       pkgs
+      inputs
       lib
       hostname
       homeDirectory

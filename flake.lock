@@ -322,6 +322,23 @@
         "type": "github"
       }
     },
+    "chrome-devtools-toolkit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795903402,
+        "narHash": "sha256-/UlUfMYWq5qtgi3CEI+SnlmjYt9rx8W3EEw4Wy971uI=",
+        "owner": "Castrozan",
+        "repo": "chrome-devtools-toolkit",
+        "rev": "11a22b9e89c22e097fb1e297d368e989a6e5ee51",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "chrome-devtools-toolkit",
+        "rev": "11a22b9e89c22e097fb1e297d368e989a6e5ee51",
+        "type": "github"
+      }
+    },
     "clawde": {
       "inputs": {
         "nixpkgs": [
@@ -489,6 +506,7 @@
         "avatar": "avatar",
         "bluetui": "bluetui",
         "cbonsai": "cbonsai",
+        "chrome-devtools-toolkit": "chrome-devtools-toolkit",
         "clawde": "clawde",
         "cmatrix": "cmatrix",
         "cockpit-session-bridge": "cockpit-session-bridge",
@@ -505,6 +523,7 @@
         "hyprland": "hyprland",
         "impasto": "impasto",
         "install-nothing": "install-nothing",
+        "karabiner-recovery": "karabiner-recovery",
         "lazygit": "lazygit",
         "neovim": "neovim",
         "nix-darwin": "nix-darwin",
@@ -512,6 +531,7 @@
         "nixpkgs": "nixpkgs_9",
         "nixpkgs-latest": "nixpkgs-latest",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "opencli-jobs": "opencli-jobs",
         "orchestrator": "orchestrator",
         "private-config": "private-config",
         "quickshell-workspace-tools": "quickshell-workspace-tools",
@@ -1594,6 +1614,23 @@
         "type": "github"
       }
     },
+    "karabiner-recovery": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795903402,
+        "narHash": "sha256-QKuISU/eBxOp0yNEEIE9nl2+82Q4MCggn7J5uyqyMt0=",
+        "owner": "Castrozan",
+        "repo": "karabiner-recovery",
+        "rev": "2653c550184e598b5cf0dc505ccc54a81d4d121d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "karabiner-recovery",
+        "rev": "2653c550184e598b5cf0dc505ccc54a81d4d121d",
+        "type": "github"
+      }
+    },
     "lazygit": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -2030,6 +2067,23 @@
       "original": {
         "owner": "nix-community",
         "repo": "NUR",
+        "type": "github"
+      }
+    },
+    "opencli-jobs": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795903402,
+        "narHash": "sha256-e8+FRyxd49mwLk/y3vZke3m6dc97OlbhoiSVhkGGqmw=",
+        "owner": "Castrozan",
+        "repo": "opencli-jobs",
+        "rev": "b6bb4391be092da2080b9e5dccca724c224317d2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "opencli-jobs",
+        "rev": "b6bb4391be092da2080b9e5dccca724c224317d2",
         "type": "github"
       }
     },

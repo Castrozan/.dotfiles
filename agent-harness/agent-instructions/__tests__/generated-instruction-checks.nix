@@ -23,6 +23,7 @@ let
   productionSource = import ../production-plugin {
     inherit
       pkgs
+      inputs
       lib
       homeDirectory
       ;

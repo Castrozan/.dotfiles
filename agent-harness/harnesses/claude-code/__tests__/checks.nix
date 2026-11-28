@@ -163,6 +163,7 @@ in
 // import ./chrome-devtools-cli-checks.nix {
   inherit
     pkgs
+    inputs
     lib
     mkEvalCheck
     ;

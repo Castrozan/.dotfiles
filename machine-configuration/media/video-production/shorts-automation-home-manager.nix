@@ -30,7 +30,7 @@ let
   opencli =
     import ../../../agent-harness/agent-instructions/skills/workstation/browser/install/opencli-jobs.nix
       {
-        inherit pkgs;
+        inherit pkgs inputs;
         nodejs = pkgs.nodejs_22;
         muteAudio = true;
       };
@@ -85,7 +85,7 @@ in
     browser
   ];
   home.activation.importOpencliShortsProfile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    $DRY_RUN_CMD ${pkgs.python312}/bin/python3 ${../../../agent-harness/agent-instructions/skills/workstation/browser/install/scripts/opencli/import_opencli_profile.py} \
+    $DRY_RUN_CMD ${pkgs.python312}/bin/python3 ${inputs.opencli-jobs}/scripts/opencli/import_opencli_profile.py \
       ${lib.escapeShellArg "${config.home.homeDirectory}/.pinchtab/profiles/prof_474a744f"} \
       ${lib.escapeShellArg "${config.home.homeDirectory}/.local/share/opencli/profiles/shorts"}
   '';

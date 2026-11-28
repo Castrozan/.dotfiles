@@ -67,6 +67,21 @@
       flake = false;
     };
 
+    opencli-jobs = {
+      url = "github:Castrozan/opencli-jobs/b6bb4391be092da2080b9e5dccca724c224317d2";
+      flake = false;
+    };
+
+    chrome-devtools-toolkit = {
+      url = "github:Castrozan/chrome-devtools-toolkit/11a22b9e89c22e097fb1e297d368e989a6e5ee51";
+      flake = false;
+    };
+
+    karabiner-recovery = {
+      url = "github:Castrozan/karabiner-recovery/2653c550184e598b5cf0dc505ccc54a81d4d121d";
+      flake = false;
+    };
+
     home-assistant.url = "github:Castrozan/home-assistant/4118267d43166a5b52d0836b72a9e93ab82cab5a";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 

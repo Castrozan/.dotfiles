@@ -1,5 +1,6 @@
 {
   pkgs,
+  inputs,
   lib,
   hostname,
   homeDirectory,
@@ -10,7 +11,7 @@
 let
   wellputSource = import ../wellput-plugin/upstream.nix { inherit pkgs; };
   projection = import ../instruction-projection.nix { inherit pkgs; };
-  browser = import ../skills/workstation/browser/install {
+  chromeDevtoolsCli = import "${inputs.chrome-devtools-toolkit}/chrome-devtools-cli.nix" {
     inherit pkgs chromePackage;
     homeDir = homeDirectory;
     nodejs = pkgs.nodejs_22;
@@ -104,7 +105,7 @@ let
       }
       {
         name = "native/browser/chrome-devtools";
-        path = "${browser.chromeDevtoolsCli}/bin/chrome-devtools";
+        path = "${chromeDevtoolsCli}/bin/chrome-devtools";
       }
       {
         name = "native/hermes/hook-bridge";

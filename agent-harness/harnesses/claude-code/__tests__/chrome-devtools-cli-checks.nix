@@ -1,11 +1,12 @@
 {
   pkgs,
+  inputs,
   lib,
   mkEvalCheck,
 }:
 let
   browser = import ../../../agent-instructions/skills/workstation/browser/install {
-    inherit pkgs;
+    inherit pkgs inputs;
     nodejs = pkgs.nodejs_22;
     homeDir = "/home/test-user";
     chromePackage = pkgs.writeShellScriptBin "google-chrome-stable" "exit 1";
