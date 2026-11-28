@@ -185,5 +185,5 @@ timers, nightly tests, paid inference for polling or routine notifications.
 
 No service or session lifecycle is activated by this client. Never clear drafts, send extra Enter or switch transport to
 bypass a refusal. Preserve exact target, blocker and pending/denied/uncertain outcome, then reconcile before another
-intent. The repository runbook `agent-harness/agent-to-agent-communication/client/FLEET.md` documents formats and the
+intent. The [a2a fleet runbook](https://github.com/Castrozan/a2a/blob/main/FLEET.md) documents formats and the
 separate deployment proposal. Local synthetic tests do not establish live fleet readiness or deployed behavior.

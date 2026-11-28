@@ -14,6 +14,8 @@ let
     }).package;
   pythonWithWebsockets = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.websockets ]);
 
+  bridgeSource = inputs.cockpit-session-bridge + "/scripts/cockpit_session_bridge";
+
   tmuxTemporaryDirectory = "/tmp";
 
 in
@@ -102,7 +104,7 @@ in
         TMUX_TMPDIR = tmuxTemporaryDirectory;
       };
       serviceConfig = {
-        ExecStart = "${pythonWithWebsockets}/bin/python ${./scripts/cockpit_session_bridge}";
+        ExecStart = "${pythonWithWebsockets}/bin/python ${bridgeSource}";
         Restart = "on-failure";
         RestartSec = 2;
         User = cockpitSessionBridgeConfig.serviceUser;

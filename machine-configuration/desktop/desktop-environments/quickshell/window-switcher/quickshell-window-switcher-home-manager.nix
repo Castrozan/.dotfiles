@@ -18,7 +18,7 @@ in
   home.packages = [ quickshellPackage ];
 
   xdg.configFile."quickshell/switcher" = {
-    source = ./program-configuration;
+    source = inputs.quickshell-workspace-tools + "/switcher";
     recursive = true;
   };
 

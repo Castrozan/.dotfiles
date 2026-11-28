@@ -1,1 +1,0 @@
-machine-configuration/desktop/window-management/workspace-window-switcher

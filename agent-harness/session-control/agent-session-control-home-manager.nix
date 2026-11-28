@@ -12,7 +12,7 @@ let
       inherit pkgs herdrPackage;
     }).package;
   a2aClientPackage = import ../agent-to-agent-communication/client/a2a-client-package.nix {
-    inherit pkgs;
+    inherit pkgs inputs;
   };
   codexLauncherMigrationPackage = import ./codex-launcher-migration-package.nix {
     inherit pkgs herdrClientPackage a2aClientPackage;

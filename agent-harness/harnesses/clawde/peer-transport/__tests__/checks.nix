@@ -33,7 +33,7 @@ let
     packages.hypothesis
   ]);
   harnessTests = "${self}/agent-harness/harnesses/clawde/__tests__";
-  clientTests = "${self}/agent-harness/agent-to-agent-communication/client/__tests__/unit";
+  clientTests = "${inputs.a2a-client.outPath}/__tests__/unit";
 in
 {
   clawde-a2a-peers-are-trusted = helpers.mkEvalCheck "clawde-a2a-peers-are-trusted" (lib.all
@@ -73,6 +73,7 @@ in
         nativeBuildInputs = [ python ];
         CLAWDE_A2A_TRANSPORT_SOURCE = transportSource;
         PYTHONDONTWRITEBYTECODE = "1";
+        PYTHONPATH = "${self}/agent-harness/servants:${self}/agent-harness/hooks/runtime/common";
       }
       ''
         export HYPOTHESIS_STORAGE_DIRECTORY="$TMPDIR/hypothesis"

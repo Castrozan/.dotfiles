@@ -55,7 +55,6 @@ readonly QUICK_TIER_CHECKS=(
 	_run_quick_bats_tests
 	_run_quick_pytest_tests
 	_run_qml_unit_tests
-	_run_qmllint_checks
 	_run_lua_unit_tests
 )
 

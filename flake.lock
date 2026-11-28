@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "a2a-client": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795900147,
+        "narHash": "sha256-k8UIdJZQr18ueAChUNGaCCzobp9TYkjDjSJ/i54lOwU=",
+        "owner": "Castrozan",
+        "repo": "a2a",
+        "rev": "61104a66d0feec7c0c10dfb0e4b57f9b603abc43",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "a2a",
+        "rev": "61104a66d0feec7c0c10dfb0e4b57f9b603abc43",
+        "type": "github"
+      }
+    },
     "agenix": {
       "inputs": {
         "darwin": "darwin",
@@ -349,6 +366,23 @@
         "type": "github"
       }
     },
+    "cockpit-session-bridge": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795900147,
+        "narHash": "sha256-BwPZZCJjkkFay/9zqWAdWWxlOZJsHXusofgb5Yz9Qts=",
+        "owner": "Castrozan",
+        "repo": "cockpit-session-bridge",
+        "rev": "52936ce427ede179715f3e5ebcb2283d44672d59",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "cockpit-session-bridge",
+        "rev": "52936ce427ede179715f3e5ebcb2283d44672d59",
+        "type": "github"
+      }
+    },
     "commit-provenance": {
       "inputs": {
         "home-manager": [
@@ -447,6 +481,7 @@
     },
     "dependencies": {
       "inputs": {
+        "a2a-client": "a2a-client",
         "agenix": "agenix",
         "agent-api": "agent-api",
         "agent-evals": "agent-evals",
@@ -456,6 +491,7 @@
         "cbonsai": "cbonsai",
         "clawde": "clawde",
         "cmatrix": "cmatrix",
+        "cockpit-session-bridge": "cockpit-session-bridge",
         "commit-provenance": "commit-provenance",
         "devenv": "devenv",
         "google-workspace-cli": "google-workspace-cli",
@@ -478,6 +514,7 @@
         "nixpkgs-unstable": "nixpkgs-unstable",
         "orchestrator": "orchestrator",
         "private-config": "private-config",
+        "quickshell-workspace-tools": "quickshell-workspace-tools",
         "read-it-later": "read-it-later",
         "rex": "rex",
         "shorts-automation": "shorts-automation",
@@ -487,7 +524,8 @@
         "usage-reporting": "usage-reporting",
         "viu": "viu",
         "voxtype": "voxtype",
-        "whisp-away": "whisp-away"
+        "whisp-away": "whisp-away",
+        "workspace-window-switcher": "workspace-window-switcher"
       },
       "locked": {
         "path": "./repository/flake-assembly/dependencies",
@@ -2111,6 +2149,23 @@
         "type": "github"
       }
     },
+    "quickshell-workspace-tools": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795900280,
+        "narHash": "sha256-ojLFsF1W+KvcfBcPoxsX5NeirEqM63ygYXBrscUa36c=",
+        "owner": "Castrozan",
+        "repo": "quickshell-workspace-tools",
+        "rev": "83304727985fab09cb4b4a687e315a1b815275c8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "quickshell-workspace-tools",
+        "rev": "83304727985fab09cb4b4a687e315a1b815275c8",
+        "type": "github"
+      }
+    },
     "read-it-later": {
       "inputs": {
         "nixpkgs": [
@@ -2728,6 +2783,23 @@
       "original": {
         "owner": "madjinn",
         "repo": "whisp-away",
+        "type": "github"
+      }
+    },
+    "workspace-window-switcher": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795900147,
+        "narHash": "sha256-4eDTYhuJYvxk0SQY5zLb1Q3+nNtqugrSbT2sMUC9Px4=",
+        "owner": "Castrozan",
+        "repo": "workspace-window-switcher",
+        "rev": "fa3313b55b70d54318635b931a1dc61c77ccf0aa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "workspace-window-switcher",
+        "rev": "fa3313b55b70d54318635b931a1dc61c77ccf0aa",
         "type": "github"
       }
     },
