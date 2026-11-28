@@ -1,27 +1,19 @@
 import pathlib
-import subprocess
+import sys
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[5]
+VERIFICATION_DIRECTORY = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(VERIFICATION_DIRECTORY))
+
+from helpers.git_inventory import tracked_public_paths  # noqa: E402
+
+REPO_ROOT = VERIFICATION_DIRECTORY.parents[1]
 CHECK_REGISTRY_PATH = (
     REPO_ROOT / "repository" / "verification" / "nix-checks" / "default.nix"
 )
 
 
 def tracked_repository_paths():
-    return subprocess.run(
-        [
-            "git",
-            "ls-files",
-            "--recurse-submodules",
-            "--",
-            ".",
-            ":(exclude)private-configuration",
-        ],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.split()
+    return tracked_public_paths(REPO_ROOT)
 
 
 def every_check_module_path():
