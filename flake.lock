@@ -95,11 +95,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795897533,
-        "narHash": "sha256-wTYd+6cYCWdNQfGTNlAUkVWiSVobywcwQLTMhhKcsyk=",
+        "lastModified": 1795897851,
+        "narHash": "sha256-mUkvcDbxSp0YByM0WR/F4vkeylIZ7NjAGmNI2YwiJNw=",
         "ref": "refs/heads/main",
-        "rev": "285ca058903605cb8acf1ebe16709982479dacfe",
-        "revCount": 29,
+        "rev": "62c9a69e9f6d1ecd6b331ef47125ff4d5334f1f3",
+        "revCount": 30,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/arr-stack"
       },
