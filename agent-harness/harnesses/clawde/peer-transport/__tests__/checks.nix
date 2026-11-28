@@ -34,6 +34,9 @@ let
   ]);
   harnessTests = "${self}/agent-harness/harnesses/clawde/__tests__";
   clientTests = "${inputs.a2a-client.outPath}/__tests__/unit";
+  a2aClient = import ../../../../agent-to-agent-communication/client/a2a-client-package.nix {
+    inherit pkgs inputs;
+  };
 in
 {
   clawde-a2a-peers-are-trusted = helpers.mkEvalCheck "clawde-a2a-peers-are-trusted" (lib.all
@@ -70,7 +73,10 @@ in
   clawde-a2a-packaged-delivery-contract =
     pkgs.runCommandLocal "clawde-a2a-packaged-delivery-contract"
       {
-        nativeBuildInputs = [ python ];
+        nativeBuildInputs = [
+          python
+          a2aClient
+        ];
         CLAWDE_A2A_TRANSPORT_SOURCE = transportSource;
         PYTHONDONTWRITEBYTECODE = "1";
         PYTHONPATH = "${self}/agent-harness/servants:${self}/agent-harness/hooks/runtime/common";
