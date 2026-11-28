@@ -61,7 +61,7 @@ number, because a wrong count reads exactly like a right one.
 | Tier                    | Content                                                                                                                                                                                             | Flag                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Map                     | prints the discovered suite tree, runs nothing                                                                                                                                                      | `--map`                                    |
-| Quick                   | line counts + `unit/` bats + `unit/` pytest + qml + lua                                                                                                                                   | `--quick` (default)                        |
+| Quick                   | line counts + `unit/` bats + `unit/` pytest + qml + lua                                                                                                                                             | `--quick` (default)                        |
 | Nix                     | quick + every flake check attribute, built (`*/__tests__/checks.nix`)                                                                                                                               | `--nix`                                    |
 | Integration (scripts)   | `integration/` bats + `integration/` pytest                                                                                                                                                         | `--integration-scripts` (alias `--docker`) |
 | Runtime / e2e (scripts) | `e2e/` bats + `e2e/` pytest                                                                                                                                                                         | `--runtime`                                |
@@ -72,10 +72,9 @@ number, because a wrong count reads exactly like a right one.
 Additional modes: `--all` runs quick + nix + integration-scripts. `--coverage`
 runs the `machine-configuration` `unit/` bats through kcov.
 
-`--ci` is its own tier list, not the quick tier with skips. It drops pytest, qml,
-and lua, and adds `integration/` bats, the flake checks, and the rebuild and
-desktop baseline checks. Nothing it drops goes unrun: `.github/workflows/tests.yml`
-runs pytest, the pinned Quickshell QML suites, and Lua. The
+`--ci` runs `integration/` bats, flake checks, and rebuild and desktop
+baseline checks alongside the quick tier's line counts and unit bats.
+`.github/workflows/tests.yml` runs pytest, the pinned Quickshell QML suites, and Lua. The
 [Quickshell workspace tools repository](https://github.com/Castrozan/quickshell-workspace-tools) owns QML lint.
 
 ## Run

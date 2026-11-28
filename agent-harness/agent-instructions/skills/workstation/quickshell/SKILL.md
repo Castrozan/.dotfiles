@@ -49,8 +49,8 @@ open/next/prev/confirm/cancel`)
 The overview reads colors from `~/.config/hypr-theme/current/theme/quickshell-overview-colors.json` via FileView with
 live file watching. Colors auto-update on theme change. Grid config (rows, columns, scale, effects) lives in
 [Quickshell workspace tools](https://github.com/Castrozan/quickshell-workspace-tools) under `overview/config.json`.
-Theme-to-M3
-mapping is in `Appearance.qml:applyHyprTheme()`. The switcher reads `quickshell-switcher-colors.json` the same way.
+Theme-to-M3 mapping is in `Appearance.qml:applyHyprTheme()`. The switcher reads its own
+`quickshell-switcher-colors.json` with the same file watcher.
 
 ### Visual verification
 
