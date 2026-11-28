@@ -59,6 +59,8 @@ in
         "--env FASTAPI_HOST=${backendHost}"
         "--env FASTAPI_PORT=${backendPort}"
         "--env FASTAPI_WORKERS=1"
+        "--env PYTHONDONTWRITEBYTECODE="
+        "--env PYTHONPYCACHEPREFIX=/app/data/pycache"
         "--env EXECUTOR_MAX_WORKERS=1"
         "--env SCRAPE_PROWLARR=live"
         "--env PROWLARR_URL=http://${tailnetBindAddress}:9696"
