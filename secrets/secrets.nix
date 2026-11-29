@@ -86,4 +86,5 @@ in
   "infrastructure/chise-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/kira-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/rin-session-connector-credentials.age".publicKeys = all_keys;
+  "infrastructure/lucaszanoni-web-production-terraform-variables.age".publicKeys = all_keys;
 }
