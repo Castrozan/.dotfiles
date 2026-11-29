@@ -48,9 +48,7 @@ in
     (mkHyprlandPythonScript "hypr-menu" ./scripts/launchers/menu.py)
     (mkHyprlandPythonScript "hypr-fuzzel" ./scripts/launchers/fuzzel_launcher.py)
     (mkHyprlandPythonScript "hypr-launch-clipse" ./scripts/launchers/launch_clipse.py)
-    (mkHyprlandPythonScriptWithDeps "hypr-launch-model-sheet" ./scripts/launchers/launch_model_sheet.py
-      [ pkgs.less ]
-    )
+    (mkHyprlandPythonScript "hypr-launch-model-sheet" ./scripts/launchers/launch_model_sheet.py)
     (mkHyprlandPythonScript "hypr-screenshot" ./scripts/utilities/screenshot.py)
     (mkHyprlandPythonScript "hypr-network" ./scripts/hardware/network.py)
     (mkHyprlandPythonScript "hypr-toggle-monitors" ./scripts/hardware/toggle_monitors.py)

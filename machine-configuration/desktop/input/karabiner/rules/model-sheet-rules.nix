@@ -17,7 +17,7 @@ in
         };
         to = [
           {
-            shell_command = "${weztermBinaryPath} start -- sh -c '${userBinPath}/model-sheet --chart | less -R'";
+            shell_command = "${weztermBinaryPath} start -- ${userBinPath}/model-sheet --chart";
           }
         ];
       }

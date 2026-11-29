@@ -9,9 +9,8 @@ def main() -> None:
             "--class",
             "model-sheet",
             "--",
-            "sh",
-            "-c",
-            "model-sheet --chart | less -R",
+            "model-sheet",
+            "--chart",
         ]
     )
 
