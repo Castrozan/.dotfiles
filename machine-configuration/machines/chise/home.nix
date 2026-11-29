@@ -31,6 +31,7 @@ in
     ../../../agent-harness/harnesses/hermes
     ../../../agent-harness/harnesses/hermes/gateway.nix
     ../../development/testing/testing-home-manager.nix
+    ../../development/local-language-models/llama-cpp-home-manager.nix
 
     ../../terminal/shell/bash/bash-home-manager.nix
     ../../terminal/emulators/kitty/kitty-home-manager.nix
@@ -49,7 +50,6 @@ in
 
     ../../desktop/clipboard-history/clipse-home-manager.nix
     ../../desktop/appearance/fonts/fonts-home-manager.nix
-    ../../desktop/appearance/screensaver/screensaver-home-manager.nix
     ../../desktop/applications/launcher/fuzzel-home-manager.nix
     ../../desktop/screen-capture/screen-capture-command-packages-home-manager.nix
 
