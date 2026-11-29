@@ -65,7 +65,7 @@ def print_usage() -> None:
     print()
     print("Components (partial match):")
     print("  hyprctl, workspace, switcher, launcher, dashboard,")
-    print("  sidebar, overview, volume, fuzzel, wezterm, tmux")
+    print("  sidebar, overview, volume, wezterm, tmux")
     print()
     print("Examples:")
     print("  benchmark-desktop              # all, 5 iterations")

@@ -72,12 +72,6 @@ class TestBenchmarkedCommands:
         assert measurement.succeeded is False
         assert measurement.elapsed_seconds == 0.0
 
-    def test_a_missing_fuzzel_binary_reports_no_measurement(self):
-        with patch("shutil.which", return_value=None):
-            measurement = desktop_benchmarks.hyprland.bench_fuzzel_launch()
-        assert measurement.succeeded is False
-        assert measurement.elapsed_seconds == 0.0
-
 
 class TestRunBenchmarks:
     def test_records_nothing_for_a_component_that_always_fails(self, tmp_path):

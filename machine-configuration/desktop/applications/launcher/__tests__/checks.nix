@@ -6,8 +6,6 @@
 let
   inherit (helpers) mkEvalCheck;
 
-  cfg = helpers.homeManagerTestConfiguration [ ../fuzzel-home-manager.nix ];
-
   vicinaeToggleChord = import ../vicinae-toggle-chord.nix;
   vicinaeModules = [
     ../../../../operating-system/health-check/health-check-home-manager.nix
@@ -24,10 +22,6 @@ let
   );
 in
 {
-  domain-desktop-fuzzel-enabled =
-    mkEvalCheck "domain-desktop-fuzzel-enabled" cfg.programs.fuzzel.enable
-      "fuzzel launcher should be enabled";
-
   domain-desktop-vicinae-telemetry-disabled =
     mkEvalCheck "domain-desktop-vicinae-telemetry-disabled"
       (vicinaeGeneratedSettings.telemetry.system_info == false)

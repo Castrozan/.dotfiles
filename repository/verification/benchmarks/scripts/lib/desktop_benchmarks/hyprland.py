@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -110,9 +109,3 @@ def bench_volume_control() -> benchmark_core.CommandMeasurement:
     )
     desktop_benchmarks.measurement.run_cleanup_command(["volume", "--dec"], None)
     return measurement
-
-
-def bench_fuzzel_launch() -> benchmark_core.CommandMeasurement:
-    if not shutil.which("fuzzel"):
-        return benchmark_core.unmeasurable_command()
-    return desktop_benchmarks.measurement.measure_process_launch(["fuzzel"], 0.3, 3)

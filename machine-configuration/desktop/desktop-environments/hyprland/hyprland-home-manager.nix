@@ -17,7 +17,6 @@
     ../../../audio/wiremix-home-manager.nix
     ./session/xdg-desktop-portal-hyprland-service.nix
     ./session/focus-daemon-service.nix
-    ../../applications/launcher/fuzzel-home-manager.nix
   ];
 
   home = {

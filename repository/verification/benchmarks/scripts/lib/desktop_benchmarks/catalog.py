@@ -18,7 +18,6 @@ BENCHMARKS_HYPRLAND = [
     ("sidebar", desktop_benchmarks.hyprland.bench_sidebar),
     ("workspace-overview", desktop_benchmarks.hyprland.bench_workspace_overview),
     ("volume-control", desktop_benchmarks.hyprland.bench_volume_control),
-    ("fuzzel", desktop_benchmarks.hyprland.bench_fuzzel_launch),
 ]
 
 
