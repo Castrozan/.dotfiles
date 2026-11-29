@@ -89,7 +89,6 @@ in
     ../../desktop/input/vial/vial-home-manager.nix
     ../../media/obsidian/obsidian-home-manager.nix
     ../../media/content-summarization/summarize-home-manager.nix
-    ../../media/terminal-media-viewer/viu-home-manager.nix
   ]
   ++ lib.optionals chisePrivateConfigExists [
     "${privateConfigRoot}/machines/chise/clawde-agents"

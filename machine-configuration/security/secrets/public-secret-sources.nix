@@ -41,7 +41,6 @@ in
   (secret "credentials/obsidian-headless-auth-token" ../../../secrets/credentials/obsidian/obsidian-headless-auth-token.age)
   (secret "credentials/obsidian-headless-sync-config" ../../../secrets/credentials/obsidian/obsidian-headless-sync-config.age)
   (secret "infrastructure/gpg-private-key" ../../../secrets/infrastructure/gpg-private-key.age)
-  (secret "credentials/viu-auth" ../../../secrets/credentials/viu-auth.age)
   (secret "credentials/home-assistant-token" ../../../secrets/credentials/home-assistant-token.age)
   (secret "infrastructure/home-router-admin-credentials" ../../../secrets/infrastructure/home-router-admin-credentials.age)
   (secret "infrastructure/tailscale-chise-share-link" ../../../secrets/infrastructure/tailscale-chise-share-link.age)

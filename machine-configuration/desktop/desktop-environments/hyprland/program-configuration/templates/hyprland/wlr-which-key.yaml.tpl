@@ -33,7 +33,7 @@ menu:
     submenu:
       - key: n
         desc: Network
-        cmd: hypr-network
+        cmd: impasto-shell ipc --any-display call panel open wifi
       - key: b
         desc: Bluetooth
         cmd: wezterm start -- bluetui
@@ -76,7 +76,7 @@ menu:
         cmd: wezterm start -- tmux new-session
       - key: e
         desc: Emoji
-        cmd: BEMOJI_PICKER_CMD="fuzzel --dmenu" bemoji -t
+        cmd: hyprctl dispatch global quickshell:emoji
       - key: s
         desc: Spotify
         cmd: spotify
@@ -128,11 +128,11 @@ menu:
     desc: Style
     submenu:
       - key: b
-        desc: Next background
-        cmd: hypr-theme-bg-next
+        desc: Random background
+        cmd: impasto-shell ipc --any-display call wallpaper random
       - key: t
         desc: Theme menu
-        cmd: hypr-menu theme
+        cmd: impasto-shell ipc --any-display call panel open palette
 
   - key: m
     desc: Model sheet
