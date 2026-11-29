@@ -51,7 +51,6 @@ in
   "credentials/x/x-cookies.age".publicKeys = all_keys;
   "credentials/obsidian/obsidian-headless-auth-token.age".publicKeys = all_keys;
   "credentials/obsidian/obsidian-headless-sync-config.age".publicKeys = all_keys;
-  "credentials/viu-auth.age".publicKeys = all_keys;
   "credentials/home-assistant-token.age".publicKeys = all_keys;
   "infrastructure/home-router-admin-credentials.age".publicKeys = all_keys;
   "infrastructure/tailscale-chise-share-link.age".publicKeys = all_keys;

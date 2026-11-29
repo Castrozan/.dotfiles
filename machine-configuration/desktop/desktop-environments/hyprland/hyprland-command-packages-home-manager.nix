@@ -45,12 +45,10 @@ in
     )
     (mkHyprlandPythonScript "hypr-restart-hyprctl" ./scripts/utilities/restart_hyprctl.py)
     (mkHyprlandPythonScript "hypr-apply-theme-colors" ./scripts/utilities/apply_theme_colors.py)
-    (mkHyprlandPythonScript "hypr-menu" ./scripts/launchers/menu.py)
     (mkHyprlandPythonScript "hypr-fuzzel" ./scripts/launchers/fuzzel_launcher.py)
     (mkHyprlandPythonScript "hypr-launch-clipse" ./scripts/launchers/launch_clipse.py)
     (mkHyprlandPythonScript "hypr-launch-model-sheet" ./scripts/launchers/launch_model_sheet.py)
     (mkHyprlandPythonScript "hypr-screenshot" ./scripts/utilities/screenshot.py)
-    (mkHyprlandPythonScript "hypr-network" ./scripts/hardware/network.py)
     (mkHyprlandPythonScript "hypr-toggle-monitors" ./scripts/hardware/toggle_monitors.py)
     (mkHyprlandPythonScript "hypr-monitor-hotplug-daemon" ./scripts/hardware/monitor_hotplug_daemon.py)
     (mkHyprlandPythonScriptWithDeps "hypr-summon-chrome-global"

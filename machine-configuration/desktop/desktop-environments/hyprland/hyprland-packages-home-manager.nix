@@ -23,7 +23,6 @@ in
         awww
         libnotify
         pamixer
-        bemoji
         hyprshot-fixed
         grim
         slurp

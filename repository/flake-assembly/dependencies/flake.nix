@@ -139,8 +139,6 @@
     lazygit.inputs.nixpkgs.follows = "nixpkgs";
     impasto.url = "github:Castrozan/impasto/deb39a443eb51b7efdc1b85148d03afb60d8bcbc";
     impasto.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    viu.url = "github:viu-media/viu";
-    viu.inputs.nixpkgs.follows = "nixpkgs";
 
     nixgl.url = "github:nix-community/nixGL";
     nixgl.inputs.nixpkgs.follows = "nixpkgs";
