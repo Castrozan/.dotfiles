@@ -1,5 +1,6 @@
 {
   helpers,
+  lib,
   ...
 }:
 let
@@ -8,10 +9,12 @@ let
   cfg = helpers.homeManagerTestConfiguration [ ../fuzzel-home-manager.nix ];
 
   vicinaeToggleChord = import ../vicinae-toggle-chord.nix;
-  vicinaeConfiguration = helpers.homeManagerTestConfigurationForDarwin [
+  vicinaeModules = [
     ../../../../operating-system/health-check/health-check-home-manager.nix
     ../vicinae-home-manager.nix
   ];
+  vicinaeConfiguration = helpers.homeManagerTestConfigurationForDarwin vicinaeModules;
+  linuxConfiguration = helpers.homeManagerTestConfiguration vicinaeModules;
   vicinaeGeneratedSettings =
     builtins.fromJSON
       vicinaeConfiguration.home.file.".config/vicinae/nix-generated-settings.json".text;
@@ -75,4 +78,27 @@ in
         && vicinaeLaunchConfiguration.KeepAlive == true
       )
       "The launch agent must keep the Homebrew cask's bundle executable running";
+
+  domain-desktop-darwin-applications-link-without-app-management =
+    mkEvalCheck "domain-desktop-darwin-applications-link-without-app-management"
+      (
+        vicinaeConfiguration.targets.darwin.linkApps.enable
+        && !vicinaeConfiguration.targets.darwin.copyApps.enable
+        && vicinaeConfiguration.targets.darwin.linkApps.directory == "Applications/Home Manager Apps"
+        && lib.hasSuffix "-home-manager-applications/Applications" (
+          toString vicinaeConfiguration.home.file."Applications/Home Manager Apps".source
+        )
+        && !(vicinaeConfiguration.home.activation ? checkAppManagementPermission)
+        && !(vicinaeConfiguration.home.activation ? copyApps)
+      )
+      "Darwin rebuilds must link the managed application directory instead of modifying app bundles or resetting App Management permissions";
+
+  domain-desktop-darwin-application-links-leave-linux-unchanged =
+    mkEvalCheck "domain-desktop-darwin-application-links-leave-linux-unchanged"
+      (
+        !linuxConfiguration.targets.darwin.linkApps.enable
+        && !linuxConfiguration.targets.darwin.copyApps.enable
+        && !(linuxConfiguration.home.file ? "Applications/Home Manager Apps")
+      )
+      "Darwin application linking must not create macOS application paths on Linux";
 }
