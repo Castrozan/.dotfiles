@@ -6,8 +6,8 @@
 }:
 let
   gibibyte = 1024 * 1024 * 1024;
-  minimumFreeBytes = 40 * gibibyte;
-  targetFreeBytes = 80 * gibibyte;
+  minimumFreeBytes = 117 * gibibyte;
+  targetFreeBytes = minimumFreeBytes + 40 * gibibyte;
   keptGenerations = 5;
   checkInterval = "15min";
   stateDirectory = "nix-free-space-garbage-collection";
