@@ -33,7 +33,6 @@
     ../editors/neovim-home-manager.nix
 
     ../desktop/appearance/theming/theming-home-manager.nix
-    ../desktop/applications/installation/darwin-application-links-home-manager.nix
     ../desktop/window-management/hammerspoon-home-manager.nix
     ../desktop/applications/launcher/vicinae-home-manager.nix
     ../browsers/brave/brave-profile-preferences-home-manager.nix
