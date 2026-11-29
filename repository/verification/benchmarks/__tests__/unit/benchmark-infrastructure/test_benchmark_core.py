@@ -9,7 +9,7 @@ class TestTrackedBaselineDirectory:
         baseline_path = benchmark_core.TRACKED_BASELINE_DIRECTORY / "baseline.json"
         relative_path = baseline_path.relative_to(benchmark_core.DOTFILES_DIRECTORY)
         assert str(relative_path) == (
-            "machine-configuration/development/testing/baseline.json"
+            "repository/verification/benchmarks/baseline.json"
         )
 
     def test_resolves_committed_desktop_baseline_inside_the_checkout(self):
@@ -18,7 +18,7 @@ class TestTrackedBaselineDirectory:
         )
         relative_path = baseline_path.relative_to(benchmark_core.DOTFILES_DIRECTORY)
         assert str(relative_path) == (
-            "machine-configuration/development/testing/baseline-desktop.json"
+            "repository/verification/benchmarks/baseline-desktop.json"
         )
 
 

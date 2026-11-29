@@ -43,7 +43,7 @@ let
   '';
   dotfiles-perf = mkTestingPythonScript {
     name = "dotfiles-perf";
-    source = ./scripts/dotfiles_perf.py;
+    source = ../../../repository/verification/benchmarks/scripts/dotfiles_perf.py;
     runtimeInputs = [ pkgs.bats ];
   };
 in

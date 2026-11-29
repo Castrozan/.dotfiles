@@ -11,7 +11,7 @@ HARNESS_TESTS_ROOT = pathlib.Path(__file__).resolve().parents[3]
 REPOSITORY_ROOT = HARNESS_TESTS_ROOT.parents[1]
 PERF_TIER_LIBRARY = HARNESS_TESTS_ROOT / "runner" / "perf.sh"
 
-CAPABILITY_RELATIVE_PATH = pathlib.Path("machine-configuration/development/testing")
+CAPABILITY_RELATIVE_PATH = pathlib.Path("repository/verification/benchmarks")
 CAPABILITY_SOURCE_DIRECTORY = REPOSITORY_ROOT / CAPABILITY_RELATIVE_PATH
 
 MODERN_BASH_CANDIDATE_PATHS = (
