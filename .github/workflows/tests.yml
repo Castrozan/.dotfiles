@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run the same local quality gate used by agents
         run: |
-          lintPackage=$(nix build --no-link --print-out-paths --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in (import ./machine-configuration/development/testing/local-lint/local-lint-tools.nix { inherit pkgs; }).lint')
+          lintPackage=$(nix build --no-link --print-out-paths --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in (import ./repository/verification/tooling/local-lint/local-lint-tools.nix { inherit pkgs; }).lint')
           "$lintPackage/bin/dotfiles-lint" --all --output .quality-results/local-lint.json
       - name: Retain local lint findings
         if: ${{ always() }}
@@ -193,7 +193,7 @@ jobs:
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          coveragePackage=$(nix build --no-link --print-out-paths --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in (import ./machine-configuration/development/testing/local-lint/local-lint-tools.nix { inherit pkgs; }).coverage')
+          coveragePackage=$(nix build --no-link --print-out-paths --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in (import ./repository/verification/tooling/local-lint/local-lint-tools.nix { inherit pkgs; }).coverage')
           "$coveragePackage/bin/dotfiles-coverage-check" .coverage-reports/python-coverage.xml .coverage-reports/swift-runner-coverage.xml .coverage-reports/swift-coverage.xml --compare-branch "$COVERAGE_BASE"
 
       - name: Require every test producer to succeed

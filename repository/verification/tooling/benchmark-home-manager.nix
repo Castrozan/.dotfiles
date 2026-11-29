@@ -13,18 +13,18 @@ let
     lib.optional pkgs.stdenv.hostPlatform.isLinux
       (mkTestingPythonScript {
         name = "benchmark-desktop";
-        source = ../../../repository/verification/benchmarks/scripts/benchmark_desktop.py;
+        source = ../benchmarks/scripts/benchmark_desktop.py;
       });
 in
 {
   home.packages = [
     (mkTestingPythonScript {
       name = "benchmark-rebuild";
-      source = ../../../repository/verification/benchmarks/scripts/benchmark_rebuild.py;
+      source = ../benchmarks/scripts/benchmark_rebuild.py;
     })
     (mkTestingPythonScript {
       name = "benchmark-shell";
-      source = ../../../repository/verification/benchmarks/scripts/benchmark_shell.py;
+      source = ../benchmarks/scripts/benchmark_shell.py;
     })
   ]
   ++ desktopBenchmarkIsHyprlandOnlyAndUnavailableOnDarwin;

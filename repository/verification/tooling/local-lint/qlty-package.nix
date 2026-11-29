@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  fetchPrebuiltBinary = import ../../../../repository/nix-library/fetch-prebuilt-binary.nix {
+  fetchPrebuiltBinary = import ../../../nix-library/fetch-prebuilt-binary.nix {
     inherit pkgs;
   };
   version = "0.653.0";

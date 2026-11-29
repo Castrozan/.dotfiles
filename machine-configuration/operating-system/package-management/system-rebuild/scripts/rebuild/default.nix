@@ -1,7 +1,7 @@
 { pkgs, hostname }:
 let
   exclusiveRunLock =
-    import ../../../../../agent-harness/session-control/exclusive-run-lock-package.nix
+    import ../../../../../../agent-harness/session-control/exclusive-run-lock-package.nix
       {
         inherit pkgs;
       };

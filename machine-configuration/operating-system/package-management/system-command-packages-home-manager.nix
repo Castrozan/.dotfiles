@@ -1,6 +1,6 @@
 { pkgs, hostname, ... }:
 let
-  rebuild = import ../../development/system-rebuild/scripts/rebuild { inherit pkgs hostname; };
+  rebuild = import ./system-rebuild/scripts/rebuild { inherit pkgs hostname; };
   mkSystemPythonScript =
     name: file:
     let

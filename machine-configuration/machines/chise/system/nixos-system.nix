@@ -17,16 +17,16 @@ in
     ../../../media/container-resources/media-container-resources-nixos.nix
     ./pkgs.nix
     ../../../development/virtualization/virtualization-nixos.nix
-    ../../../development/testing/python-interpreter-nixos.nix
+    ../../../../repository/verification/tooling/python-interpreter-nixos.nix
     ../../../desktop/appearance/fonts/fonts-nixos.nix
     ../../../gaming/horizon/horizon-nixos.nix
     ../../../gaming/steam/steam-nixos.nix
-    ../../../media/media-streaming/stremio-streaming-server-nixos.nix
-    ../../../media/media-streaming/stremio-comet-nixos.nix
-    ../../../media/media-streaming/stremio-public-origin-nixos.nix
+    ../../../media/stremio/stremio-streaming-server-nixos.nix
+    ../../../media/stremio/stremio-comet-nixos.nix
+    ../../../media/stremio/stremio-public-origin-nixos.nix
     ../../../media/on-demand-activation/on-demand-activation-nixos.nix
     ../../../security/secrets/agenix-nixos.nix
-    ../../../development/system-rebuild/nixos-rebuild-guard-nixos.nix
+    ../../../operating-system/package-management/system-rebuild/nixos-rebuild-guard-nixos.nix
     ../../../network/vpn/protonvpn/protonvpn-nixos.nix
     ../../../network/tailscale/tailscale-nixos.nix
     ../../../operating-system/manual-pages/man-cache-nixos.nix

@@ -19,7 +19,7 @@
     ../../agent-harness/harnesses/hermes
     ../../agent-harness/harnesses/opencode
     ../../agent-harness/harnesses/pi
-    ../development/testing/testing-home-manager.nix
+    ../../repository/verification/tooling/testing-home-manager.nix
 
     ../terminal/shell/bash/bash-home-manager.nix
     ../terminal/emulators/kitty/kitty-home-manager.nix

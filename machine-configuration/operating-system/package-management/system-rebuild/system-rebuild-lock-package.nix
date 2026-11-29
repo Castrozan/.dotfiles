@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  exclusiveRunLock = import ../../../agent-harness/session-control/exclusive-run-lock-package.nix {
+  exclusiveRunLock = import ../../../../agent-harness/session-control/exclusive-run-lock-package.nix {
     inherit pkgs;
   };
   systemRebuildLockGuard = pkgs.writeShellScript "system-rebuild-lock" (

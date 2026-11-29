@@ -19,8 +19,8 @@ def cached_devenv(monkeypatch):
 @pytest.fixture
 def metadata():
     path = (
-        Path(__file__).resolve().parents[3]
-        / "development-environments/devenv-cache.json"
+        Path(__file__).resolve().parents[5]
+        / "development/development-environments/devenv-cache.json"
     )
     return json.loads(path.read_text())
 

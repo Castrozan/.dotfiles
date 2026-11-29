@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-	REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/../../../../.." && pwd)"
+	REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/../../../../../.." && pwd)"
 	source "$REPO_ROOT/repository/verification/helpers/bash-script-assertions.bash"
 	SCRIPT_UNDER_TEST="$(_resolve_script_under_test)"
 	BACKENDS_SOURCE_DIRECTORY="$(dirname "$SCRIPT_UNDER_TEST")/backends"
