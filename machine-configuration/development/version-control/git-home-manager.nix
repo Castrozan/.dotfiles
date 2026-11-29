@@ -46,7 +46,6 @@ in
         hooksPath = "~/.githooks";
         editor = "${gitMessageEditor}";
       };
-      alias.fzf = "!git-fzf";
       interactive.diffFilter = "delta --color-only --paging=never --detect-dark-light always";
       delta = {
         navigate = false;

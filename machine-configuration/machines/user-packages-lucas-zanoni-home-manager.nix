@@ -73,10 +73,6 @@
       [
         brave
         cava
-        gnome-shell-extensions
-        gnome-extension-manager
-        gnomeExtensions.default-workspace
-        gnomeExtensions.workspace-matrix
         imv
         i2p
         i2pd
