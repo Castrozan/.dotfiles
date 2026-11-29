@@ -24,7 +24,7 @@ in
     ../../../agent-harness/harnesses/claude-code
     ../../../agent-harness/harnesses/clawde
     ../../../agent-harness/harnesses/codex
-    ../../desktop/desktop-environments/gnome/gnome-home-manager.nix
+    ../../desktop/appearance/toolkits/toolkits-home-manager.nix
     ../../desktop/desktop-environments/hyprland/hyprland-nixos.nix
     ../../../agent-harness/harnesses/opencode
     ../../../agent-harness/harnesses/pi
@@ -56,11 +56,9 @@ in
     ../../development/cost-monitoring/ccost-home-manager.nix
     ../../development/cost-monitoring/ccusage-home-manager.nix
     ../../development/development-environments/devenv-home-manager.nix
-    ../../development/source-code-search/sourcebot/sourcebot-home-manager.nix
     ../../development/version-control/lazygit-home-manager.nix
     ../../development/version-control/glab-home-manager.nix
     ../../development/model-context-protocol/mcporter-home-manager.nix
-    ../../development/version-control/git-fzf-home-manager.nix
 
     ../../media/anime-streaming/ani-cli-home-manager.nix
     ../../media/media-streaming/stremio-home-manager.nix

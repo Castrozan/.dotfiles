@@ -53,7 +53,6 @@
     ../development/version-control/glab-home-manager.nix
     ../development/issue-tracking/jira-home-manager.nix
     ../development/version-control/lazygit-home-manager.nix
-    ../development/version-control/git-fzf-home-manager.nix
 
     ../operating-system/resource-monitoring/btop-home-manager.nix
     ../operating-system/storage-maintenance/temporary-directory/temporary-directory-cleanup-home-manager.nix

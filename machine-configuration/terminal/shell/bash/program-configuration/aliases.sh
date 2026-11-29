@@ -31,7 +31,6 @@ alias game-shift='sudo game-shift'
 alias grep='grep --color=auto'
 command -v herdr-screensaver >/dev/null 2>&1 && alias h='herdr-screensaver'
 alias i='idea . > /dev/null 2>&1 & disown'
-alias k='k9s'
 alias kc="nvim ~/.config/kitty/kitty.conf"
 alias l='eza --classify'
 alias la='eza --all'
