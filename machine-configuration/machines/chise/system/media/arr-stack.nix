@@ -76,8 +76,6 @@ in
     "${bindAddress}" = [ "arr" ];
   };
 
-  custom.stremioStreamingServer.streamCacheDirectory = "${config.services.arrStack.directory}/data/stremio-cache";
-
   custom.onDemandActivation.services.suwayomi = {
     listenStreams = [ "${bindAddress}:4567" ];
     backendAddress = "127.0.0.1:${toString suwayomiOnDemandFrontEnd.backendPort}";

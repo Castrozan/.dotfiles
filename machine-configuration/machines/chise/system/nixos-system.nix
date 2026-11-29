@@ -21,9 +21,7 @@ in
     ../../../desktop/appearance/fonts/fonts-nixos.nix
     ../../../gaming/horizon/horizon-nixos.nix
     ../../../gaming/steam/steam-nixos.nix
-    ../../../media/stremio/stremio-streaming-server-nixos.nix
-    ../../../media/stremio/stremio-comet-nixos.nix
-    ../../../media/stremio/stremio-public-origin-nixos.nix
+    ./media/stremio.nix
     ../../../media/on-demand-activation/on-demand-activation-nixos.nix
     ../../../security/secrets/agenix-nixos.nix
     ../../../operating-system/package-management/system-rebuild/nixos-rebuild-guard-nixos.nix

@@ -60,7 +60,6 @@ in
     ../../development/model-context-protocol/mcporter-home-manager.nix
 
     ../../media/anime-streaming/ani-cli-home-manager.nix
-    ../../media/stremio/stremio-home-manager.nix
     ../../terminal/visual-effects/bad-apple/bad-apple-chise-home-manager.nix
     ../../media/media-command-packages-home-manager.nix
     ../../media/media-generation/media-generation-home-manager.nix

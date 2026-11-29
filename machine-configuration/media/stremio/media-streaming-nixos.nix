@@ -1,5 +1,0 @@
-{
-  imports = [
-    ./stremio-nixos.nix
-  ];
-}
