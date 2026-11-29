@@ -134,11 +134,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795990935,
-        "narHash": "sha256-i9DldsyhbHfWS7lTNje63g2x0Wf+MoJDmEcli5RRagg=",
+        "lastModified": 1795993516,
+        "narHash": "sha256-cXf1nlN2BiwFlgs91dqi+TtELMHaulowkRuMe99TByw=",
         "ref": "refs/heads/main",
-        "rev": "a0bffce3e13a17f08e3aa9fafb977ef5e18816ae",
-        "revCount": 39,
+        "rev": "2f3f67a185128778362dae9f35e5272d082b2bd4",
+        "revCount": 40,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/arr-stack"
       },
@@ -856,9 +856,9 @@
         "type": "github"
       }
     },
-    "flake-utils_9": {
+    "flake-utils_8": {
       "inputs": {
-        "systems": "systems_13"
+        "systems": "systems_12"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -2435,7 +2435,7 @@
         "type": "github"
       }
     },
-    "systems_13": {
+    "systems_12": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
@@ -2748,7 +2748,7 @@
     },
     "voxtype": {
       "inputs": {
-        "flake-utils": "flake-utils_9",
+        "flake-utils": "flake-utils_8",
         "nixpkgs": "nixpkgs_10"
       },
       "locked": {
