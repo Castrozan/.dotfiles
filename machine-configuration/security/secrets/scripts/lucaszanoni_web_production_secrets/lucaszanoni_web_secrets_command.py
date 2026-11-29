@@ -7,6 +7,7 @@ from lucaszanoni_web_secret_assembly import (
     TERRAFORM_VARIABLES_GITHUB_NAME,
     SecretAssemblyError,
     assemble_github_secrets,
+    deploy_flag_variables,
 )
 
 GITHUB_REPOSITORY = "Castrozan/lucaszanoni-web"
@@ -14,19 +15,19 @@ GITHUB_ENVIRONMENT = "production"
 GITHUB_TIMEOUT_SECONDS = 60
 
 
-def push_github_secrets(github_binary: str, github_secrets: dict[str, str]) -> int:
+def push_github_values(github_binary: str, kind: str, values: dict[str, str]) -> int:
     scope_arguments = ["--repo", GITHUB_REPOSITORY, "--env", GITHUB_ENVIRONMENT]
-    for name, value in github_secrets.items():
+    for name, value in values.items():
         completed = subprocess.run(
-            [github_binary, "secret", "set", name, *scope_arguments],
+            [github_binary, kind, "set", name, *scope_arguments],
             input=value,
             text=True,
             timeout=GITHUB_TIMEOUT_SECONDS,
         )
         if completed.returncode != 0:
-            print(f"failed to set {name}", file=sys.stderr)
+            print(f"failed to set {kind} {name}", file=sys.stderr)
             return completed.returncode
-        print(f"set {name}")
+        print(f"set {kind} {name}")
     return 0
 
 
@@ -47,13 +48,16 @@ def main() -> int:
         github_secrets = assemble_github_secrets(
             arguments.age_binary, arguments.secrets_directory
         )
+        github_variables = deploy_flag_variables(github_secrets)
     except SecretAssemblyError as error:
         print(str(error), file=sys.stderr)
         return 1
     if arguments.command == "terraform-variables":
         print(github_secrets[TERRAFORM_VARIABLES_GITHUB_NAME])
         return 0
-    return push_github_secrets(arguments.github_binary, github_secrets)
+    return push_github_values(
+        arguments.github_binary, "secret", github_secrets
+    ) or push_github_values(arguments.github_binary, "variable", github_variables)
 
 
 if __name__ == "__main__":

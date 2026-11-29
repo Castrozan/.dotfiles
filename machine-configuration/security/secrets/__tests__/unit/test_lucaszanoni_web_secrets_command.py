@@ -81,11 +81,17 @@ def test_push_publishes_the_assembled_secret_set_to_production_through_stdin(
     assert main() == 0
 
     production_scope = ["--repo", "Castrozan/lucaszanoni-web", "--env", "production"]
-    published = {}
+    published = {"secret": {}, "variable": {}}
     for command, value in github_calls:
-        assert command[:3] == ["gh", "secret", "set"]
+        assert command[0] == "gh" and command[2] == "set"
         assert command[4:] == production_scope
-        published[command[3]] = value
+        published[command[1]][command[3]] = value
+    assert published.pop("variable") == {
+        "ENABLE_DOTCOM_CANONICAL": "false",
+        "ENABLE_KIRA_SESSION_TUNNEL": "true",
+        "ENABLE_RIN_SESSION_TUNNEL": "false",
+    }
+    published = published["secret"]
     terraform_variables = json.loads(published.pop("PRODUCTION_TERRAFORM_VARIABLES"))
     tunnel_names = {
         host_name: f"{host_name.upper()}_SESSION_TUNNEL_SECRET"
