@@ -11,7 +11,7 @@ def main() -> None:
             "--",
             "sh",
             "-c",
-            "model-sheet | less",
+            "model-sheet --chart | less -R",
         ]
     )
 
