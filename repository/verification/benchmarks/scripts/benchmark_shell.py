@@ -11,6 +11,7 @@ CSV_HEADER = "timestamp,shell,avg_seconds,iterations"
 
 DEFAULT_ITERATIONS = 10
 DEFAULT_SHELLS = ["bash"]
+SHELL_STARTUP_TIMEOUT_SECONDS = 10
 
 
 def ensure_results_directory_exists() -> None:
@@ -36,6 +37,7 @@ def measure_single_shell_startup(shell_name: str) -> float:
         [shell_name, "-i", "-c", "exit"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        timeout=SHELL_STARTUP_TIMEOUT_SECONDS,
     )
     end_time = time.perf_counter()
     return end_time - start_time
@@ -90,7 +92,7 @@ def parse_arguments(argv: list[str]) -> tuple[int, list[str]]:
                 f"Error: Invalid iteration count: {argv[0]}",
                 file=sys.stderr,
             )
-            raise SystemExit(1)
+            raise SystemExit(1) from None
 
     if len(argv) >= 2:
         shell_argument = argv[1]

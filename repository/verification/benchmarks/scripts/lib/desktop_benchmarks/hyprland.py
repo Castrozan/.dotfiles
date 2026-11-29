@@ -46,6 +46,7 @@ def bench_workspace_switch() -> benchmark_core.CommandMeasurement:
         ["hyprctl", "activeworkspace", "-j"],
         capture_output=True,
         text=True,
+        timeout=desktop_benchmarks.measurement.DEFAULT_COMMAND_TIMEOUT_SECONDS,
     )
     if active_workspace.returncode != 0:
         return benchmark_core.unmeasurable_command()

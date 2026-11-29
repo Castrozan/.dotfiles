@@ -19,20 +19,16 @@ def get_results_file_path() -> pathlib.Path:
 
 def record_result(
     results_file: pathlib.Path,
-    name: str,
-    avg_ms: float,
-    min_ms: float,
-    max_ms: float,
-    iterations: int,
+    result: dict,
 ) -> None:
     benchmark_core.append_result_row(
         results_file,
         [
-            name,
-            f"{avg_ms:.1f}",
-            f"{min_ms:.1f}",
-            f"{max_ms:.1f}",
-            str(iterations),
+            result["name"],
+            f"{result['avg']:.1f}",
+            f"{result['min']:.1f}",
+            f"{result['max']:.1f}",
+            str(len(result["times"])),
         ],
     )
 
@@ -62,14 +58,7 @@ def run_benchmarks(
                 f"min={format_ms(result['min'])}  "
                 f"max={format_ms(result['max'])}"
             )
-            record_result(
-                results_file,
-                name,
-                result["avg"],
-                result["min"],
-                result["max"],
-                len(result["times"]),
-            )
+            record_result(results_file, result)
 
     return results
 

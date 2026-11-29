@@ -18,6 +18,7 @@ def _resolved_constant_in_a_fresh_interpreter(constant_name: str, environment: d
         ],
         capture_output=True,
         text=True,
+        timeout=10,
         env={"PYTHONPATH": str(LIBRARY_DIRECTORY), **environment},
     )
     assert completed.returncode == 0, completed.stderr

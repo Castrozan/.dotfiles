@@ -14,6 +14,8 @@ THRESHOLD_TEST_FILE_NAME = "perf-runtime.bats"
 
 DEFAULT_ITERATIONS = "5"
 COMMAND_NOT_FOUND_STATUS = 127
+COMMAND_TIMED_OUT_STATUS = 124
+BENCHMARK_COMMAND_TIMEOUT_SECONDS = 2 * 60 * 60
 
 
 def run_delegated_command(arguments: list[str]) -> int:
@@ -26,7 +28,13 @@ def run_delegated_command(arguments: list[str]) -> int:
             file=sys.stderr,
         )
         return COMMAND_NOT_FOUND_STATUS
-    return subprocess.run(arguments).returncode
+    try:
+        return subprocess.run(
+            arguments, timeout=BENCHMARK_COMMAND_TIMEOUT_SECONDS
+        ).returncode
+    except subprocess.TimeoutExpired as expiry:
+        print(f"{program} timed out after {expiry.timeout}s.", file=sys.stderr)
+        return COMMAND_TIMED_OUT_STATUS
 
 
 def find_threshold_test_files() -> list[str]:

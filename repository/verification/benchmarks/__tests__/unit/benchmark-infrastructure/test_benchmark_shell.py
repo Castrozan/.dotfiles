@@ -76,7 +76,7 @@ class TestParseArguments:
     def test_invalid_iterations_exits(self):
         try:
             benchmark_shell.parse_arguments(["abc"])
-            assert False, "Should have raised SystemExit"
+            raise AssertionError("Should have raised SystemExit")
         except SystemExit as e:
             assert e.code == 1
 
