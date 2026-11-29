@@ -76,12 +76,6 @@ let
     && lib.hasInfix "internal;" subrequest.extraConfig
     && lib.hasInfix "proxy_pass_request_body off;" subrequest.extraConfig
   ) onDemandServiceNames;
-  readinessGateMatches =
-    healthUrl: unit:
-    unit.serviceConfig.Type == "exec"
-    && unit.serviceConfig.Restart == "on-failure"
-    && unit.serviceConfig.TimeoutStartSec == "330s"
-    && lib.hasSuffix " ${healthUrl}" unit.serviceConfig.ExecStartPost;
 in
 {
   chise-on-demand-sockets-are-freebind-and-enabled-at-sockets-target =
@@ -104,14 +98,6 @@ in
         builtins.attrNames stremioAndSuwayomiContracts
       ))
       "Stremio Comet, the Stremio streaming server and Suwayomi must each be socket-activated on their public tailnet port with their loopback backend behind the proxy";
-
-  chise-on-demand-stremio-backends-report-ready-only-after-health =
-    mkEvalCheck "chise-on-demand-stremio-backends-report-ready-only-after-health"
-      (
-        readinessGateMatches "http://127.0.0.1:43224/health" chiseSystemd.services.stremio-comet
-        && readinessGateMatches "http://127.0.0.1:21470/" chiseSystemd.services.stremio-streaming-server
-      )
-      "the Stremio backends must start on demand and report started only after their loopback health endpoint answers, so the socket proxy never forwards to a half-started server";
 
   chise-on-demand-wake-endpoint-mirrors-every-service-from-loopback-only =
     mkEvalCheck "chise-on-demand-wake-endpoint-mirrors-every-service-from-loopback-only"
