@@ -9,8 +9,8 @@ from helpers.git_inventory import tracked_public_paths  # noqa: E402
 REPOSITORY = VERIFICATION_DIRECTORY.parents[1]
 REMOVED_CACHE_FILES = (
     ".github/workflows/nix-binary-cache.yml",
-    "machine-configuration/development/system-rebuild/dotfiles-binary-cache.json",
-    "machine-configuration/development/system-rebuild/dotfiles-binary-cache-system.nix",
+    "machine-configuration/operating-system/package-management/system-rebuild/dotfiles-binary-cache.json",
+    "machine-configuration/operating-system/package-management/system-rebuild/dotfiles-binary-cache-system.nix",
 )
 REMOVED_CACHE_MARKERS = (
     b"dotfiles-usage-snapshots/nix-cache",

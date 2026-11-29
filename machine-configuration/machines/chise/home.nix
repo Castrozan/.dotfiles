@@ -30,7 +30,7 @@ in
     ../../../agent-harness/harnesses/pi
     ../../../agent-harness/harnesses/hermes
     ../../../agent-harness/harnesses/hermes/gateway.nix
-    ../../development/testing/testing-home-manager.nix
+    ../../../repository/verification/tooling/testing-home-manager.nix
     ../../development/local-language-models/llama-cpp-home-manager.nix
 
     ../../terminal/shell/bash/bash-home-manager.nix
@@ -61,7 +61,7 @@ in
     ../../development/model-context-protocol/mcporter-home-manager.nix
 
     ../../media/anime-streaming/ani-cli-home-manager.nix
-    ../../media/media-streaming/stremio-home-manager.nix
+    ../../media/stremio/stremio-home-manager.nix
     ../../terminal/visual-effects/bad-apple/bad-apple-chise-home-manager.nix
     ../../media/media-command-packages-home-manager.nix
     ../../media/media-generation/media-generation-home-manager.nix

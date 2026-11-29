@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  qualitySource = ../../../../repository/verification/quality/local-lint;
+  qualitySource = ../../quality/local-lint;
   qualityLibrary = pkgs.runCommand "dotfiles-local-lint-library" { } ''
     mkdir -p "$out"
     cp ${qualitySource}/*.py "$out/"

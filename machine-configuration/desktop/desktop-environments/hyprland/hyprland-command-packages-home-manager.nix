@@ -47,22 +47,11 @@ in
     (mkHyprlandPythonScript "hypr-apply-theme-colors" ./scripts/utilities/apply_theme_colors.py)
     (mkHyprlandPythonScript "hypr-menu" ./scripts/launchers/menu.py)
     (mkHyprlandPythonScript "hypr-fuzzel" ./scripts/launchers/fuzzel_launcher.py)
-    (mkHyprlandPythonScript "hypr-super-launcher" ./scripts/launchers/super_launcher.py)
     (mkHyprlandPythonScript "hypr-launch-clipse" ./scripts/launchers/launch_clipse.py)
-    (mkHyprlandPythonScript "hypr-summon-brave" ./scripts/launchers/summon_brave.py)
     (mkHyprlandPythonScript "hypr-screenshot" ./scripts/utilities/screenshot.py)
     (mkHyprlandPythonScript "hypr-network" ./scripts/hardware/network.py)
     (mkHyprlandPythonScript "hypr-toggle-monitors" ./scripts/hardware/toggle_monitors.py)
     (mkHyprlandPythonScript "hypr-monitor-hotplug-daemon" ./scripts/hardware/monitor_hotplug_daemon.py)
-    (mkHyprlandPythonScriptWithDeps "hypr-notification-sound-toggle"
-      ./scripts/hardware/notification_sound_toggle.py
-      [
-        pkgs.pulseaudio
-      ]
-    )
-    (mkHyprlandPythonScriptWithDeps "hypr-microphone-toggle" ./scripts/hardware/microphone_toggle.py [
-      pkgs.pulseaudio
-    ])
     (mkHyprlandPythonScriptWithDeps "hypr-summon-chrome-global"
       ./scripts/launchers/summon_chrome_global.py
       [ chromeForMachine ]

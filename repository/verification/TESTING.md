@@ -322,4 +322,4 @@ load '../../../../../repository/verification/helpers/bash-script-assertions'
 Docker-backed tests go under `integration/` and drive the container through
 `repository/verification/helpers/docker-container-assertions.bash`, which skips when no docker daemon is reachable.
 Shell files under `__tests__/` follow the repository's script conventions, with
-`machine-configuration/development/system-rebuild/scripts/rebuild/rebuild` as the worked example.
+`machine-configuration/operating-system/package-management/system-rebuild/scripts/rebuild/rebuild` as the worked example.

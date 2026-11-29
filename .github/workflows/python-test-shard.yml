@@ -32,7 +32,7 @@ jobs:
       DOTFILES_PYTEST_SHARD_COUNT: ${{ inputs.count }}
       DOTFILES_TEST_REPORT_DIRECTORY: ${{ github.workspace }}/.quality-results
       TEST_ENVIRONMENT_EXPRESSION: |-
-        let inputs = (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs; pkgs = builtins.getAttr builtins.currentSystem inputs.nixpkgs.legacyPackages; in import ./machine-configuration/development/testing/test-suite-environment.nix { inherit pkgs inputs; }
+        let inputs = (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs; pkgs = builtins.getAttr builtins.currentSystem inputs.nixpkgs.legacyPackages; in import ./repository/verification/tooling/test-suite-environment.nix { inherit pkgs inputs; }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +53,7 @@ jobs:
       - name: Restore the Python test environment store
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: nix-python-test-environment-${{ runner.os }}-${{ steps.environment-inputs.outputs.nixpkgs-revision }}-${{ steps.environment-inputs.outputs.agent-api-revision }}-${{ hashFiles('machine-configuration/development/testing/python-test-environment.nix', 'machine-configuration/development/testing/test-suite-environment.nix', 'agent-harness/quality/evaluations/instructions/python-packages.nix') }}
+          primary-key: nix-python-test-environment-${{ runner.os }}-${{ steps.environment-inputs.outputs.nixpkgs-revision }}-${{ steps.environment-inputs.outputs.agent-api-revision }}-${{ hashFiles('repository/verification/tooling/python-test-environment.nix', 'repository/verification/tooling/test-suite-environment.nix', 'agent-harness/quality/evaluations/instructions/python-packages.nix') }}
           restore-prefixes-first-match: nix-python-test-environment-${{ runner.os }}-
           save: ${{ github.ref == 'refs/heads/main' && inputs.tier == 'integration' && inputs.shard == 0 }}
           gc-max-store-size-linux: 8G
