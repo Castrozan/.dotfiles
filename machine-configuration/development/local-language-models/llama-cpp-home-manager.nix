@@ -46,7 +46,7 @@ let
     "--device"
     "CUDA0"
     "--gpu-layers"
-    "all"
+    "auto"
     "--ctx-size"
     (toString contextWindow)
     "--parallel"
