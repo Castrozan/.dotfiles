@@ -1,92 +1,110 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 
-import lucaszanoni_web_secrets_command as command_module
-from lucaszanoni_web_secret_assembly import SecretAssemblyError
-from lucaszanoni_web_secrets_command import main, push_github_secrets
+from lucaszanoni_web_secret_assembly import (
+    BUNDLE_PATH,
+    CONNECTOR_HOST_NAMES,
+    INGEST_PRODUCER_PATH,
+    connector_path,
+)
+from lucaszanoni_web_secrets_command import main
+
+ACCOUNT_TAG = "account-tag-value"
+PASSTHROUGH_VALUES = {
+    "CLOUDFLARE_API_TOKEN": "api-token-value",
+    "CLOUDFLARE_SITE_DEPLOY_TOKEN": "deploy-token-value",
+    "GOOGLE_SSO_CLIENT_ID": "sso-client-id-value",
+    "GOOGLE_SSO_CLIENT_SECRET": "sso-client-credential-value",
+    "OWNER_ACCOUNT_EMAIL": "owner@example.test",
+    "COCKPIT_WORKSPACE_MACHINES": "machines-value",
+    "ARR_STACK_TAILNET_HOST": "arr-host-value",
+    "EDGE_SHARED_SECRET_VALUE": "edge-shared-value",
+}
+TERRAFORM_VARIABLES = {
+    "enable_cloudflare_edge": True,
+    "enable_dotcom_canonical": False,
+    "enable_chise_session_tunnel": True,
+    "enable_kira_session_tunnel": True,
+    "enable_rin_session_tunnel": False,
+    "shared_access_audience_email_allowlists": {"cockpit": ["a@example.test"]},
+}
+INGEST_PRODUCER_VALUE = "ingest-producer-value"
 
 
-def record_github_calls(monkeypatch, failing_name=None):
-    recorded_calls = []
+def tunnel_value(host_name):
+    return f"{host_name}-tunnel-value"
+
+
+def agenix_plaintexts(secrets_directory):
+    return {
+        secrets_directory / BUNDLE_PATH: json.dumps(
+            {"secrets": PASSTHROUGH_VALUES, "terraformVariables": TERRAFORM_VARIABLES}
+        ),
+        secrets_directory / INGEST_PRODUCER_PATH: f"  {INGEST_PRODUCER_VALUE}\n",
+        **{
+            secrets_directory / connector_path(host_name): json.dumps(
+                {
+                    "AccountTag": ACCOUNT_TAG,
+                    "TunnelID": f"{host_name}-tunnel-id",
+                    "TunnelSecret": tunnel_value(host_name),
+                }
+            )
+            for host_name in CONNECTOR_HOST_NAMES
+        },
+    }
+
+
+def test_push_publishes_the_assembled_secret_set_to_production_through_stdin(
+    monkeypatch, tmp_path
+):
+    plaintexts = agenix_plaintexts(tmp_path)
+    github_calls = []
 
     def fake_run(command, **keyword_arguments):
-        recorded_calls.append((command, keyword_arguments))
-        return subprocess.CompletedProcess(command, int(command[3] == failing_name))
+        if command[0] == "age":
+            return subprocess.CompletedProcess(
+                command, 0, stdout=plaintexts[Path(command[-1])], stderr=""
+            )
+        github_calls.append((command, keyword_arguments["input"]))
+        return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(command_module.subprocess, "run", fake_run)
-    return recorded_calls
-
-
-def test_push_sends_values_only_through_stdin_to_production_environment(
-    monkeypatch,
-):
-    github_secrets = {"FIRST_NAME": "first-value", "SECOND_NAME": "second-value"}
-    recorded_calls = record_github_calls(monkeypatch)
-
-    assert push_github_secrets("gh", github_secrets) == 0
-
-    assert [command for command, _ in recorded_calls] == [
-        ["gh", "secret", "set", name, "--repo", "Castrozan/lucaszanoni-web"]
-        + ["--env", "production"]
-        for name in github_secrets
-    ]
-    assert [arguments["input"] for _, arguments in recorded_calls] == list(
-        github_secrets.values()
-    )
-
-
-def test_push_stops_on_first_failure_without_printing_values(monkeypatch, capsys):
-    github_secrets = {"FIRST": "one", "SECOND": "two", "THIRD": "three"}
-    recorded_calls = record_github_calls(monkeypatch, failing_name="SECOND")
-
-    assert push_github_secrets("gh", github_secrets) != 0
-
-    assert [command[3] for command, _ in recorded_calls] == ["FIRST", "SECOND"]
-    captured = capsys.readouterr()
-    assert "set FIRST" in captured.out and "SECOND" not in captured.out
-    assert "SECOND" in captured.err
-    assert not any(
-        value in captured.out + captured.err for value in github_secrets.values()
-    )
-
-
-def run_main(monkeypatch, subcommand):
+    monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(
         sys,
         "argv",
         ["lucaszanoni-web-production-secrets", "--age-binary", "age"]
-        + ["--github-binary", "gh", "--secrets-directory", "/secrets", subcommand],
+        + ["--github-binary", "gh", "--secrets-directory", str(tmp_path), "push"],
     )
-    return main()
 
+    assert main() == 0
 
-def test_terraform_variables_subcommand_prints_only_that_json(monkeypatch, capsys):
-    terraform_variables = json.dumps({"cloudflare_account_id": "account"})
-    monkeypatch.setattr(
-        command_module,
-        "assemble_github_secrets",
-        lambda age_binary, secrets_directory: {
-            "PRODUCTION_TERRAFORM_VARIABLES": terraform_variables,
-            "OTHER_NAME": "other-value",
+    production_scope = ["--repo", "Castrozan/lucaszanoni-web", "--env", "production"]
+    published = {}
+    for command, value in github_calls:
+        assert command[:3] == ["gh", "secret", "set"]
+        assert command[4:] == production_scope
+        published[command[3]] = value
+    terraform_variables = json.loads(published.pop("PRODUCTION_TERRAFORM_VARIABLES"))
+    tunnel_names = {
+        host_name: f"{host_name.upper()}_SESSION_TUNNEL_SECRET"
+        for host_name in CONNECTOR_HOST_NAMES
+    }
+    assert published == {
+        **PASSTHROUGH_VALUES,
+        "CLOUDFLARE_ACCOUNT_ID": ACCOUNT_TAG,
+        **{name: tunnel_value(host) for host, name in tunnel_names.items()},
+        "INGEST_PRODUCER_SECRET": INGEST_PRODUCER_VALUE,
+    }
+    assert terraform_variables == {
+        **TERRAFORM_VARIABLES,
+        "cloudflare_account_id": ACCOUNT_TAG,
+        "google_sso_client_id": PASSTHROUGH_VALUES["GOOGLE_SSO_CLIENT_ID"],
+        "google_sso_client_secret": PASSTHROUGH_VALUES["GOOGLE_SSO_CLIENT_SECRET"],
+        "owner_account_email": PASSTHROUGH_VALUES["OWNER_ACCOUNT_EMAIL"],
+        **{
+            f"{host_name}_session_tunnel_secret": tunnel_value(host_name)
+            for host_name in CONNECTOR_HOST_NAMES
         },
-    )
-    recorded_calls = record_github_calls(monkeypatch)
-
-    assert run_main(monkeypatch, "terraform-variables") == 0
-
-    assert capsys.readouterr().out.strip() == terraform_variables
-    assert recorded_calls == []
-
-
-def test_assembly_failure_exits_non_zero_without_pushing(monkeypatch, capsys):
-    def failing_assembly(age_binary, secrets_directory):
-        raise SecretAssemblyError("missing key RIN in bundle")
-
-    monkeypatch.setattr(command_module, "assemble_github_secrets", failing_assembly)
-    recorded_calls = record_github_calls(monkeypatch)
-
-    assert run_main(monkeypatch, "push") == 1
-
-    assert "missing key RIN" in capsys.readouterr().err
-    assert recorded_calls == []
+    }

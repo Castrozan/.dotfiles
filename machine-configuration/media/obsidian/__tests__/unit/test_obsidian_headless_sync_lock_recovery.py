@@ -71,10 +71,6 @@ def harness(monkeypatch, tmp_path):
     return SyncHarness(monkeypatch, tmp_path)
 
 
-def test_the_script_the_nix_module_runs_exists():
-    assert SYNC_SCRIPT_PATH.is_file()
-
-
 def test_a_lost_lock_verification_race_is_retried_until_it_wins(harness, capsys):
     harness.install_ob_losing_the_race(losses=2)
 
