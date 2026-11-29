@@ -7,7 +7,6 @@ shopt -s expand_aliases
 alias clebr='cd $HOME/.clebr'
 alias bashrc='nvim ~/.bashrc'
 alias b='btop'
-alias c='command code . -n'
 alias ca='claude'
 alias cl='claude'
 alias cla='claude'
