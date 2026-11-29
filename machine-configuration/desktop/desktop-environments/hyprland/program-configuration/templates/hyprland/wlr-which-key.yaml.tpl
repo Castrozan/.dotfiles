@@ -134,6 +134,10 @@ menu:
         desc: Theme menu
         cmd: hypr-menu theme
 
+  - key: m
+    desc: Model sheet
+    cmd: hypr-launch-model-sheet
+
   - key: l
     desc: Lock
     cmd: hyprlock --grace 1
