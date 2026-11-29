@@ -1,4 +1,5 @@
 projeto: dotfiles-agent-instructions
+submodulos: [agent-harness]
 casos:
   - agent-harness/quality/evaluations/suites/**/*.yaml
   - agent-harness/agent-instructions/skills/**/__tests__/evals/*.yaml

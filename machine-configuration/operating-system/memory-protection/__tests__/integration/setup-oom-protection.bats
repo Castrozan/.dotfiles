@@ -37,10 +37,6 @@ _run_in_configured_container() {
     docker exec "$(_configured_container_id)" bash -c "$1"
 }
 
-_run_in_fresh_privileged_container() {
-    docker run --rm --privileged "$DOCKER_IMAGE_TAG" bash -c "$1"
-}
-
 @test "fresh install completes successfully" {
     [ "$(cat "$BATS_FILE_TMPDIR/fresh-install-status")" -eq 0 ]
     [[ "$(cat "$BATS_FILE_TMPDIR/fresh-install-output")" == *"=== Done ==="* ]]
@@ -85,8 +81,8 @@ _run_in_fresh_privileged_container() {
 }
 
 @test "activation detects partial config" {
-    run _run_in_fresh_privileged_container \
-        "apt-get update -qq && apt-get install -y -qq earlyoom && ! ($ACTIVATION_CHECK_CONDITION) && echo PARTIAL_DETECTED"
+    run docker run --rm --network none "$DOCKER_IMAGE_TAG" bash -c \
+        "ln -s /bin/true /usr/local/bin/earlyoom && command -v earlyoom >/dev/null && ! ($ACTIVATION_CHECK_CONDITION) && echo PARTIAL_DETECTED"
     [ "$status" -eq 0 ]
     [[ "$output" == *"PARTIAL_DETECTED"* ]]
 }
