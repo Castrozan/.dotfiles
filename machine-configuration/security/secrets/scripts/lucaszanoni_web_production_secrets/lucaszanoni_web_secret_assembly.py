@@ -29,6 +29,11 @@ TERRAFORM_VARIABLE_NAMES = (
     "shared_access_audience_email_allowlists",
 )
 TERRAFORM_VARIABLES_GITHUB_NAME = "PRODUCTION_TERRAFORM_VARIABLES"
+DEPLOY_FLAG_TERRAFORM_NAMES = (
+    "enable_dotcom_canonical",
+    "enable_kira_session_tunnel",
+    "enable_rin_session_tunnel",
+)
 
 
 class SecretAssemblyError(Exception):
@@ -158,3 +163,13 @@ def assemble_github_secrets(age_binary: str, secrets_directory: Path) -> dict[st
         terraform_variables, separators=(",", ":")
     )
     return github_secrets
+
+
+def deploy_flag_variables(github_secrets: dict[str, str]) -> dict[str, str]:
+    terraform_variables = json.loads(github_secrets[TERRAFORM_VARIABLES_GITHUB_NAME])
+    deploy_flags = {}
+    for name in DEPLOY_FLAG_TERRAFORM_NAMES:
+        if not isinstance(terraform_variables[name], bool):
+            raise SecretAssemblyError(f"terraform variable {name} is not a boolean")
+        deploy_flags[name.upper()] = json.dumps(terraform_variables[name])
+    return deploy_flags
