@@ -128,11 +128,15 @@ def _measure_subprocess(
 
 
 def get_current_git_short_commit() -> str:
-    result = subprocess.run(
-        ["git", "-C", str(DOTFILES_DIRECTORY), "rev-parse", "--short", "HEAD"],
-        capture_output=True,
-        text=True,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(DOTFILES_DIRECTORY), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except subprocess.TimeoutExpired:
+        return "unknown"
     if result.returncode == 0:
         return result.stdout.strip()
     return "unknown"
