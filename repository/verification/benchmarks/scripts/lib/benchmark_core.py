@@ -12,7 +12,7 @@ DOTFILES_DIRECTORY = Path(
     os.environ.get(BENCHMARK_CHECKOUT_VARIABLE) or Path.home() / ".dotfiles"
 )
 TRACKED_BASELINE_DIRECTORY = (
-    DOTFILES_DIRECTORY / "machine-configuration" / "development" / "testing"
+    DOTFILES_DIRECTORY / "repository" / "verification" / "benchmarks"
 )
 RESULTS_DIRECTORY = Path.home() / ".local" / "share" / "dotfiles-benchmarks"
 

@@ -78,5 +78,5 @@ class TestCheckoutResolution:
             },
         )
         assert resolved == (
-            tmp_path / "checkout" / "machine-configuration" / "development" / "testing"
+            tmp_path / "checkout" / "repository" / "verification" / "benchmarks"
         )

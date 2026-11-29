@@ -5,7 +5,7 @@
   runtimeInputs ? [ ],
 }:
 let
-  testingPythonLibraryPath = ./scripts/lib;
+  testingPythonLibraryPath = ../../../repository/verification/benchmarks/scripts/lib;
   pythonSource = pkgs.writeText "${name}-source.py" (builtins.readFile source);
 in
 pkgs.writeShellScriptBin name (

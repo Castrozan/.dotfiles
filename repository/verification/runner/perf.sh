@@ -3,7 +3,7 @@
 _validate_tracked_baseline_from_source() {
 	local benchmarkSource="$1"
 	shift
-	local capabilityDirectory="$REPO_DIR/machine-configuration/development/testing"
+	local capabilityDirectory="$REPO_DIR/repository/verification/benchmarks"
 
 	PYTHONPATH="$capabilityDirectory/scripts/lib${PYTHONPATH:+:$PYTHONPATH}" \
 		DOTFILES_BENCHMARK_CHECKOUT="$REPO_DIR" \

@@ -96,7 +96,7 @@ failure stays local to what you changed:
 
 ```bash
 bats machine-configuration/development/development-utilities/__tests__/integration/killport.bats
-pytest machine-configuration/development/testing/__tests__/unit/test_dotfiles_perf.py
+pytest repository/verification/benchmarks/__tests__/unit/test_dotfiles_perf.py
 ```
 
 Missing tools do not all fail the same way. Absent bats, nix, kcov or python3 make
