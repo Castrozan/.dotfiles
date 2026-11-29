@@ -10,13 +10,40 @@ let
     file = config.age.secrets.${name}.path;
     source = config.age.secrets.${name}.file;
   };
-  suwayomiOnDemandFrontEnd = {
-    composeServices = [
-      "flaresolverr"
-      "suwayomi"
-    ];
-    backendPort = 24567;
+  onDemandFrontEnds = {
+    suwayomi = {
+      composeServices = [
+        "flaresolverr"
+        "suwayomi"
+      ];
+      publicPort = 4567;
+      backendPort = 24567;
+    };
+    jellyfin = {
+      composeServices = [ "jellyfin" ];
+      publicPort = 8096;
+      backendPort = 28096;
+    };
+    jellyseerr = {
+      composeServices = [ "jellyseerr" ];
+      publicPort = 5055;
+      backendPort = 25055;
+    };
+    readmeabook = {
+      composeServices = [ "readmeabook" ];
+      publicPort = 3030;
+      backendPort = 23030;
+    };
+    audiobookshelf = {
+      composeServices = [ "audiobookshelf" ];
+      publicPort = 13378;
+      backendPort = 23378;
+    };
   };
+  loopbackReachableFrontEnds = [
+    "jellyfin"
+    "jellyseerr"
+  ];
 in
 {
   imports = [
@@ -69,16 +96,21 @@ in
       audiobookshelfPassword = secret "arr-audiobookshelf-password";
       readmeabookPassword = secret "arr-readmeabook-password";
     };
-    onDemandFrontEnds.suwayomi = suwayomiOnDemandFrontEnd;
+    onDemandFrontEnds = lib.mapAttrs (_: frontEnd: {
+      inherit (frontEnd) composeServices backendPort;
+    }) onDemandFrontEnds;
   };
 
   networking.hosts = lib.optionalAttrs (bindAddress != "127.0.0.1") {
     "${bindAddress}" = [ "arr" ];
   };
 
-  custom.onDemandActivation.services.suwayomi = {
-    listenStreams = [ "${bindAddress}:4567" ];
-    backendAddress = "127.0.0.1:${toString suwayomiOnDemandFrontEnd.backendPort}";
-    backendService = "arr-stack-on-demand-suwayomi";
-  };
+  custom.onDemandActivation.services = lib.mapAttrs (name: frontEnd: {
+    listenStreams = lib.unique (
+      [ "${bindAddress}:${toString frontEnd.publicPort}" ]
+      ++ lib.optional (lib.elem name loopbackReachableFrontEnds) "127.0.0.1:${toString frontEnd.publicPort}"
+    );
+    backendAddress = "127.0.0.1:${toString frontEnd.backendPort}";
+    backendService = "arr-stack-on-demand-${name}";
+  }) onDemandFrontEnds;
 }
