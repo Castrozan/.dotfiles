@@ -1,6 +1,6 @@
 { lib, ... }:
 let
-  tailnetBindAddress = import ../tailnet-bind-address.nix { inherit lib; };
+  tailnetBindAddress = import ../../../../media/tailnet-bind-address.nix { inherit lib; };
   streamingProxyExtraConfig = ''
     proxy_buffering off;
     proxy_request_buffering off;
