@@ -68,8 +68,9 @@ in
   domain-local-model-loopback = mkEvalCheck "domain-local-model-loopback" (
     lib.hasInfix "--host 127.0.0.1" (lib.concatStringsSep " " localModelService.ExecStart)
     && lib.hasInfix "--parallel 1" (lib.concatStringsSep " " localModelService.ExecStart)
+    && lib.hasInfix "--gpu-layers auto" (lib.concatStringsSep " " localModelService.ExecStart)
     && localModelService.MemoryMax == "6G"
-  ) "local inference must stay on loopback with bounded concurrency and memory";
+  ) "local inference must stay on loopback with bounded concurrency and automatic GPU fit";
 
   domain-local-model-demand-lifecycle =
     mkEvalCheck "domain-local-model-demand-lifecycle"
