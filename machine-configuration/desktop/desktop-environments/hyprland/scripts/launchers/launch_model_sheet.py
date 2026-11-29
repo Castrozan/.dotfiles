@@ -2,7 +2,7 @@ import subprocess
 
 
 def main() -> None:
-    subprocess.run(
+    subprocess.Popen(
         [
             "wezterm",
             "start",

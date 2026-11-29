@@ -28,6 +28,7 @@ in
 
   "discord-channels/discord-channels-monster.age".publicKeys = all_keys;
 
+  "api-keys/artificial-analysis-api-key.age".publicKeys = all_keys;
   "api-keys/brave-api-key.age".publicKeys = all_keys;
   "api-keys/deepgram-api-key.age".publicKeys = all_keys;
   "api-keys/elevenlabs-api-key.age".publicKeys = all_keys;
