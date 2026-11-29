@@ -33,6 +33,7 @@ in
     inherit bindAddress;
     loginUsername = "lucas";
     hardwareAcceleration = "nvidia";
+    keepChainAlwaysOn = false;
     containerCgroupParent = "media-containers.slice";
     dataDeviceUnit = "dev-disk-by\\x2dlabel-arr\\x2ddata.device";
     dataMountUnit = "home-zanoni-arr\\x2dstack-data.mount";
