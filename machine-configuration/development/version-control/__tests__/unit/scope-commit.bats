@@ -29,34 +29,19 @@ run_hook_after_staging_path_with_message() {
 	return "$hook_status"
 }
 
-@test "prefixes subject with machine scope for system module changes" {
-	run run_hook_after_staging_path_with_message "machine-configuration/machines/kira/system/default.nix" "fix: invert scroll"
-	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "fix(kira): invert scroll" ]
-}
-
-@test "derives scope from machine home entry point changes" {
-	run run_hook_after_staging_path_with_message "machine-configuration/machines/rin/home.nix" "feat: tweak"
-	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "feat(rin): tweak" ]
-}
-
-@test "derives scope from machine home module changes" {
-	run run_hook_after_staging_path_with_message "machine-configuration/machines/chise/home/git.nix" "fix: update identity"
-	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "fix(chise): update identity" ]
-}
-
-@test "derives scope from shared darwin machine composition changes" {
-	run run_hook_after_staging_path_with_message "machine-configuration/machines/shared-darwin-system-nix-darwin.nix" "fix: invert scroll"
-	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "fix(shared-darwin): invert scroll" ]
-}
-
-@test "derives scope from repository git hook changes" {
-	run run_hook_after_staging_path_with_message "repository/git-hooks/scope-commit.sh" "fix: invert scroll"
-	[ "$status" -eq 0 ]
-	[ "${lines[0]}" = "fix(git-hooks): invert scroll" ]
+@test "derives the scope from every scoped path" {
+	while read -r staged_relative_path expected_scope; do
+		run run_hook_after_staging_path_with_message "$staged_relative_path" "fix: invert scroll"
+		[ "$status" -eq 0 ]
+		[ "${lines[0]}" = "fix($expected_scope): invert scroll" ]
+		git -C "$temporary_repository" rm -r -q --cached .
+	done <<-'SCOPED_PATHS'
+		machine-configuration/machines/kira/system/default.nix kira
+		machine-configuration/machines/rin/home.nix rin
+		machine-configuration/machines/chise/home/git.nix chise
+		machine-configuration/machines/shared-darwin-system-nix-darwin.nix shared-darwin
+		repository/git-hooks/scope-commit.sh git-hooks
+	SCOPED_PATHS
 }
 
 @test "rejects a subject without a conventional type on a scoped path" {
