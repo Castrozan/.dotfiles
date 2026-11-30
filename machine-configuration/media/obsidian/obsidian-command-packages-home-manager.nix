@@ -30,7 +30,7 @@ let
         pkgs.vale
       ]
     }:$PATH"
-    exec ${canonPython}/bin/python3 ${./scripts/canon.py} "$@"
+    exec ${canonPython}/bin/python3 ${./scripts}/canon.py "$@"
   '';
 in
 {
