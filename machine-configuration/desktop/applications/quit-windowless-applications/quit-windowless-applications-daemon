@@ -20,6 +20,7 @@ LARGEST_EDGE_OF_AN_UNPLACED_SYSTEM_WINDOW = 500
 EXCLUDED_APPLICATION_BUNDLE_IDENTIFIERS = frozenset(
     {
         "com.apple.finder",
+        "com.anysphere.sand",
     }
 )
 
