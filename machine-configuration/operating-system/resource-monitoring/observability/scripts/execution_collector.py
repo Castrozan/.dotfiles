@@ -1,6 +1,7 @@
 import os
 import pwd
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -82,30 +83,12 @@ def record_linux(auditctl, store):
         monitor.join()
 
 
-def stop_child(process):
-    if process.poll() is not None:
-        return
-    process.terminate()
-    try:
-        process.wait(timeout=4)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
-
-
-def record_darwin(store):
-    with subprocess.Popen(
-        ["/usr/bin/eslogger", "exec"], stdout=subprocess.PIPE
-    ) as native:
-        try:
-            if native.stdout is None:
-                raise RuntimeError("Endpoint Security output could not be opened")
-            store_darwin_events(darwin_launches(native.stdout), store)
-            raise RuntimeError(
-                f"Endpoint Security stream ended (exit {native.wait(timeout=5)})"
-            )
-        finally:
-            stop_child(native)
+def record_darwin(source_pipe, store):
+    if not stat.S_ISFIFO(os.lstat(source_pipe).st_mode):
+        raise RuntimeError("Endpoint Security source must be a private FIFO")
+    with open(source_pipe, "rb") as source:
+        store_darwin_events(darwin_launches(source), store)
+    raise RuntimeError("Endpoint Security stream ended")
 
 
 def store_darwin_events(events, store):
@@ -125,7 +108,7 @@ def stop(_signum, _frame):
     raise SystemExit(0)
 
 
-def record(platform, username, auditctl):
+def record(platform, username, native_source):
     reader_uid = pwd.getpwnam(username).pw_uid
     source = "linux-audit" if platform == "linux" else "darwin-endpoint-security"
     with LaunchHistory(history_directory(), reader_uid) as history:
@@ -139,9 +122,9 @@ def record(platform, username, auditctl):
         state = "stopped"
         try:
             if platform == "linux":
-                record_linux(auditctl, store)
+                record_linux(native_source, store)
             else:
-                record_darwin(store)
+                record_darwin(native_source, store)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             state = "failed"
             print(f"dotfiles execution source failed: {error}", file=sys.stderr)
