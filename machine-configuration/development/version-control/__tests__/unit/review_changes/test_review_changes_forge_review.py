@@ -7,26 +7,27 @@ import forge_review
 from review_command_runner import ReviewTargetError
 
 GITLAB_LINK = "https://gitlab.example/group/project/-/merge_requests/7"
-WORKTREE_LIST = (
-    "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
-    "worktree /repo-feature\nHEAD def\nbranch refs/heads/feature\n\n"
-    "worktree /tmp/review\nHEAD 123\ndetached\n"
-)
+
+
+def worktree_list(main_worktree: Path) -> str:
+    return (
+        f"worktree {main_worktree}\nHEAD abc\nbranch refs/heads/main\n\n"
+        "worktree /repo-feature\nHEAD def\nbranch refs/heads/feature\n\n"
+        "worktree /tmp/review\nHEAD 123\ndetached\n"
+    )
 
 
 @pytest.fixture
-def forge_doubles():
+def forge_doubles(tmp_path):
+    listed_worktrees = worktree_list(tmp_path)
     with (
         patch("forge_review.run_git") as run_git,
         patch("forge_review.run_command") as run_command,
         patch("forge_review.subprocess.run") as neovim,
-        patch(
-            "forge_review.create_review_worktree_directory",
-            return_value=Path("/repo/.worktrees/review-changes-forge-borrowed"),
-        ),
+        patch("review_worktree_directory.run_git", return_value=listed_worktrees),
     ):
         run_git.side_effect = lambda arguments: (
-            WORKTREE_LIST if arguments[:2] == ["worktree", "list"] else ""
+            listed_worktrees if arguments[:2] == ["worktree", "list"] else ""
         )
         yield run_git, run_command, neovim
 
@@ -57,7 +58,7 @@ def test_merge_request_reviews_in_the_worktree_that_has_its_branch(forge_doubles
 
 
 def test_merge_request_without_local_branch_borrows_one_and_deletes_it_after(
-    forge_doubles,
+    forge_doubles, tmp_path
 ):
     run_git, run_command, neovim = forge_doubles
     run_command.return_value = MagicMock(returncode=1)
@@ -75,6 +76,7 @@ def test_merge_request_without_local_branch_borrows_one_and_deletes_it_after(
         "someone/topic",
     ]
     review_worktree = Path(worktree_add_call[6])
+    assert review_worktree.parent == tmp_path / ".worktrees"
     assert neovim.call_args.kwargs["cwd"] == review_worktree
     assert git_calls(run_command)[-2:] == [
         ["git", "worktree", "remove", "--force", str(review_worktree)],
