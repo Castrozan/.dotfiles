@@ -23,18 +23,31 @@ def run(arguments, directory, timeout=45):
     return result.stdout
 
 
+def belongs_to_graph(relative, records):
+    return records is None or (
+        relative != Path("index.md")
+        and relative.parts[0] != "Types"
+        and relative.stem in records
+    )
+
+
 def copy_for_graph(source, destination, records=None):
     for path in sorted(source.rglob("*.md")):
         relative = path.relative_to(source)
-        if records is not None and (
-            relative == Path("index.md") or relative.parts[0] == "Types"
-        ):
-            continue
-        if records is not None and path.stem not in records:
+        if not belongs_to_graph(relative, records):
             continue
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(path.read_bytes())
+
+
+def extract_published_entry(entries, entry, destination):
+    path = Path(entry.name).relative_to(COLLECTION)
+    if not entry.isfile() or path.is_absolute() or ".." in path.parts:
+        raise InvalidCanon(f"invalid entry in published canon: {entry.name}")
+    target = destination / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(entries.extractfile(entry).read())
 
 
 def unpack_published(vault, destination):
@@ -51,12 +64,6 @@ def unpack_published(vault, destination):
         ) from error
     with tarfile.open(fileobj=io.BytesIO(archive)) as entries:
         for entry in entries:
-            if entry.isdir():
-                continue
-            path = Path(entry.name).relative_to(COLLECTION)
-            if not entry.isfile() or path.is_absolute() or ".." in path.parts:
-                raise InvalidCanon(f"invalid entry in published canon: {entry.name}")
-            target = destination / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(entries.extractfile(entry).read())
+            if not entry.isdir():
+                extract_published_entry(entries, entry, destination)
     return revision
