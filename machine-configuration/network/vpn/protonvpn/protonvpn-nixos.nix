@@ -32,6 +32,8 @@ in
       ifconfig-ipv6 fd15:53b6:dead::2/64 fd15:53b6:dead::1
       redirect-gateway ipv6
       block-ipv6
+      route 3.163.10.0 255.255.255.0 net_gateway
+      route 13.249.96.0 255.255.255.0 net_gateway
       dhcp-option DOMAIN-ROUTE .
       up-restart
       down-pre
