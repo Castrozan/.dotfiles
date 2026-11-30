@@ -34,7 +34,7 @@ def lint(vault, filenames, scope):
         rules = {
             re.escape(phrase).replace(r"\ ", " "): record.title
             for record in load_collection(root / "published").values()
-            if record.status == "accepted" and (scope is None or scope == record.scope)
+            if (record.status, record.scope) == ("accepted", scope)
             for phrase in record.forbidden_aliases
         }
         if not rules:
@@ -59,6 +59,35 @@ def lint(vault, filenames, scope):
         run(["vale", "--config", str(config), *map(str, filenames)], root)
 
 
+def execute(arguments):
+    if arguments.command == "check":
+        check(arguments.vault)
+    elif arguments.command == "refresh":
+        run(
+            [
+                "git",
+                "fetch",
+                "--no-tags",
+                "origin",
+                f"refs/heads/master:{PUBLISHED_REF}",
+            ],
+            arguments.vault,
+        )
+    elif arguments.command == "lint":
+        lint(
+            arguments.vault,
+            [path.resolve(strict=True) for path in arguments.files],
+            arguments.scope,
+        )
+    else:
+        result, status = lookup(
+            arguments.vault, arguments.query, arguments.scope, arguments.depth
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return status
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(prog="canon")
     parser.add_argument(
@@ -78,31 +107,7 @@ def main():
     prose.add_argument("--scope", required=True)
     arguments = parser.parse_args()
     try:
-        if arguments.command == "check":
-            check(arguments.vault)
-        elif arguments.command == "refresh":
-            run(
-                [
-                    "git",
-                    "fetch",
-                    "--no-tags",
-                    "origin",
-                    f"refs/heads/master:{PUBLISHED_REF}",
-                ],
-                arguments.vault,
-            )
-        elif arguments.command == "lint":
-            lint(
-                arguments.vault,
-                [path.resolve(strict=True) for path in arguments.files],
-                arguments.scope,
-            )
-        else:
-            result, status = lookup(
-                arguments.vault, arguments.query, arguments.scope, arguments.depth
-            )
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-            return status
+        return execute(arguments)
     except (
         InvalidCanon,
         OSError,
@@ -112,7 +117,6 @@ def main():
     ) as error:
         print(f"canon: {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

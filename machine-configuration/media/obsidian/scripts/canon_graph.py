@@ -58,6 +58,42 @@ def public_record(record, excerpt=True):
     return summary
 
 
+def traverse_links(graph, record_id, depth):
+    visited, frontier, links = {record_id}, {record_id}, []
+    for _ in range(depth):
+        following = set()
+        for origin in sorted(frontier):
+            for relation, end in sorted(graph.get(origin, set())):
+                links.append({"from": origin, "relation": relation, "to": end})
+                if end not in visited:
+                    following.add(end)
+        visited.update(following)
+        frontier = following
+    return links, sorted(visited - {record_id})
+
+
+def lookup_response(revision, matches, approved, directory, depth):
+    if len(matches) != 1:
+        return {
+            "revision": revision,
+            "status": "ambiguous" if matches else "not_found",
+            "candidates": [public_record(record, excerpt=False) for record in matches],
+        }, 2
+    match = matches[0]
+    approved = {
+        key: value for key, value in approved.items() if value.scope == match.scope
+    }
+    graph = verified_links(directory, approved) if depth else {}
+    links, related = traverse_links(graph, match.record_id, depth)
+    return {
+        "revision": revision,
+        "status": "found",
+        "record": public_record(match),
+        "links": links,
+        "related": [public_record(approved[key]) for key in related],
+    }, 0
+
+
 def lookup(vault, query, scope, depth):
     with tempfile.TemporaryDirectory(prefix="canon-") as temporary:
         root = Path(temporary)
@@ -72,36 +108,4 @@ def lookup(vault, query, scope, depth):
             return {"revision": revision, "status": "not_found", "candidates": []}, 2
         copy_for_graph(published, root / "tg.md", approved)
         matches = selected_records(query, approved, root)
-        if len(matches) != 1:
-            return {
-                "revision": revision,
-                "status": "ambiguous" if matches else "not_found",
-                "candidates": [
-                    public_record(record, excerpt=False) for record in matches
-                ],
-            }, 2
-        match = matches[0]
-        approved = {
-            key: value for key, value in approved.items() if value.scope == match.scope
-        }
-        graph = verified_links(root, approved) if depth else {}
-        visited, frontier, links = {match.record_id}, {match.record_id}, []
-        for _ in range(depth):
-            following = set()
-            for origin in sorted(frontier):
-                for relation, end in sorted(graph.get(origin, set())):
-                    links.append({"from": origin, "relation": relation, "to": end})
-                    if end not in visited:
-                        following.add(end)
-            visited.update(following)
-            frontier = following
-        return {
-            "revision": revision,
-            "status": "found",
-            "record": public_record(match),
-            "links": links,
-            "related": [
-                public_record(approved[key])
-                for key in sorted(visited - {match.record_id})
-            ],
-        }, 0
+        return lookup_response(revision, matches, approved, root, depth)
