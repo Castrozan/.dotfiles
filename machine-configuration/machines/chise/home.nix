@@ -67,6 +67,7 @@ in
 
     ../../operating-system/package-management/system-command-packages-home-manager.nix
     ../../operating-system/resource-monitoring/btop-home-manager.nix
+    ../../operating-system/resource-monitoring/observability/observability-home-manager.nix
     ../../operating-system/storage-maintenance/nix-store/stale-symlink-cleanup-home-manager.nix
 
     ../../devices/mice/corsair-mouse/corsair-mouse-home-manager.nix

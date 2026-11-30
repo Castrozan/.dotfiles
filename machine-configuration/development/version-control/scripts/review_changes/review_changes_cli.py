@@ -69,4 +69,10 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    from feature_events import observe
+
+    arguments = sys.argv[1:]
+    feature = (
+        "review.forge" if arguments[:1] == ["--forge-review"] else "review.session"
+    )
+    sys.exit(observe(feature, lambda: main(arguments)))

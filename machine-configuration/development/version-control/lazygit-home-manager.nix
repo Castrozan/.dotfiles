@@ -8,6 +8,7 @@ let
       "${pkgs.wl-clipboard}/bin/wl-paste --no-newline";
   deltaPagerWithEditorLinks = "delta --paging=never --detect-dark-light always --hyperlinks --hyperlinks-file-link-format=\"lazygit-edit://{path}:{line}\"";
   review-changes = pkgs.writeShellScriptBin "review-changes" ''
+    export PYTHONPATH=${../../operating-system/resource-monitoring/observability/scripts}''${PYTHONPATH:+:$PYTHONPATH}
     exec ${pkgs.python312}/bin/python3 ${./scripts/review_changes}/review_changes_cli.py "$@"
   '';
 in
