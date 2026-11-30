@@ -115,6 +115,7 @@ def capture_command(_args):
         str(OTLP_GRPC_PORT),
         "--http",
         str(OTLP_HTTP_PORT),
+        "--disable-internal-metrics",
     ]
     with subprocess.Popen(command) as process:
         return process.wait()
