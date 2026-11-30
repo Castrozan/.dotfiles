@@ -19,7 +19,6 @@ in
 
   services.avatar = {
     enable = true;
-    rustPackage = import ./avatar-prebuilt-package.nix { inherit pkgs inputs; };
     hostName = hostname;
     topology = {
       host = "chise";
