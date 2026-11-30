@@ -23,9 +23,11 @@ in
   };
 
   security.auditd.enable = true;
-  systemd.sockets.systemd-journald-audit.enable = false;
-  systemd.services.audit.after = [ "auditd.service" ];
-  systemd.services.auditd.restartTriggers = [ collector ];
+  systemd = {
+    sockets.systemd-journald-audit.enable = false;
+    services.audit.after = [ "auditd.service" ];
+    services.auditd.restartTriggers = [ collector ];
+  };
 
   environment.etc = {
     "audit/auditd.conf".text = ''
