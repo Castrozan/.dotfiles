@@ -5,6 +5,7 @@ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (
     ./patches/navigator-current-workspace.patch
     ./patches/agent-exit-pane-cleanup.patch
     ./patches/focused-tab-truecolor-contrast.patch
+    ./patches/inline-single-row-scroll.patch
   ];
   postPatch = (previous.postPatch or "") + ''
     mkdir -p tests
@@ -21,5 +22,8 @@ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (
     cargo test --offline --locked --release --jobs 1 \
       --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget} \
       --bin herdr app::api::agent_lifecycle::tests -- --test-threads=1
+    cargo test --offline --locked --release --jobs 1 \
+      --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget} \
+      --bin herdr page_keys -- --test-threads=1
   '';
 })
