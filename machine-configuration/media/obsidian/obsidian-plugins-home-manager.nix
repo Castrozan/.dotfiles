@@ -69,6 +69,15 @@ let
       mainHash = "1qkc9rrh92hy5cbm0vqy4zbgccn53f1cll220mg51wpf35776qv8";
       manifestHash = "0mnh4yz53zx7lsyqpl4zjy3sb48l5mb83qw9jayqxf4iwd5mmpmj";
     };
+
+    typed-graph = mkPlugin {
+      owner = "Volland";
+      repo = "typedgraph";
+      version = "0.31.0";
+      mainHash = "1jl430k5hp4vxvgqj017x3khbk7757dm2jpx2nvhmdakdrmryjn5";
+      manifestHash = "1dm9xp0jk2lwi36sh0pmm8fjg28bzx031k8p8164ihgrhl13vz4m";
+      stylesHash = "0slk9vmvz5vcvsv734lzrdifbsfhc8sa903ybbxl0jdvlkjy4x60";
+    };
   };
 
   pluginNames = builtins.attrNames plugins;
