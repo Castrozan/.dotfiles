@@ -7,6 +7,7 @@
 {
   imports = [
     ../terminal/shell/bash/bash-nix-darwin.nix
+    ../operating-system/resource-monitoring/observability/observability-execution-nix-darwin.nix
     ../desktop/applications/chatgpt/chatgpt-nix-darwin.nix
     ../voice/hex-nix-darwin.nix
     ../media/avatar/avatar-call-devices-nix-darwin.nix
@@ -29,7 +30,6 @@
     ../desktop/input/karabiner/karabiner-nix-darwin.nix
     ../terminal/workspace-manager/rex/rex-nix-darwin.nix
   ];
-
   users.users.${username} = {
     name = username;
     home = "/Users/${username}";

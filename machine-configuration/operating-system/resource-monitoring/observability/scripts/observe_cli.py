@@ -8,6 +8,7 @@ import sys
 from collections import defaultdict
 from contextlib import closing
 
+from execution_usage import add_launches_command
 from existing_measurements import latest_rebuild, latest_sampler_measurements
 from feature_events import observe, read_feature_events, validate_feature_name
 from native_logs import follow_native_logs, read_native_logs
@@ -45,7 +46,7 @@ def report_features(events):
 def report_command(args):
     report = {
         "window_minutes": args.minutes,
-        "coverage": "instrumented operations only; other usage is unknown",
+        "coverage": "feature instrumentation only; use launches for native execution history",
         "features": report_features(read_feature_events(args.minutes)),
         "rebuild": latest_rebuild(),
         "host_metrics": latest_sampler_measurements()
@@ -124,6 +125,7 @@ def capture_command(_args):
 def argument_parser():
     parser = argparse.ArgumentParser(description="Inspect local activity on demand.")
     commands = parser.add_subparsers(dest="command_name", required=True)
+    add_launches_command(commands, interval)
     report = commands.add_parser(
         "report", help="summarize usage, rebuild timings, and host samples"
     )

@@ -7,7 +7,7 @@ def print_report(report):
                 f"{row['feature']:30} {row['count']:6} {row['failures']:7}"
                 f" {row['p95_ms']:10.2f}  {row['last_seen']}"
             )
-    print("Usage outside recorded events is unknown.")
+    print("Native app and command usage: dotfiles-observe launches")
     if report["rebuild"]:
         print_rebuild(report["rebuild"])
     if report["host_metrics"]:
