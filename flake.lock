@@ -164,18 +164,44 @@
         ]
       },
       "locked": {
-        "lastModified": 1795999384,
-        "narHash": "sha256-MBiUDn3hwrQB67cqXjI1fzRA12YUHcaZErM69M2OsXs=",
+        "lastModified": 1796003346,
+        "narHash": "sha256-L4SAPDrkmQ9vijIcMhzvQDczjqvJCf9pWlYuaGk3mFU=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "2a6f43aaf3ec26c0b6994dc8505f86c9128042c1",
+        "rev": "58ad5fdb0cbe1d89dad6c55de291082d85e52e2a",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "2a6f43aaf3ec26c0b6994dc8505f86c9128042c1",
+        "rev": "58ad5fdb0cbe1d89dad6c55de291082d85e52e2a",
         "type": "github"
+      }
+    },
+    "avatar-release-aarch64-darwin": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796003702,
+        "narHash": "sha256-mbWQxOm/frW6FmebM77mCBmGS+o/6qAd3sN0tWrAZZE=",
+        "type": "tarball",
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-58ad5fdb0cbe1d89dad6c55de291082d85e52e2a/avatar-aarch64-apple-darwin.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-58ad5fdb0cbe1d89dad6c55de291082d85e52e2a/avatar-aarch64-apple-darwin.tar.gz"
+      }
+    },
+    "avatar-release-x86_64-linux": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796003642,
+        "narHash": "sha256-7kcqoDzHE5BFA7Dn/g6WQGWBfakYjCA/6pZ8nTThS2k=",
+        "type": "tarball",
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-58ad5fdb0cbe1d89dad6c55de291082d85e52e2a/avatar-x86_64-unknown-linux-gnu.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-58ad5fdb0cbe1d89dad6c55de291082d85e52e2a/avatar-x86_64-unknown-linux-gnu.tar.gz"
       }
     },
     "base16": {
@@ -504,6 +530,8 @@
         "agent-evals": "agent-evals",
         "arr-stack": "arr-stack",
         "avatar": "avatar",
+        "avatar-release-aarch64-darwin": "avatar-release-aarch64-darwin",
+        "avatar-release-x86_64-linux": "avatar-release-x86_64-linux",
         "bluetui": "bluetui",
         "cbonsai": "cbonsai",
         "chrome-devtools-toolkit": "chrome-devtools-toolkit",
