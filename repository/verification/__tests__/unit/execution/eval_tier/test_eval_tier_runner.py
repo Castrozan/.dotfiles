@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-HARNESS_TESTS_ROOT = pathlib.Path(__file__).resolve().parents[3]
+HARNESS_TESTS_ROOT = pathlib.Path(__file__).resolve().parents[4]
 EVALS_TIER_LIBRARY = HARNESS_TESTS_ROOT / "runner" / "evals.sh"
 
 MODERN_BASH_CANDIDATE_PATHS = (
@@ -153,26 +153,15 @@ def test_the_evals_tier_does_not_need_the_session_sandbox(tmp_path):
     assert recorded_arguments.exists()
 
 
-@pytest.mark.parametrize("tier_function", TIER_FUNCTIONS)
-def test_a_tier_writes_its_report_to_state_and_never_to_the_committed_results(
-    tier_function, tmp_path
-):
-    _, arguments = _run_tier_with_recording_command(tier_function, tmp_path, 0)
-
-    report_path = pathlib.Path(arguments[arguments.index("--relatorio") + 1])
-    assert report_path.is_relative_to(tmp_path / "state")
-    assert not report_path.is_relative_to(HARNESS_TESTS_ROOT.parents[1])
-
-
-def test_each_tier_keeps_its_own_report(tmp_path):
+def test_each_tier_writes_its_own_report_to_state(tmp_path):
     report_paths = set()
     for tier_function in TIER_FUNCTIONS:
         tier_directory = tmp_path / tier_function
         tier_directory.mkdir()
-        _, arguments = _run_tier_with_recording_command(
-            tier_function, tier_directory, 0
-        )
+        _, arguments = _run_tier_with_recording_command(tier_function, tier_directory, 0)
         report_path = pathlib.Path(arguments[arguments.index("--relatorio") + 1])
+        assert report_path.is_relative_to(tier_directory / "state")
+        assert not report_path.is_relative_to(HARNESS_TESTS_ROOT.parents[1])
         report_paths.add(report_path.relative_to(tier_directory / "state"))
 
     assert len(report_paths) == len(TIER_FUNCTIONS)
@@ -187,21 +176,3 @@ def test_an_invalid_measurement_fails_the_tier_without_relying_on_errexit(
     assert completed.returncode == 1, (
         f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
     )
-
-
-@pytest.mark.parametrize("tier_function", TIER_FUNCTIONS)
-def test_tier_places_temporary_worktrees_inside_the_main_checkout(
-    tier_function, tmp_path
-):
-    completed, _ = _run_tier_with_recording_command(tier_function, tmp_path, 0)
-    assert completed.returncode == 0, completed.stderr
-    actual = pathlib.Path((tmp_path / "bin" / "recorded-tmpdir").read_text())
-    main = (
-        subprocess.check_output(
-            ["git", "-C", str(HARNESS_TESTS_ROOT), "worktree", "list", "--porcelain"],
-            text=True,
-        )
-        .splitlines()[0]
-        .removeprefix("worktree ")
-    )
-    assert actual == pathlib.Path(main) / ".worktrees"

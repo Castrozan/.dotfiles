@@ -23,7 +23,6 @@ _run_agent_evals() {
 		echo "Cannot locate the main worktree for agent evals" >&2
 		return 1
 	fi
-	# agent-evals creates its detached worktree under Node's temporary directory.
 	local eval_tmpdir="$main_worktree/.worktrees"
 	mkdir -p "$eval_tmpdir" || return 1
 	echo "--- $tier_title ---"
