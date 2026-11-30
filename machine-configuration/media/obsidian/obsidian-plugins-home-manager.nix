@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   mkPlugin =
     {
@@ -8,6 +8,7 @@ let
       mainHash,
       manifestHash,
       stylesHash ? null,
+      settings ? null,
     }:
     pkgs.stdenv.mkDerivation {
       pname = "obsidian-plugin-${repo}";
@@ -32,6 +33,10 @@ let
           }
         else
           "";
+
+      postInstall = lib.optionalString (settings != null) ''
+        cp ${pkgs.writeText "obsidian-plugin-${repo}-settings" (builtins.toJSON settings)} "$out/data.json"
+      '';
 
       installPhase = builtins.readFile ./scripts/obsidian-plugin-install-phase.sh;
     };
@@ -77,6 +82,10 @@ let
       mainHash = "1jl430k5hp4vxvgqj017x3khbk7757dm2jpx2nvhmdakdrmryjn5";
       manifestHash = "1dm9xp0jk2lwi36sh0pmm8fjg28bzx031k8p8164ihgrhl13vz4m";
       stylesHash = "0slk9vmvz5vcvsv734lzrdifbsfhc8sa903ybbxl0jdvlkjy4x60";
+      settings = {
+        indexFolders = "Second Brain/Inspiration/Declared Knowledge";
+        schemaFolder = "Second Brain/Inspiration/Declared Knowledge/Types";
+      };
     };
   };
 
