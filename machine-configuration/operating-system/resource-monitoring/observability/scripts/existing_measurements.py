@@ -1,5 +1,6 @@
 import json
 import math
+import os
 from pathlib import Path
 
 MAX_SOURCE_BYTES = 128 * 1024
@@ -16,8 +17,23 @@ def numeric(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+def rebuild_phases(phases):
+    return [
+        {
+            "phase": phase["phase"],
+            "wall_seconds": phase["wall_seconds"],
+            "peak_rss_kib": phase.get("peak_rss_kib"),
+        }
+        for phase in phases
+        if isinstance(phase, dict)
+        and isinstance(phase.get("phase"), str)
+        and numeric(phase.get("wall_seconds"))
+    ]
+
+
 def latest_rebuild():
-    path = Path.home() / ".local/state/dotfiles/rebuild-memory/latest.json"
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    path = state / "dotfiles/rebuild-memory/latest.json"
     try:
         with path.open("rb") as report:
             value = json.loads(report.read(MAX_SOURCE_BYTES))
@@ -28,17 +44,7 @@ def latest_rebuild():
     return {
         "finished_at": value.get("finished_at"),
         "exit_status": value.get("exit_status"),
-        "phases": [
-            {
-                "phase": phase["phase"],
-                "wall_seconds": phase["wall_seconds"],
-                "peak_rss_kib": phase.get("peak_rss_kib"),
-            }
-            for phase in value["phases"]
-            if isinstance(phase, dict)
-            and isinstance(phase.get("phase"), str)
-            and numeric(phase.get("wall_seconds"))
-        ],
+        "phases": rebuild_phases(value["phases"]),
     }
 
 
@@ -51,34 +57,50 @@ def recent_sampler_lines(path):
         return data.read(MAX_SOURCE_BYTES).splitlines()
 
 
+def sampler_record(line):
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(record, dict):
+        return None
+    if valid_sample(record):
+        return record
+    return None
+
+
+def valid_sample(record):
+    metric = record.get("metric")
+    return (
+        isinstance(metric, str)
+        and metric in DARWIN_SYSTEM_METRICS
+        and isinstance(record.get("timestamp"), str)
+        and numeric(record.get("value"))
+    )
+
+
+def sampler_dimensions(metric, labels):
+    if not isinstance(labels, dict):
+        return {}
+    return {
+        name: labels[name]
+        for name in DARWIN_SYSTEM_METRICS[metric]
+        if isinstance(labels.get(name), str)
+    }
+
+
 def sampler_measurements(lines):
     samples = {}
     for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
+        if not (record := sampler_record(line)):
             continue
-        if not isinstance(record, dict):
-            continue
-        metric = record.get("metric")
-        timestamp = record.get("timestamp")
-        if type(metric) is not str or metric not in DARWIN_SYSTEM_METRICS:
-            continue
-        if type(timestamp) is not str or not numeric(record.get("value")):
-            continue
-        labels = record.get("labels", {})
-        if not isinstance(labels, dict):
-            continue
-        dimensions = {
-            name: labels[name]
-            for name in DARWIN_SYSTEM_METRICS[metric]
-            if isinstance(labels.get(name), str)
-        }
+        metric = record["metric"]
+        dimensions = sampler_dimensions(metric, record.get("labels"))
         key = (metric, tuple(dimensions.items()))
         samples[key] = {
             "metric": metric,
             "value": record["value"],
-            "timestamp": timestamp,
+            "timestamp": record["timestamp"],
             "labels": dimensions,
         }
     return list(samples.values())

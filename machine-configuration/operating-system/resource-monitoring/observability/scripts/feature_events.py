@@ -36,6 +36,10 @@ def _event_path() -> Path:
     return state_path / "dotfiles" / "observability" / "features.jsonl"
 
 
+def _owned_regular_file(metadata):
+    return stat.S_ISREG(metadata.st_mode) and metadata.st_uid == os.geteuid()
+
+
 @contextmanager
 def _open_private(path: Path, mode: str) -> Iterator[BinaryIO]:
     writable = mode == "ab"
@@ -43,7 +47,7 @@ def _open_private(path: Path, mode: str) -> Iterator[BinaryIO]:
     descriptor = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.geteuid():
+        if not _owned_regular_file(metadata):
             raise OSError("invalid feature event file")
         if writable and stat.S_IMODE(metadata.st_mode) != 0o600:
             os.fchmod(descriptor, 0o600)
@@ -75,6 +79,24 @@ def _record(event: dict) -> None:
             active.write(line)
 
 
+def _exit_status(error):
+    if error.code is None:
+        return 0
+    return error.code if isinstance(error.code, int) else 1
+
+
+def _record_elapsed(feature, started, status, trace_id):
+    _record(
+        {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "feature": feature,
+            "duration_ms": (time.monotonic_ns() - started) / 1_000_000,
+            "status": int(status) if isinstance(status, int) else 1,
+            "trace_id": trace_id or _trace_id(),
+        }
+    )
+
+
 def observe(feature: str, run: Callable[[], int]) -> int:
     validate_feature_name(feature)
     started = time.monotonic_ns()
@@ -89,22 +111,19 @@ def observe(feature: str, run: Callable[[], int]) -> int:
         status = 130
         raise
     except SystemExit as error:
-        if error.code is None:
-            status = 0
-        elif isinstance(error.code, int):
-            status = error.code
+        status = _exit_status(error)
         raise
     finally:
         with suppress(Exception):
-            _record(
-                {
-                    "timestamp": datetime.now(UTC).isoformat(),
-                    "feature": feature,
-                    "duration_ms": (time.monotonic_ns() - started) / 1_000_000,
-                    "status": int(status) if isinstance(status, int) else 1,
-                    "trace_id": trace_id or _trace_id(),
-                }
-            )
+            _record_elapsed(feature, started, status, trace_id)
+
+
+def _valid_timing(duration, status):
+    return (
+        type(duration) in (int, float)
+        and 0 <= duration < float("inf")
+        and type(status) is int
+    )
 
 
 def _parse_event(line: bytes) -> tuple[datetime, dict]:
@@ -116,14 +135,10 @@ def _parse_event(line: bytes) -> tuple[datetime, dict]:
     duration = event["duration_ms"]
     status = event["status"]
     trace_id = event["trace_id"]
-    if (
-        type(duration) not in (int, float)
-        or not 0 <= duration < float("inf")
-        or type(status) is not int
-        or not TRACE_ID.fullmatch(trace_id)
-        or not int(trace_id, 16)
-    ):
+    if not _valid_timing(duration, status):
         raise ValueError("invalid feature event")
+    if not TRACE_ID.fullmatch(trace_id) or not int(trace_id, 16):
+        raise ValueError("invalid trace ID")
     return timestamp, {
         "timestamp": event["timestamp"],
         "feature": feature,

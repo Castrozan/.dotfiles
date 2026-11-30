@@ -49,18 +49,26 @@ def print_report(report):
                 f" {row['p95_ms']:10.2f}  {row['last_seen']}"
             )
     print("Usage outside recorded events is unknown.")
-    if rebuild := report["rebuild"]:
-        print(
-            f"\nLatest rebuild · {rebuild['finished_at']} · exit {rebuild['exit_status']}"
-        )
-        for phase in rebuild["phases"]:
-            print(f"  {phase['phase']:27} {phase['wall_seconds']:8.2f} s")
+    if report["rebuild"]:
+        print_rebuild(report["rebuild"])
     if report["host_metrics"]:
-        print("\nExisting host samples")
-        for sample in report["host_metrics"]:
-            labels = ",".join(sample["labels"].values())
-            name = f"{sample['metric']}[{labels}]" if labels else sample["metric"]
-            print(f"  {name:34} {sample['value']:12.2f}  {sample['timestamp']}")
+        print_host_metrics(report["host_metrics"])
+
+
+def print_rebuild(rebuild):
+    print(
+        f"\nLatest rebuild · {rebuild['finished_at']} · exit {rebuild['exit_status']}"
+    )
+    for phase in rebuild["phases"]:
+        print(f"  {phase['phase']:27} {phase['wall_seconds']:8.2f} s")
+
+
+def print_host_metrics(samples):
+    print("\nExisting host samples")
+    for sample in samples:
+        labels = ",".join(sample["labels"].values())
+        name = f"{sample['metric']}[{labels}]" if labels else sample["metric"]
+        print(f"  {name:34} {sample['value']:12.2f}  {sample['timestamp']}")
 
 
 def report_command(args):
@@ -128,13 +136,12 @@ def capture_command(_args):
     viewer = os.environ.get("DOTFILES_OBSERVE_OTEL_TUI")
     if not viewer:
         raise RuntimeError("Capture requires the packaged dotfiles-observe command")
-    os.execv(viewer, [viewer, "--host", "127.0.0.1"])
+    with subprocess.Popen([viewer, "--host", "127.0.0.1"]) as process:
+        return process.wait()
 
 
 def argument_parser():
-    parser = argparse.ArgumentParser(
-        description="Inspect local dotfiles and system activity on demand."
-    )
+    parser = argparse.ArgumentParser(description="Inspect local activity on demand.")
     commands = parser.add_subparsers(dest="command_name", required=True)
     report = commands.add_parser(
         "report", help="summarize usage, rebuild timings, and host samples"
