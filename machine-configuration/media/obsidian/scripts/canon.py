@@ -298,6 +298,8 @@ def unpack_published(vault, destination):
 
 def selected_records(query, records, directory):
     term = normalized(query)
+    if not term:
+        raise InvalidCanon("lookup query must be nonempty")
     exact = [
         record
         for record in records.values()
@@ -368,6 +370,9 @@ def lookup(vault, query, scope, depth):
                 ],
             }, 2
         match = matches[0]
+        approved = {
+            key: value for key, value in approved.items() if value.scope == match.scope
+        }
         graph = verified_links(root, approved) if depth else {}
         visited, frontier, links = {match.record_id}, {match.record_id}, []
         for _ in range(depth):

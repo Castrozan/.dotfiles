@@ -96,3 +96,28 @@ def test_fenced_edge_examples_are_not_asserted(collection):
         body=f"{chr(96) * 3}md\n- depends_on:: [[missing]]\n{chr(96) * 3}",
     )
     assert not canon.load_collection(collection)["example"].edges
+
+
+def test_default_scope_does_not_return_cross_scope_evidence(tmp_path, monkeypatch):
+    def unpack(vault, target):
+        import shutil
+
+        shutil.copytree(vault, target)
+        return "published-revision"
+
+    (tmp_path / "Types").mkdir()
+    (tmp_path / "Types" / "Canon.md").write_text("# Types\n")
+    (tmp_path / "index.md").write_text("# Index\n")
+    make_note(tmp_path, "term", body="- justified_by:: [[proof]]")
+    make_note(tmp_path, "proof", "Evidence", scope="another-work")
+    monkeypatch.setattr(canon, "unpack_published", unpack)
+
+    def graph(directory, records):
+        assert set(records) == {"term"}
+        return {}
+
+    monkeypatch.setattr(canon, "verified_links", graph)
+    result, code = canon.lookup(tmp_path, "term", None, 2)
+    assert code == 0
+    assert result["revision"] == "published-revision"
+    assert result["related"] == []
