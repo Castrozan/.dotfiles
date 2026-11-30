@@ -15,9 +15,20 @@ _run_agent_evals() {
 
 	local tier_report_path="$TIER_EVALUATION_REPORTS_DIRECTORY/$tier_name/relatorio.html"
 	local evaluation_status=0
+	local worktree_list main_worktree
+	worktree_list=$(git -C "$REPO_DIR" worktree list --porcelain) || return 1
+	main_worktree=${worktree_list%%$'\n'*}
+	main_worktree=${main_worktree#worktree }
+	if [[ -z "$main_worktree" ]]; then
+		echo "Cannot locate the main worktree for agent evals" >&2
+		return 1
+	fi
+	# agent-evals creates its detached worktree under Node's temporary directory.
+	local eval_tmpdir="$main_worktree/.worktrees"
+	mkdir -p "$eval_tmpdir" || return 1
 	echo "--- $tier_title ---"
 	echo "report: $tier_report_path"
-	(cd "$REPO_DIR" && dotfiles-evals run --relatorio "$tier_report_path" "$@") || evaluation_status=$?
+	(cd "$REPO_DIR" && TMPDIR="$eval_tmpdir" dotfiles-evals run --relatorio "$tier_report_path" "$@") || evaluation_status=$?
 	echo ""
 	return "$evaluation_status"
 }

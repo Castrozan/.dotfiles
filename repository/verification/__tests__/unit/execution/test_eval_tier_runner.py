@@ -66,7 +66,7 @@ def _install_recording_evaluation_command(
     recorded_arguments = tool_directory / "recorded-arguments"
     command = tool_directory / "dotfiles-evals"
     command.write_text(
-        f'#!/bin/sh\nprintf "%s\\n" "$@" > "{recorded_arguments}"\nexit {exit_status}\n'
+        f'#!/bin/sh\nprintf "%s\\n" "$@" > "{recorded_arguments}"\nprintf "%s" "$TMPDIR" > "{tool_directory / "recorded-tmpdir"}"\nexit {exit_status}\n'
     )
     command.chmod(0o755)
     return recorded_arguments
@@ -122,6 +122,8 @@ def _run_tier_without_session_sandbox(
     tool_directory = tmp_path / "bin"
     tool_directory.mkdir()
     recorded_arguments = _install_recording_evaluation_command(tool_directory, 0)
+    for name in ("git", "mkdir"):
+        (tool_directory / name).symlink_to(shutil.which(name))
     completed = _run_tier_in_tool_directory(
         tier_function, tool_directory, str(tool_directory), str(tmp_path / "state")
     )
@@ -185,3 +187,21 @@ def test_an_invalid_measurement_fails_the_tier_without_relying_on_errexit(
     assert completed.returncode == 1, (
         f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
     )
+
+
+@pytest.mark.parametrize("tier_function", TIER_FUNCTIONS)
+def test_tier_places_temporary_worktrees_inside_the_main_checkout(
+    tier_function, tmp_path
+):
+    completed, _ = _run_tier_with_recording_command(tier_function, tmp_path, 0)
+    assert completed.returncode == 0, completed.stderr
+    actual = pathlib.Path((tmp_path / "bin" / "recorded-tmpdir").read_text())
+    main = (
+        subprocess.check_output(
+            ["git", "-C", str(HARNESS_TESTS_ROOT), "worktree", "list", "--porcelain"],
+            text=True,
+        )
+        .splitlines()[0]
+        .removeprefix("worktree ")
+    )
+    assert actual == pathlib.Path(main) / ".worktrees"
