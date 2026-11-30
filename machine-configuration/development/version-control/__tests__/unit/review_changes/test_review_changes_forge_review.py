@@ -20,6 +20,10 @@ def forge_doubles():
         patch("forge_review.run_git") as run_git,
         patch("forge_review.run_command") as run_command,
         patch("forge_review.subprocess.run") as neovim,
+        patch(
+            "forge_review.create_review_worktree_directory",
+            return_value=Path("/repo/.worktrees/review-changes-forge-borrowed"),
+        ),
     ):
         run_git.side_effect = lambda arguments: (
             WORKTREE_LIST if arguments[:2] == ["worktree", "list"] else ""

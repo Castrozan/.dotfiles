@@ -31,6 +31,10 @@ in
       source = ../../../repository/git-hooks/scope-commit.sh;
       executable = true;
     };
+    ".githooks/post-checkout" = {
+      source = ../../../repository/git-hooks/keep-worktree-inside-repository.sh;
+      executable = true;
+    };
   };
 
   programs.git = {

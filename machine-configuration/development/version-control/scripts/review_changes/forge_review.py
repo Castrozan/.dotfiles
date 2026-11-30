@@ -1,10 +1,10 @@
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from request_links import parse_request_link
 from review_command_runner import ReviewTargetError, run_command, run_git
+from review_worktree_directory import create_review_worktree_directory
 
 PULL_REQUEST_REVIEW_MODULE = "config.code_review.pull_request_review"
 
@@ -42,8 +42,7 @@ def review_merge_request_on_its_branch(source_branch: str) -> None:
         review_merge_request_in_neovim(checked_out_directory)
         return
     branch_was_created = not local_branch_exists(source_branch)
-    review_directory = Path(tempfile.mkdtemp(prefix="review-changes-forge-"))
-    branch_worktree = review_directory / "worktree"
+    branch_worktree = create_review_worktree_directory("review-changes-forge-")
     try:
         if branch_was_created:
             run_git(
@@ -71,7 +70,7 @@ def review_merge_request_on_its_branch(source_branch: str) -> None:
         review_merge_request_in_neovim(branch_worktree)
     finally:
         run_command(["git", "worktree", "remove", "--force", str(branch_worktree)])
-        shutil.rmtree(review_directory, ignore_errors=True)
+        shutil.rmtree(branch_worktree, ignore_errors=True)
         if branch_was_created:
             run_command(["git", "branch", "--quiet", "-D", source_branch])
 

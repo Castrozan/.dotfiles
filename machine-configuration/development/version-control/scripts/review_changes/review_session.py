@@ -10,6 +10,7 @@ from pathlib import Path
 from change_requests import ChangeRequest, format_change_request
 from review_command_runner import run_command, run_git
 from review_target import ReviewTarget
+from review_worktree_directory import create_review_worktree_directory
 
 LAZYGIT_SHARE_OF_REVIEW_TAB = "0.65"
 FORGE_REVIEW_KEY = "I"
@@ -125,7 +126,7 @@ def lazygit_arguments(extra_config_file: Path | None) -> list[str]:
 
 def review_in_lazygit(review_target: ReviewTarget) -> None:
     review_directory = Path(tempfile.mkdtemp(prefix="review-changes-"))
-    worktree_directory = review_directory / "worktree"
+    worktree_directory = create_review_worktree_directory("review-changes-")
     description_pane_identifier = None
     forge_review_config_file = None
     try:
@@ -146,6 +147,7 @@ def review_in_lazygit(review_target: ReviewTarget) -> None:
         )
     finally:
         run_command(["git", "worktree", "remove", "--force", str(worktree_directory)])
+        shutil.rmtree(worktree_directory, ignore_errors=True)
         shutil.rmtree(review_directory, ignore_errors=True)
         if description_pane_identifier:
             run_command(["herdr", "pane", "close", description_pane_identifier])
