@@ -18,6 +18,7 @@
     "agent-harness/hooks/runtime/pre-tool-use/agent-instruction-file-authoring-router",
     "agent-harness/hooks/runtime/pre-tool-use/background-bash-anti-pattern-validator",
     "agent-harness/hooks/runtime/pre-tool-use/blocked-skill-invocation-guard",
+    "agent-harness/hooks/runtime/pre-tool-use/tool-invocation-guards",
     "agent-harness/hooks/runtime/pre-tool-use/common",
     "agent-harness/hooks/runtime/pre-tool-use/directory-entries",
     "agent-harness/hooks/runtime/pre-tool-use/documentation-authoring-router",
