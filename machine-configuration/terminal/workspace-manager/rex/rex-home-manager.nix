@@ -10,6 +10,8 @@ in
 
   xdg.configFile."rex/init.lua".source = ./program-configuration/init.lua;
 
+  home.file.".hushlogin".text = "";
+
   home.activation.reloadRexConfiguration = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [ -x "${rexBundledCommandLine}" ]; then
       "${rexBundledCommandLine}" config reload >/dev/null 2>&1 || true
