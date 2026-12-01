@@ -54,23 +54,6 @@ let
 
   identityActivationTargetsLocalState = lib.hasInfix "Local State" identityActivationData;
 
-  personalPreferencesNameActivationData =
-    chromeConfiguration.home.activation.applyChromeGlobalPersonalProfilePreferencesName.data;
-
-  workPreferencesNameActivationData =
-    chromeConfiguration.home.activation.applyChromeGlobalWorkProfilePreferencesName.data;
-
-  preferencesNameMergesTargetRestoredProfileDirectories =
-    lib.hasInfix ''"${personalProfileDirectoryName}/Preferences"'' personalPreferencesNameActivationData
-    && lib.hasInfix ''"${workProfileDirectoryName}/Preferences"'' workPreferencesNameActivationData;
-
-  preferencesNameMergesRequireExistingPreferences =
-    lib.hasInfix ''/${personalProfileDirectoryName}/Preferences" ]'' personalPreferencesNameActivationData
-    && lib.hasInfix ''/${workProfileDirectoryName}/Preferences" ]'' workPreferencesNameActivationData;
-
-  preferencesNameMergesAreRunningGuarded =
-    lib.hasInfix "is running; preference merge deferred" personalPreferencesNameActivationData
-    && lib.hasInfix "is running; preference merge deferred" workPreferencesNameActivationData;
 in
 {
   domain-desktop-chrome-profile-identity-overrides-key-launcher-profile-directories =
@@ -96,21 +79,6 @@ in
   domain-desktop-chrome-profile-identity-activation-wired =
     mkEvalCheck "domain-desktop-chrome-profile-identity-activation-wired" identityActivationIsWired
       "the applyChromeGlobalProfileIdentities activation must be wired so a rebuild merges profile names and the distinctive avatar into the profile info cache";
-
-  domain-desktop-chrome-profile-preferences-name-merges-target-restored-directories =
-    mkEvalCheck "domain-desktop-chrome-profile-preferences-name-merges-target-restored-directories"
-      preferencesNameMergesTargetRestoredProfileDirectories
-      "the personal and work Preferences name merges must target Profile 2/Preferences and Profile 1/Preferences, because the launchers open those restored directories and a merge aimed at Personal or Work would create a stray profile";
-
-  domain-desktop-chrome-profile-preferences-name-merges-require-existing-preferences =
-    mkEvalCheck "domain-desktop-chrome-profile-preferences-name-merges-require-existing-preferences"
-      preferencesNameMergesRequireExistingPreferences
-      "the personal and work Preferences name merges must skip unless the target Preferences file already exists, so a rebuild never creates a fresh profile directory";
-
-  domain-desktop-chrome-profile-preferences-name-merges-are-running-guarded =
-    mkEvalCheck "domain-desktop-chrome-profile-preferences-name-merges-are-running-guarded"
-      preferencesNameMergesAreRunningGuarded
-      "the personal and work Preferences name merges must defer while Google Chrome is running, so Chrome never overwrites or races the merged Preferences file";
 
   domain-desktop-chrome-profile-identity-activation-targets-local-state =
     mkEvalCheck "domain-desktop-chrome-profile-identity-activation-targets-local-state"

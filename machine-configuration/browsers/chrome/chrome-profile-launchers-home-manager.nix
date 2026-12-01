@@ -87,20 +87,18 @@ in
             }
           );
 
-      applyChromeGlobalProfileIdentities =
-        config.lib.dag.entryAfter
-          [
-            "writeBoundary"
-          ]
-          (
-            chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
-              browserDisplayProcessName = "Google Chrome";
-              browserUserDataDirectoryRelativeToHome = chromeGlobalUserDataDirectoryRelativeToHome;
-              preferencesOverridesJsonFile = profileIdentityOverridesFile;
-              sentinelBasename = "chrome-global-profile-identities-applied";
-              targetFileRelativeToUserDataDirectory = "Local State";
-            }
-          );
+      applyChromeGlobalProfileIdentities = config.lib.dag.entryAfter [ "writeBoundary" ] ''
+        chromeProfileRoot="$HOME/${chromeGlobalUserDataDirectoryRelativeToHome}"
+        if [ -f "$chromeProfileRoot/Local State" ] &&
+          [ -f "$chromeProfileRoot/${chromeGlobalLauncher.personalChromeProfileDirectoryName}/Preferences" ] &&
+          [ -f "$chromeProfileRoot/${chromeGlobalLauncher.workChromeProfileDirectoryName}/Preferences" ]; then
+          ${mkChromeGlobalProfilePreferencesMerge {
+            preferencesOverridesJsonFile = profileIdentityOverridesFile;
+            sentinelBasename = "chrome-global-profile-identities-applied";
+            targetFileRelativeToUserDataDirectory = "Local State";
+          }}
+        fi
+      '';
 
       applyChromeGlobalPersonalProfilePreferencesName = mkChromeProfilePreferencesNameMerge chromeGlobalLauncher.personalChromeProfileDirectoryName "chrome-global-personal-profile-preferences-name-applied";
 
