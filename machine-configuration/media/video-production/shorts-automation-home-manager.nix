@@ -19,7 +19,7 @@ let
         15
         21
       ];
-      model = "gpt-6.1-sol";
+      model = "gpt-6.2-sol";
       publisher = "youtube-studio";
       browser_profile = "shorts";
       browser_profile_id = "prof_474a744f";
