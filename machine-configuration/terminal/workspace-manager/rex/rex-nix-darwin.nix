@@ -14,6 +14,9 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
     rexDiskImage = pkgs.fetchurl { inherit (diskImagePin) url sha256; };
   in
   {
+    system.defaults.CustomUserPreferences."com.superlogical.rex"."Workspace.terminalFontPointSize" =
+      18.0;
+
     system.activationScripts.postActivation.text = ''
       ${pkgs.python312}/bin/python3 ${rexApplicationInstaller} ${diskImagePin.build} ${rexDiskImage} ${config.system.primaryUser} || exit 1
     '';
