@@ -32,7 +32,7 @@
     };
 
     hammerspoon = {
-      url = "git+ssh://git@github.com/Castrozan/hammerspoon-config?ref=main&rev=8fd88976e812f34fe0a56b074b1e767d13fffb4b";
+      url = "git+ssh://git@github.com/Castrozan/hammerspoon-config?ref=main&rev=5af2f8ef93246ebf96a26c9ee4413b45fc2f5fd6";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

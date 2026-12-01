@@ -1,8 +1,8 @@
 { pkgs }:
 let
   chromeGlobalUserDataDirectoryRelativeToHome = ".config/chrome-global";
-  personalChromeProfileDirectoryName = "Personal";
-  workChromeProfileDirectoryName = "Work";
+  personalChromeProfileDirectoryName = "Profile 2";
+  workChromeProfileDirectoryName = "Profile 1";
 
   chromeExperimentFlags = import ./chrome-experiment-flags.nix;
 

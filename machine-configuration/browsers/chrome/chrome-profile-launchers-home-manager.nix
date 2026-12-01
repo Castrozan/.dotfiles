@@ -15,6 +15,54 @@ let
   convergeChromeEntryPointsOnChromeGlobalScript = ./scripts/converge-chrome-entry-points-on-chrome-global.sh;
   chromeBundleIdentifier = "com.google.Chrome";
   retiredChromeGlobalLinkHandlerApplicationName = "Chrome Global Link Handler";
+
+  chromeGlobalUserDataDirectoryRelativeToHome =
+    chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome;
+
+  profileIdentityOverridesFile = ./program-configuration/local-state-profile-identity-overrides.json;
+  profileIdentities =
+    (builtins.fromJSON (builtins.readFile profileIdentityOverridesFile)).profile.info_cache;
+
+  mkChromeGlobalProfilePreferencesMerge =
+    {
+      preferencesOverridesJsonFile,
+      sentinelBasename,
+      targetFileRelativeToUserDataDirectory,
+    }:
+    chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
+      browserDisplayProcessName = "Google Chrome";
+      browserUserDataDirectoryRelativeToHome = chromeGlobalUserDataDirectoryRelativeToHome;
+      inherit preferencesOverridesJsonFile sentinelBasename targetFileRelativeToUserDataDirectory;
+    };
+
+  mkExistingChromeProfilePreferencesMerge =
+    profileDirectoryName: preferencesOverridesJsonFile: sentinelBasename:
+    let
+      targetFileRelativeToUserDataDirectory = "${profileDirectoryName}/Preferences";
+    in
+    config.lib.dag.entryAfter [ "writeBoundary" ] ''
+      if [ -f "$HOME/${chromeGlobalUserDataDirectoryRelativeToHome}/${targetFileRelativeToUserDataDirectory}" ]; then
+        ${mkChromeGlobalProfilePreferencesMerge {
+          inherit preferencesOverridesJsonFile sentinelBasename targetFileRelativeToUserDataDirectory;
+        }}
+      fi
+    '';
+
+  mkChromeProfilePreferencesNameMerge =
+    profileDirectoryName: sentinelBasename:
+    let
+      profileIdentity = profileIdentities.${profileDirectoryName};
+      preferencesOverridesJsonFile = pkgs.writeText "chrome-profile-name-overrides.json" (
+        builtins.toJSON {
+          profile = {
+            inherit (profileIdentity) name;
+            using_default_name = profileIdentity.is_using_default_name;
+          };
+        }
+      );
+    in
+    mkExistingChromeProfilePreferencesMerge profileDirectoryName preferencesOverridesJsonFile
+      sentinelBasename;
 in
 {
   home = {
@@ -33,7 +81,7 @@ in
           (
             chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
               browserDisplayProcessName = "Google Chrome";
-              browserUserDataDirectoryRelativeToHome = ".config/chrome-global";
+              browserUserDataDirectoryRelativeToHome = chromeGlobalUserDataDirectoryRelativeToHome;
               preferencesOverridesJsonFile = ./program-configuration/preferences-overrides.json;
               sentinelBasename = "chrome-global-preferences-applied";
             }
@@ -47,28 +95,21 @@ in
           (
             chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
               browserDisplayProcessName = "Google Chrome";
-              browserUserDataDirectoryRelativeToHome = ".config/chrome-global";
-              preferencesOverridesJsonFile = ./program-configuration/local-state-profile-identity-overrides.json;
+              browserUserDataDirectoryRelativeToHome = chromeGlobalUserDataDirectoryRelativeToHome;
+              preferencesOverridesJsonFile = profileIdentityOverridesFile;
               sentinelBasename = "chrome-global-profile-identities-applied";
               targetFileRelativeToUserDataDirectory = "Local State";
             }
           );
 
+      applyChromeGlobalPersonalProfilePreferencesName = mkChromeProfilePreferencesNameMerge chromeGlobalLauncher.personalChromeProfileDirectoryName "chrome-global-personal-profile-preferences-name-applied";
+
       applyChromeGlobalWorkProfileDarkTheme =
-        config.lib.dag.entryAfter
-          [
-            "writeBoundary"
-          ]
-          (
-            chromiumProfilePreferenceMerge.mkChromiumProfilePreferenceMergeActivationScript {
-              browserDisplayProcessName = "Google Chrome";
-              browserUserDataDirectoryRelativeToHome =
-                chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome;
-              preferencesOverridesJsonFile = ./program-configuration/work-profile-theme-overrides.json;
-              sentinelBasename = "chrome-global-work-profile-theme-applied";
-              targetFileRelativeToUserDataDirectory = "${chromeGlobalLauncher.workChromeProfileDirectoryName}/Preferences";
-            }
-          );
+        mkExistingChromeProfilePreferencesMerge chromeGlobalLauncher.workChromeProfileDirectoryName
+          ./program-configuration/work-profile-theme-overrides.json
+          "chrome-global-work-profile-theme-applied";
+
+      applyChromeGlobalWorkProfilePreferencesName = mkChromeProfilePreferencesNameMerge chromeGlobalLauncher.workChromeProfileDirectoryName "chrome-global-work-profile-preferences-name-applied";
 
       convergeChromeEntryPointsOnChromeGlobal =
         config.lib.dag.entryAfter
@@ -77,7 +118,7 @@ in
           ]
           ''
             ${pkgs.bash}/bin/bash ${convergeChromeEntryPointsOnChromeGlobalScript} \
-              "$HOME/${chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome}" \
+              "$HOME/${chromeGlobalUserDataDirectoryRelativeToHome}" \
               "$HOME/Library/Application Support/Google/Chrome" \
               "Google Chrome" \
               "${pkgs.duti}/bin/duti" \
