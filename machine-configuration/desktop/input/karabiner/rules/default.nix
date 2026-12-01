@@ -5,6 +5,7 @@ let
     "^net\\.kovidgoyal\\.kitty$"
     "^com\\.apple\\.Terminal$"
     "^com\\.googlecode\\.iterm2$"
+    "^com\\.superlogical\\.rex$"
   ];
 
   applicationFocusDefaultDenyGuards = import ./application-focus-default-deny-guards.nix;
