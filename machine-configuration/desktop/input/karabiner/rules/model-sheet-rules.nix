@@ -1,6 +1,6 @@
 { userBinPath }:
 let
-  weztermBinaryPath = "/opt/homebrew/bin/wezterm";
+  activatedTerminalWindowCommand = "/usr/bin/open -n -a WezTerm --args start --always-new-process --";
 in
 [
   {
@@ -17,7 +17,7 @@ in
         };
         to = [
           {
-            shell_command = "${weztermBinaryPath} start -- ${userBinPath}/model-sheet --chart";
+            shell_command = "${activatedTerminalWindowCommand} ${userBinPath}/model-sheet --chart";
           }
         ];
       }
