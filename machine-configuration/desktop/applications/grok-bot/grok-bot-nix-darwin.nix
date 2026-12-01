@@ -14,7 +14,7 @@ in
     Label = "com.dotfiles.grok-bot";
     ProgramArguments = [ "${applicationDirectory}/Grok Bot.app/Contents/MacOS/Grok Bot" ];
     LimitLoadToSessionType = "Aqua";
-    KeepAlive = true;
+    KeepAlive.SuccessfulExit = false;
     RunAtLoad = true;
   };
 }
