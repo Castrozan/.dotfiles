@@ -147,6 +147,26 @@ constraints:
   METHOD:
     regex: ^(run|call|check_call|check_output)$
 ---
+id: python-command-argument-without-help
+language: Python
+severity: error
+message: Give every subcommand, option and positional a help string; people and agents learn a command from its --help before they read its source.
+files:
+  - "**/supervised_session/cli.py"
+rule:
+  pattern: $PARSER.$METHOD($$$ARGUMENTS)
+  not:
+    has:
+      kind: argument_list
+      has:
+        kind: keyword_argument
+        has:
+          field: name
+          regex: ^help$
+constraints:
+  METHOD:
+    regex: ^(add_argument|add_parser)$
+---
 id: python-unit-test-fixed-sleep
 language: Python
 severity: error
