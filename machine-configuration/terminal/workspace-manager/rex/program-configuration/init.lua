@@ -186,6 +186,8 @@ for key, command in pairs({
 end
 
 rex.bind("ctrl+g", "pane.send_key", { key = "ctrl+b" })
+rex.bind("ctrl+shift+c", "pane.copy")
+rex.bind("ctrl+shift+v", "pane.paste")
 
 for key, sequence in pairs({
 	["shift+enter"] = "\27[13;2u",
