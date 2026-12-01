@@ -111,6 +111,16 @@ invalid:
   - "subprocess.call(command)"
   - "subprocess.check_call(command)"
 ---
+id: python-command-argument-without-help
+valid:
+  - "parser.add_argument('--check', default='', help='command that judges the result')"
+  - "commands.add_parser('stop', help='cancel the active run')"
+  - "parser.add_subparsers(dest='command', required=True)"
+invalid:
+  - "parser.add_argument('--check', default='')"
+  - "commands.add_parser('stop')"
+  - "commands.add_parser('steer', help='send new direction').add_argument('text')"
+---
 id: python-unit-test-fixed-sleep
 valid:
   - "await asyncio.sleep(0)"
