@@ -1,7 +1,7 @@
 {
   "profile": {
     "info_cache": {
-      "Personal": {
+      "Profile 2": {
         "name": "Personal",
         "is_using_default_name": false,
         "avatar_icon": "chrome://theme/IDR_PROFILE_AVATAR_47",
@@ -9,7 +9,7 @@
         "profile_highlight_color": -14774722,
         "default_avatar_fill_color": -14774722
       },
-      "Work": {
+      "Profile 1": {
         "name": "Work",
         "is_using_default_name": false
       }
