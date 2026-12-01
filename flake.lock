@@ -1033,17 +1033,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796143288,
-        "narHash": "sha256-IPzz9yWdW4IdVc4RUy/iHgtJcqyGjo7HpsMHKELVbVg=",
+        "lastModified": 1796147852,
+        "narHash": "sha256-kG/8uggntDqUZQkWQAO21k+Mr6pinX4Fhq1i0IiA4Hw=",
         "ref": "main",
-        "rev": "5af2f8ef93246ebf96a26c9ee4413b45fc2f5fd6",
-        "revCount": 4,
+        "rev": "642c1a1259cee5f551f2a857df812e8acaa25f56",
+        "revCount": 6,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/hammerspoon-config"
       },
       "original": {
         "ref": "main",
-        "rev": "5af2f8ef93246ebf96a26c9ee4413b45fc2f5fd6",
+        "rev": "642c1a1259cee5f551f2a857df812e8acaa25f56",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/hammerspoon-config"
       }
