@@ -16,8 +16,7 @@ let
   chromeBundleIdentifier = "com.google.Chrome";
   retiredChromeGlobalLinkHandlerApplicationName = "Chrome Global Link Handler";
 
-  chromeGlobalUserDataDirectoryRelativeToHome =
-    chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome;
+  inherit (chromeGlobalLauncher) chromeGlobalUserDataDirectoryRelativeToHome;
 
   profileIdentityOverridesFile = ./program-configuration/local-state-profile-identity-overrides.json;
   profileIdentities =
