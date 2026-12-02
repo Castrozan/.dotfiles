@@ -9,7 +9,7 @@ import pytest
 HERDR_DIRECTORY = Path(__file__).resolve().parents[2]
 PACKAGE_IDENTITIES = {
     "herdr-agent-resume": {
-        "recipe_path": "herdr-agent-resume-package.nix",
+        "recipe_path": "agent-resume/herdr-agent-resume-package.nix",
         "lock_hash": "5f3403ac35f92c840a38e7f46abbd70617fa6f5ddc3c62cde60d758331e9cbea",
     },
     "herdr-annotate": {
