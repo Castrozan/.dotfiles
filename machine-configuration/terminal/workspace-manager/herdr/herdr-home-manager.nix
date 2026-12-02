@@ -10,6 +10,7 @@ let
   herdrClientTools = import ./herdr-client-package.nix {
     inherit pkgs herdrPackage;
   };
+  herdrCore = import ./herdr-core-package.nix { inherit pkgs; };
 
   selectedTheme = import ../../../desktop/appearance/theming/selected-theme.nix;
 
@@ -30,9 +31,14 @@ in
   ];
 
   home = {
-    packages = [ herdrClientTools.package ];
+    packages = [
+      herdrClientTools.package
+      herdrCore
+    ];
 
     file.".config/herdr/config.toml.nix-source".source = renderedHerdrConfig;
+    file.".local/bin/herdr-core".source = "${herdrCore}/bin/herdr-core";
+    file.".local/bin/hc".source = "${herdrCore}/bin/herdr-core";
 
     activation = {
       reloadHerdrAfterConfigSeed =

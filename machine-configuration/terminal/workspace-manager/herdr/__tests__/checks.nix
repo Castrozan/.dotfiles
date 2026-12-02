@@ -130,6 +130,24 @@ in
         touch "$out"
       '';
 
+  domain-terminal-herdr-core-is-on-the-mobile-app-probe-path =
+    mkEvalCheck "domain-terminal-herdr-core-is-on-the-mobile-app-probe-path"
+      (builtins.all
+        (
+          configuration:
+          configuration.home.file ? ".local/bin/herdr-core"
+          && configuration.home.file ? ".local/bin/hc"
+          && lib.hasSuffix "/bin/herdr-core" (toString configuration.home.file.".local/bin/herdr-core".source)
+          && lib.hasSuffix "/bin/herdr-core" (toString configuration.home.file.".local/bin/hc".source)
+          && lib.any (package: lib.getName package == "herdr-core") configuration.home.packages
+        )
+        [
+          linuxConfiguration
+          darwinConfiguration
+        ]
+      )
+      "herdr-core must be installed and exposed at ~/.local/bin/herdr-core and hc so the mobile app can find it over SSH";
+
   domain-terminal-herdr-server-is-owned-by-a-darwin-launch-agent =
     mkEvalCheck "domain-terminal-herdr-server-is-owned-by-a-darwin-launch-agent"
       (
