@@ -9,7 +9,7 @@ let
   cockpitSessionBridgeConfig = config.custom.cockpitSessionBridge;
   herdrPackage = inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
   herdrClientPackage =
-    (import ../herdr/herdr-client-package.nix {
+    (import ../herdr/packages/herdr-client-package.nix {
       inherit pkgs herdrPackage;
     }).package;
   pythonWithWebsockets = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.websockets ]);
