@@ -15,7 +15,8 @@ in
   };
 
   herdr-agent-resume =
-    import ../../machine-configuration/terminal/workspace-manager/herdr/agent-resume/herdr-agent-resume-package.nix
+    import
+      ../../machine-configuration/terminal/workspace-manager/herdr/agent-resume/herdr-agent-resume-package.nix
       {
         inherit pkgs lib;
       };
