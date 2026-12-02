@@ -7,10 +7,10 @@
 }:
 let
   herdrPackage = import ./herdr-package.nix { inherit pkgs inputs; };
-  herdrClientTools = import ./herdr-client-package.nix {
+  herdrClientTools = import ./packages/herdr-client-package.nix {
     inherit pkgs herdrPackage;
   };
-  herdrCore = import ./herdr-core-package.nix { inherit pkgs; };
+  herdrCore = import ./packages/herdr-core-package.nix { inherit pkgs; };
 
   selectedTheme = import ../../../desktop/appearance/theming/selected-theme.nix;
 

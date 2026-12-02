@@ -12,7 +12,7 @@ let
         inherit config lib pkgs;
       };
   herdrPackage = import ./herdr-package.nix { inherit pkgs inputs; };
-  herdrClientTools = import ./herdr-client-package.nix {
+  herdrClientTools = import ./packages/herdr-client-package.nix {
     inherit pkgs herdrPackage;
   };
   serverPath = lib.concatStringsSep ":" [
