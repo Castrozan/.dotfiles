@@ -22,7 +22,7 @@ let
 in
 {
   imports = [
-    ./herdr-agent-resume-home-manager.nix
+    ./agent-resume/herdr-agent-resume-home-manager.nix
     ./annotation/herdr-annotate-home-manager.nix
     ./herdr-pace-home-manager.nix
     ./herdr-config-mutable-home-manager.nix
@@ -36,9 +36,11 @@ in
       herdrCore
     ];
 
-    file.".config/herdr/config.toml.nix-source".source = renderedHerdrConfig;
-    file.".local/bin/herdr-core".source = "${herdrCore}/bin/herdr-core";
-    file.".local/bin/hc".source = "${herdrCore}/bin/herdr-core";
+    file = {
+      ".config/herdr/config.toml.nix-source".source = renderedHerdrConfig;
+      ".local/bin/herdr-core".source = "${herdrCore}/bin/herdr-core";
+      ".local/bin/hc".source = "${herdrCore}/bin/herdr-core";
+    };
 
     activation = {
       reloadHerdrAfterConfigSeed =

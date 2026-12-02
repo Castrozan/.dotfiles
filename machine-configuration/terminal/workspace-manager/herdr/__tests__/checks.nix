@@ -32,7 +32,7 @@ let
       ];
 in
 {
-  domain-terminal-herdr-agent-resume = import ../herdr-agent-resume-package.nix {
+  domain-terminal-herdr-agent-resume = import ../agent-resume/herdr-agent-resume-package.nix {
     inherit pkgs lib;
   };
 

@@ -10,11 +10,11 @@ pkgs.rustPlatform.buildRustPackage {
     hash = "sha256-TClh+l0+2XT04NLQD9ZEq1cny1LuSENyxDLy62OKEaQ=";
   };
 
-  cargoLock.lockFile = ./cargo-locks/herdr-agent-resume/Cargo.lock;
+  cargoLock.lockFile = ../cargo-locks/herdr-agent-resume/Cargo.lock;
 
   patches = [
-    ./patches/validate-agent-resume-commands.patch
-    ./patches/remote-codex-resume-commands.patch
+    ../patches/validate-agent-resume-commands.patch
+    ../patches/remote-codex-resume-commands.patch
   ];
 
   postInstall = ''
