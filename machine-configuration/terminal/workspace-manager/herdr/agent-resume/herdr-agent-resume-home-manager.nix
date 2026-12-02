@@ -6,7 +6,7 @@
 }:
 let
   agentResumePackage = import ./herdr-agent-resume-package.nix { inherit pkgs lib; };
-  herdrPackage = import ./herdr-package.nix { inherit pkgs inputs; };
+  herdrPackage = import ../herdr-package.nix { inherit pkgs inputs; };
 in
 {
   home.packages = [ agentResumePackage ];
