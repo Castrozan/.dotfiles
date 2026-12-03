@@ -148,6 +148,19 @@ in
       )
       "herdr-core must be installed and exposed at ~/.local/bin/herdr-core and hc so the mobile app can find it over SSH";
 
+  domain-terminal-herdr-core-bridge-mirrors-tui-agents-for-the-phone-app =
+    mkEvalCheck "domain-terminal-herdr-core-bridge-mirrors-tui-agents-for-the-phone-app"
+      (
+        lib.hasSuffix "/bin/herdr-core-bridge" (
+          toString linuxConfiguration.systemd.user.services.herdr-core-bridge.Service.ExecStart
+        )
+        && linuxConfiguration.systemd.user.services.herdr-core-bridge.Service.Restart == "always"
+        && builtins.elem "herdr.service" linuxConfiguration.systemd.user.services.herdr-core-bridge.Unit.After
+        && darwinConfiguration.launchd.agents.herdr-core-bridge.enable
+        && darwinConfiguration.launchd.agents.herdr-core-bridge.config.KeepAlive
+      )
+      "the bridge must run beside the Herdr TUI server on Linux and macOS so its agents appear in herdr-core for the phone app without touching the server";
+
   domain-terminal-herdr-server-is-owned-by-a-darwin-launch-agent =
     mkEvalCheck "domain-terminal-herdr-server-is-owned-by-a-darwin-launch-agent"
       (

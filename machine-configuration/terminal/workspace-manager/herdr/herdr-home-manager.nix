@@ -27,6 +27,7 @@ in
     ./herdr-pace-home-manager.nix
     ./herdr-config-mutable-home-manager.nix
     ./herdr-service-home-manager.nix
+    ./herdr-core-bridge-home-manager.nix
     ./herdr-opencode-home-manager.nix
   ];
 
