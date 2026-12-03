@@ -7,18 +7,18 @@
 }:
 let
   rebuildSafeLaunchAgentLib =
-    import ../../../operating-system/launchd/rebuild-safe-launch-agent-library.nix
+    import ../../../../../operating-system/launchd/rebuild-safe-launch-agent-library.nix
       {
         inherit config lib pkgs;
       };
-  herdrPackage = import ./herdr-package.nix { inherit pkgs inputs; };
-  herdrClientTools = import ./packages/herdr-client-package.nix {
+  herdrPackage = import ../../herdr-package.nix { inherit pkgs inputs; };
+  herdrClientTools = import ../../packages/herdr-client-package.nix {
     inherit pkgs herdrPackage;
   };
-  herdrCore = import ./packages/herdr-core-package.nix { inherit pkgs; };
+  herdrCore = import ../../packages/herdr-core-package.nix { inherit pkgs; };
   bridgeSources = pkgs.runCommand "herdr-core-bridge-sources" { } ''
     mkdir -p "$out"
-    cp -r ${./scripts/herdr_core_bridge} "$out/herdr_core_bridge"
+    cp -r ${./.} "$out/herdr_core_bridge"
   '';
   statusFile = "${config.xdg.stateHome}/herdr-core-bridge/agents.json";
   bridgePath = lib.concatStringsSep ":" [
