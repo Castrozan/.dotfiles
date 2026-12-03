@@ -109,7 +109,7 @@ class Arguments:
     herdr = "herdr"
     python = "python3"
     package_root = "/pkg"
-    status_file = "/tmp/status.json"
+    status_file = "/example/status.json"
 
 
 def test_reconcile_starts_missing_mirrors_removes_finished_and_kills_orphans(
@@ -135,7 +135,7 @@ def test_reconcile_starts_missing_mirrors_removes_finished_and_kills_orphans(
     assert ["kill", "tui-aaa"] not in calls
     first = next(call for call in calls if call[0] == "run")
     assert first[-1] == "w1:p2"
-    assert first[first.index("--status-file") + 1] == "/tmp/status.json"
+    assert first[first.index("--status-file") + 1] == "/example/status.json"
     assert "PYTHONPATH=/pkg" in first
 
 
