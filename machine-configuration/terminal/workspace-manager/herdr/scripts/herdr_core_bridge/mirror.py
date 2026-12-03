@@ -100,18 +100,21 @@ class Mirror:
         self.next_read = 0.0
         return True
 
+    def tick(self):
+        now = time.monotonic()
+        if not self.refresh_status(now):
+            return False
+        if now >= self.next_read:
+            if not self.redraw():
+                return False
+            self.next_read = time.monotonic() + self.interval(now)
+        ready, _, _ = select.select([sys.stdin], [], [], 0.2)
+        return not ready or self.handle_input(time.monotonic())
+
     def run(self):
         sys.stdout.write("\x1b[2J")
         while True:
-            now = time.monotonic()
-            if not self.refresh_status(now):
-                return 0
-            if now >= self.next_read:
-                if not self.redraw():
-                    return 0
-                self.next_read = time.monotonic() + self.interval(now)
-            ready, _, _ = select.select([sys.stdin], [], [], 0.2)
-            if ready and not self.handle_input(time.monotonic()):
+            if not self.tick():
                 return 0
 
 

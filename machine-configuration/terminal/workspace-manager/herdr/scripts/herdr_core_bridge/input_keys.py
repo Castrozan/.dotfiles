@@ -62,36 +62,47 @@ def merge_text(actions):
     return merged
 
 
+def decode_escape(text, position, actions):
+    match = ESCAPE_SEQUENCE.match(text, position)
+    if match:
+        key = sequence_key(match.group())
+        if key:
+            actions.append(Action("key", key))
+        return match.end()
+    if position + 1 < len(text) and text[position + 1].isprintable():
+        actions.append(Action("key", "alt+" + text[position + 1]))
+        return position + 2
+    actions.append(Action("key", "esc"))
+    return position + 1
+
+
+def decode_character(character, actions):
+    key = control_key(character)
+    if key:
+        actions.append(Action("key", key))
+    elif character.isprintable():
+        actions.append(Action("text", character))
+
+
+def decode_paste(text, position, actions):
+    end = text.find(PASTE_END, position)
+    stop = len(text) if end == -1 else end
+    actions.append(Action("text", text[position + len(PASTE_START) : stop]))
+    return len(text) if end == -1 else end + len(PASTE_END)
+
+
 def decode_text(text):
     actions = []
     position = 0
     while position < len(text):
         if text.startswith(PASTE_START, position):
-            end = text.find(PASTE_END, position)
-            stop = len(text) if end == -1 else end
-            actions.append(Action("text", text[position + len(PASTE_START) : stop]))
-            position = len(text) if end == -1 else end + len(PASTE_END)
+            position = decode_paste(text, position, actions)
             continue
         character = text[position]
         if character == "\x1b":
-            match = ESCAPE_SEQUENCE.match(text, position)
-            if match:
-                key = sequence_key(match.group())
-                if key:
-                    actions.append(Action("key", key))
-                position = match.end()
-            elif position + 1 < len(text) and text[position + 1].isprintable():
-                actions.append(Action("key", "alt+" + text[position + 1]))
-                position += 2
-            else:
-                actions.append(Action("key", "esc"))
-                position += 1
+            position = decode_escape(text, position, actions)
             continue
-        key = control_key(character)
-        if key:
-            actions.append(Action("key", key))
-        elif character.isprintable():
-            actions.append(Action("text", character))
+        decode_character(character, actions)
         position += 1
     return merge_text(actions)
 

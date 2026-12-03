@@ -77,18 +77,30 @@ def start_command(arguments, agent):
     ]
 
 
-def reconcile(arguments, agents, mirrors):
-    wanted = {mirror_name(agent): agent for agent in agents}
+def remove_finished(hc, mirrors):
     for name, terminal in mirrors.items():
         if terminal.get("state") == "finished":
-            run_hc(arguments.hc, ["rm", name])
+            run_hc(hc, ["rm", name])
+
+
+def start_missing(arguments, wanted, mirrors):
     for name, agent in wanted.items():
         existing = mirrors.get(name)
         if existing is None or existing.get("state") == "finished":
             run_hc(arguments.hc, start_command(arguments, agent))
+
+
+def remove_unwanted(hc, wanted, mirrors):
     for name, terminal in mirrors.items():
         if name not in wanted and terminal.get("state") != "finished":
-            run_hc(arguments.hc, ["kill", name])
+            run_hc(hc, ["kill", name])
+
+
+def reconcile(arguments, agents, mirrors):
+    wanted = {mirror_name(agent): agent for agent in agents}
+    remove_finished(arguments.hc, mirrors)
+    start_missing(arguments, wanted, mirrors)
+    remove_unwanted(arguments.hc, wanted, mirrors)
 
 
 def main():
