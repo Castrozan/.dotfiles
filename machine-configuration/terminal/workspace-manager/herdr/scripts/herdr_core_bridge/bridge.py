@@ -50,11 +50,13 @@ def run_hc(hc_binary, arguments):
 
 
 def start_command(arguments, agent):
+    working_directory = ["--cwd", agent["cwd"]] if agent.get("cwd") else []
     return [
         "run",
         "--bg",
         "--no-parent",
         "--no-notify",
+        *working_directory,
         "--name",
         mirror_name(agent),
         "--label",

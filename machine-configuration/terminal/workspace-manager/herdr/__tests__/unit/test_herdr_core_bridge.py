@@ -137,3 +137,20 @@ def test_reconcile_starts_missing_mirrors_removes_finished_and_kills_orphans(
     assert first[-1] == "w1:p2"
     assert first[first.index("--status-file") + 1] == "/tmp/status.json"
     assert "PYTHONPATH=/pkg" in first
+
+
+def test_mirror_starts_in_the_agent_working_directory():
+    command = bridge.start_command(
+        Arguments,
+        {
+            "terminal_id": "term_aaa",
+            "pane_id": "w1:p1",
+            "agent": "claude",
+            "cwd": "/repo/x",
+        },
+    )
+    assert command[command.index("--cwd") + 1] == "/repo/x"
+    without = bridge.start_command(
+        Arguments, {"terminal_id": "term_aaa", "pane_id": "w1:p1", "agent": "claude"}
+    )
+    assert "--cwd" not in without
