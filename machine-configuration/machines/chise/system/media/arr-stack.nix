@@ -101,6 +101,8 @@ in
     }) onDemandFrontEnds;
   };
 
+  custom.arrStackOnDemandSupervisor.enable = lib.mkForce false;
+
   networking.hosts = lib.optionalAttrs (bindAddress != "127.0.0.1") {
     "${bindAddress}" = [ "arr" ];
   };
