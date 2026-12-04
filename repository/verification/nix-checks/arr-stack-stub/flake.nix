@@ -14,6 +14,7 @@
         options = {
           services.arrStack = unconstrainedSettings;
           custom.arrMediaLoginRateLimitProxy = unconstrainedSettings;
+          custom.arrStackOnDemandSupervisor.enable = lib.mkEnableOption "arr stack on-demand supervisor";
         };
       };
 
