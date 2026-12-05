@@ -55,7 +55,7 @@ def is_already_saved(machine, records):
 
 def write_saved_remote_hosts(saved_remote_hosts):
     encoded = json.dumps(saved_remote_hosts, separators=(",", ":")).encode()
-    run_defaults(
+    written = run_defaults(
         [
             "write",
             REX_PREFERENCES_DOMAIN,
@@ -64,6 +64,8 @@ def write_saved_remote_hosts(saved_remote_hosts):
             encoded.hex(),
         ]
     )
+    if written.returncode != 0:
+        sys.exit(written.stderr.decode().strip())
 
 
 def seed_remote_hosts(machines):

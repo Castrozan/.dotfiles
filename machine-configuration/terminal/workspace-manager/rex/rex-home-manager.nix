@@ -40,7 +40,8 @@ in
     '';
 
     activation.seedRexApplicationRemoteHosts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      ${pkgs.python312}/bin/python3 ${./scripts/seed_rex_application_remote_hosts.py} ${lib.escapeShellArgs remoteMachines}
+      run ${pkgs.python312}/bin/python3 ${./scripts/seed_rex_application_remote_hosts.py} ${lib.escapeShellArgs remoteMachines} \
+        || echo "warning: could not seed the Rex app's remote hosts" >&2
     '';
   };
 }
