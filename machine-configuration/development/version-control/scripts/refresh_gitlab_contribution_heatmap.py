@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 EXPORTER_REPOSITORY = "git@github.com:Castrozan/private-gitlab-heatmap-exporter.git"
@@ -29,15 +30,21 @@ def synchronize_exporter_checkout(checkout):
     run_command([*git, "config", "user.email", COMMITTER_EMAIL])
 
 
-def require_reachable_gitlab(gitlab_url, gitlab_token):
+def gitlab_is_reachable(gitlab_url, gitlab_token):
     if not gitlab_url.startswith("https://"):
         raise ValueError(f"GitLab URL must use https: {gitlab_url}")
     request = Request(
         f"{gitlab_url}/api/v4/user", headers={"PRIVATE-TOKEN": gitlab_token}
     )
-    with urlopen(request, timeout=20) as response:
-        if response.status != 200:
-            raise RuntimeError(f"GitLab answered {response.status}")
+    try:
+        with urlopen(request, timeout=20) as response:
+            if response.status != 200:
+                raise RuntimeError(f"GitLab answered {response.status}")
+    except HTTPError:
+        raise
+    except (URLError, TimeoutError):
+        return False
+    return True
 
 
 def generate_graphs(checkout, gitlab_url, gitlab_token):
@@ -96,7 +103,9 @@ def parse_arguments(argv):
 def main(argv=None):
     arguments = parse_arguments(argv)
     gitlab_token = arguments.gitlab_token_file.read_text().strip()
-    require_reachable_gitlab(arguments.gitlab_url, gitlab_token)
+    if not gitlab_is_reachable(arguments.gitlab_url, gitlab_token):
+        print(f"GitLab at {arguments.gitlab_url} is unreachable; skipping the refresh")
+        return
     synchronize_exporter_checkout(arguments.checkout)
     generate_graphs(arguments.checkout, arguments.gitlab_url, gitlab_token)
     if not graphs_changed(arguments.checkout):
