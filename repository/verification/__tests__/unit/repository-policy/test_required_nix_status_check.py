@@ -55,7 +55,7 @@ GATE_DEPENDENCIES = sorted(required_check()["needs"])
 )
 def test_required_nix_check_propagates_dependency_results(dependency_results):
     step = required_check()["steps"][0]
-    outcomes = dict(zip(GATE_DEPENDENCIES, dependency_results))
+    outcomes = dict(zip(GATE_DEPENDENCIES, dependency_results, strict=True))
     environment = {}
     for name, expression in step["env"].items():
         match = re.fullmatch(r"\$\{\{ needs\.([\w-]+)\.result \}\}", expression)
