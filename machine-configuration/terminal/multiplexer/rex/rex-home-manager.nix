@@ -7,7 +7,7 @@
 
   services.rex.enable = true;
 
-  xdg.configFile."rex/init.lua".text = ''
+  programs.rex.config = ''
     require("hosts")
   '';
 }
