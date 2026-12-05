@@ -26,6 +26,29 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.usesInactiveWindowStyles" = false;
       "Workspace.playsProgramActivitySounds" = false;
       "rex.client.remoteControl" = true;
+      "Workspace.appearance" = "dark";
+      "Workspace.darkThemeID" = "merino-dark";
+      "Workspace.darkUsesExtendedThemePalette" = true;
+      "Workspace.lightThemeID" = "silver-point-light";
+      "Workspace.experiments.terminalGridAnchor" = "top";
+      "Workspace.inactivePaneFadeMode" = "both";
+      "Workspace.usesStandardInactiveWindowPaneStyles" = true;
+      "Workspace.tabStyle" = "vertical";
+      "Workspace.tabBarEdge" = "bottom";
+      "Workspace.tabIconTintMode" = "off";
+      "Workspace.toolbarBehavior" = "onHover";
+      "Workspace.sidebarPosition" = "left";
+      "Workspace.sidebarShowsActivity" = false;
+      "Workspace.activityGrouping" = "priority";
+      "Workspace.appIcon" = "default";
+      "Workspace.appIconVisibility" = "dockAndMenuBar";
+      "Workspace.sshAgentChoice" = "system";
+      "Workspace.terminalCopyOnSelect" = true;
+      "Workspace.terminalCustomSchemeLinks" = "open";
+      "Workspace.terminalSmoothScrolling" = true;
+      "rex.agents.names-sessions" = true;
+      "rex.server.automatic-restart-enabled" = true;
+      "rex.server.block-plugin-reload-enabled" = false;
     };
 
     system.activationScripts.postActivation.text = ''
