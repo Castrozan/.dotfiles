@@ -1,5 +1,6 @@
 import subprocess
 from types import SimpleNamespace
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -118,4 +119,37 @@ def test_non_https_gitlab_url_is_refused_before_any_request(
         refresh.main(arguments)
 
     assert reachable_gitlab == []
+    assert commands == []
+
+
+def gitlab_failing_with(monkeypatch, failure):
+    def urlopen(request, timeout):
+        raise failure
+
+    monkeypatch.setattr(refresh, "urlopen", urlopen)
+
+
+def test_unreachable_gitlab_skips_the_refresh_without_failing(
+    tmp_path, token_file, monkeypatch, capsys
+):
+    commands = record_commands(monkeypatch, graphs_differ=True)
+    for failure in [URLError("nodename nor servname provided"), TimeoutError()]:
+        gitlab_failing_with(monkeypatch, failure)
+
+        refresh.main(arguments_for(token_file, tmp_path / "exporter"))
+
+    assert commands == []
+    assert "unreachable" in capsys.readouterr().out
+
+
+def test_rejected_gitlab_token_fails_the_refresh(tmp_path, token_file, monkeypatch):
+    commands = record_commands(monkeypatch, graphs_differ=True)
+    gitlab_failing_with(
+        monkeypatch,
+        HTTPError("https://gitlab.example/api/v4/user", 401, "Unauthorized", {}, None),
+    )
+
+    with pytest.raises(HTTPError):
+        refresh.main(arguments_for(token_file, tmp_path / "exporter"))
+
     assert commands == []

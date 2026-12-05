@@ -6,6 +6,7 @@
 }:
 let
   brazilianMiddayHour = 12;
+  mondayThroughFridayLaunchdWeekdays = lib.range 1 5;
 
   exporterPython = pkgs.python312.withPackages (packages: [
     packages.python-gitlab
@@ -43,12 +44,11 @@ in
             Label = "com.dotfiles.gitlab-contribution-heatmap-refresh";
             ProgramArguments = [ refreshCommand ];
             RunAtLoad = false;
-            StartCalendarInterval = [
-              {
-                Hour = brazilianMiddayHour;
-                Minute = 0;
-              }
-            ];
+            StartCalendarInterval = map (weekday: {
+              Weekday = weekday;
+              Hour = brazilianMiddayHour;
+              Minute = 0;
+            }) mondayThroughFridayLaunchdWeekdays;
             StandardOutPath = "${config.home.homeDirectory}/Library/Logs/gitlab-contribution-heatmap-refresh.log";
             StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/gitlab-contribution-heatmap-refresh.log";
           };
@@ -66,7 +66,7 @@ in
         systemd.user.timers.gitlab-contribution-heatmap-refresh = {
           Unit.Description = "Brazilian midday refresh of the GitLab contribution heatmap";
           Timer = {
-            OnCalendar = "*-*-* ${toString brazilianMiddayHour}:00:00 America/Sao_Paulo";
+            OnCalendar = "Mon..Fri *-*-* ${toString brazilianMiddayHour}:00:00 America/Sao_Paulo";
             Persistent = true;
           };
           Install.WantedBy = [ "timers.target" ];
