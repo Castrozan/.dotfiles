@@ -12,7 +12,7 @@ specification.loader.exec_module(retainer)
 
 CHECK_DERIVATION = "/nix/store/aaaa-check-format.drv"
 CHECK_OUTPUT = "/nix/store/aaaa-check-format"
-BUILT_DEPENDENCY = "/nix/store/bbbb-hermes-agent-1.0.0"
+BUILT_DEPENDENCY = "/nix/store/bbbb-locally-built-tool-1.0.0"
 SUBSTITUTED_DEPENDENCY = "/nix/store/cccc-glibc-2.42"
 FLAKE_SOURCE = "/nix/store/dddd-source"
 
@@ -32,7 +32,7 @@ class FakeStore:
     def closure_with_outputs(self, derivations):
         return [
             CHECK_DERIVATION,
-            "/nix/store/bbbb-hermes-agent-1.0.0.drv",
+            "/nix/store/bbbb-locally-built-tool-1.0.0.drv",
             CHECK_OUTPUT,
             BUILT_DEPENDENCY,
             SUBSTITUTED_DEPENDENCY,
@@ -43,7 +43,7 @@ class FakeStore:
     def derivers(self, paths):
         known = {
             CHECK_OUTPUT: CHECK_DERIVATION,
-            BUILT_DEPENDENCY: "/nix/store/bbbb-hermes-agent-1.0.0.drv",
+            BUILT_DEPENDENCY: "/nix/store/bbbb-locally-built-tool-1.0.0.drv",
             SUBSTITUTED_DEPENDENCY: "/nix/store/cccc-glibc-2.42.drv",
         }
         return [known.get(path, "unknown-deriver") for path in paths]

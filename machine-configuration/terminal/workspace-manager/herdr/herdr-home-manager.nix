@@ -61,10 +61,6 @@ in
           ]
           ''
             run ${herdrPackage}/bin/herdr integration install codex
-            ${lib.optionalString (config ? hermes) ''
-              run mkdir -p "$HOME/.hermes"
-              run ${herdrPackage}/bin/herdr integration install hermes
-            ''}
           '';
 
       retainRunningHerdrPackage = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

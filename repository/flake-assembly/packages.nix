@@ -6,10 +6,6 @@ in
 {
   codex = import ../../agent-harness/harnesses/codex/package/unwrapped.nix { inherit pkgs; };
 
-  hermes = import ../../agent-harness/harnesses/hermes/runtime-package.nix {
-    inherit inputs system;
-  };
-
   herdr = import ../../machine-configuration/terminal/workspace-manager/herdr/herdr-package.nix {
     inherit pkgs inputs;
   };

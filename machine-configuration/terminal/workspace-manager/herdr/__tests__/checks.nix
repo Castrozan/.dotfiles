@@ -10,7 +10,6 @@ let
   linuxConfiguration = helpers.homeManagerTestConfiguration [ ../herdr-home-manager.nix ];
   darwinConfiguration = helpers.homeManagerTestConfigurationForDarwin [
     ../herdr-home-manager.nix
-    ../../../../../agent-harness/harnesses/hermes
   ];
   linuxService = linuxConfiguration.systemd.user.services.herdr;
   darwinAgent = darwinConfiguration.launchd.agents.herdr;
@@ -103,14 +102,6 @@ in
         darwinConfiguration
       ])
       "Herdr's existing V2 terminal integration must deploy declaratively on Linux and Darwin";
-
-  domain-terminal-herdr-refreshes-hermes-only-when-configured =
-    mkEvalCheck "domain-terminal-herdr-refreshes-hermes-only-when-configured"
-      (
-        lib.hasInfix "/bin/herdr integration install hermes" darwinConfiguration.home.activation.refreshHerdrAgentIntegrations.data
-        && !(lib.hasInfix "/bin/herdr integration install hermes" linuxConfiguration.home.activation.refreshHerdrAgentIntegrations.data)
-      )
-      "Herdr must install the Hermes integration only on hosts whose Home Manager configuration includes Hermes";
 
   domain-terminal-herdr-server-linux-path-reaches-the-user-profile =
     mkEvalCheck "domain-terminal-herdr-server-linux-path-reaches-the-user-profile"

@@ -16,7 +16,6 @@
     ../../agent-harness/harnesses/claude-code
     ../../agent-harness/harnesses/clawde
     ../../agent-harness/harnesses/codex
-    ../../agent-harness/harnesses/hermes
     ../../agent-harness/harnesses/opencode
     ../../agent-harness/harnesses/pi
     ../../repository/verification/tooling/testing-home-manager.nix
