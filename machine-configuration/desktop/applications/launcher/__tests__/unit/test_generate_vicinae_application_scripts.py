@@ -24,10 +24,12 @@ def create_application_bundle(bundle_path: Path, information: dict) -> Path:
     return bundle_path
 
 
-def installed_application(bundle_path: Path) -> discovery.InstalledApplication:
+def installed_application(
+    bundle_path: Path, identifier: str = "com.example.application"
+) -> discovery.InstalledApplication:
     return discovery.InstalledApplication(
         bundle_path=bundle_path,
-        identifier="com.example.application",
+        identifier=identifier,
         display_name="Example",
         search_keywords=(),
         icon_source_path=None,
@@ -72,6 +74,15 @@ def test_core_services_applications_are_only_focused(bundle_path):
     )
 
     assert open_command_tokens(script) == ["/usr/bin/open", bundle_path]
+
+
+def test_rex_is_only_focused_because_each_instance_adds_a_menu_bar_icon():
+    script = generator.render_application_script(
+        installed_application(Path("/Applications/Rex.app"), "com.superlogical.rex"),
+        None,
+    )
+
+    assert open_command_tokens(script) == ["/usr/bin/open", "/Applications/Rex.app"]
 
 
 def test_earlier_search_root_wins_for_a_duplicate_bundle_identifier(tmp_path):
