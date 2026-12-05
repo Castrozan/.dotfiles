@@ -7,7 +7,7 @@ if [ "${DOTFILES_REBUILD_WRAPPER:-}" != "1" ]; then
 		case "$guarded_action" in
 		switch | boot | test)
 			echo "error: direct 'nixos-rebuild $guarded_action' is blocked on this host." >&2
-			echo "       Run the 'rebuild' command, which deploys chise through the zanoni-system entrypoint." >&2
+			echo "       Run the 'rebuild' command, which deploys chise through its zanoni-system extension when present." >&2
 			exit 1
 			;;
 		esac

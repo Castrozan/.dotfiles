@@ -128,26 +128,11 @@ readonly BACKEND_CONTRACT=(
 	[[ "$output" == *".dotfiles?submodules=1#kira" ]]
 }
 
-@test "the entrypoint owner may not deploy from bare dotfiles" {
+@test "the entrypoint owner builds from bare dotfiles once its extension is detached" {
 	source "$BACKENDS_SOURCE_DIRECTORY/nixos"
 	machine_local_entrypoint_flake_present() { return 1; }
-	run refuse_to_deploy_the_entrypoint_owner_from_bare_dotfiles chise
-	[ "$status" -ne 0 ]
-	[[ "$output" == *"refusing to deploy chise from bare"* ]]
-}
-
-@test "the entrypoint owner may deploy when its repository carries a flake" {
-	source "$BACKENDS_SOURCE_DIRECTORY/nixos"
-	machine_local_entrypoint_flake_present() { return 0; }
-	run refuse_to_deploy_the_entrypoint_owner_from_bare_dotfiles chise
-	[ "$status" -eq 0 ]
-}
-
-@test "a host that does not own the entrypoint deploys from bare dotfiles freely" {
-	source "$BACKENDS_SOURCE_DIRECTORY/nixos"
-	machine_local_entrypoint_flake_present() { return 1; }
-	run refuse_to_deploy_the_entrypoint_owner_from_bare_dotfiles kira
-	[ "$status" -eq 0 ]
+	run resolve_flake_reference chise
+	[[ "$output" == *".dotfiles?submodules=1#chise" ]]
 }
 
 @test "the entrypoint owner builds the repository without a persistent lock" {
