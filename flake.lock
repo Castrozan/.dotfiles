@@ -3,17 +3,17 @@
     "a2a-client": {
       "flake": false,
       "locked": {
-        "lastModified": 1796501603,
-        "narHash": "sha256-rdT2xmQhHpdeLOrx1uUeeVao+AswuOb6DKbwaXSDFro=",
+        "lastModified": 1796502103,
+        "narHash": "sha256-VPj/8JCpbzz+KYDyn/FbR+GdYrJMpTccd33y1axKfd4=",
         "owner": "Castrozan",
         "repo": "a2a",
-        "rev": "8a5d62f1729db26421adca5385ca92d06f665dbd",
+        "rev": "452920bccf179c34358fdc4e2c024c9c557cbc26",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "a2a",
-        "rev": "8a5d62f1729db26421adca5385ca92d06f665dbd",
+        "rev": "452920bccf179c34358fdc4e2c024c9c557cbc26",
         "type": "github"
       }
     },
