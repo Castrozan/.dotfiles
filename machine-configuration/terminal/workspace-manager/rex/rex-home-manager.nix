@@ -4,8 +4,13 @@ let
   rexCommandLine = pkgs.writeShellScriptBin "rex" ''
     exec "${rexBundledCommandLine}" "$@"
   '';
+  rexOpenWindow = pkgs.writeShellScript "rex-open-window" ''
+    "${rexBundledCommandLine}" --autostart=false do client.window.new >/dev/null 2>&1 || exec /usr/bin/open /Applications/Rex.app
+  '';
 in
 {
+  custom.vicinae.applicationLaunchCommands."com.superlogical.rex" = "${rexOpenWindow}";
+
   xdg.configFile."rex" = {
     source = ./program-configuration;
     recursive = true;
