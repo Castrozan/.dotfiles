@@ -1,5 +1,9 @@
 {
-  system.defaults.finder.QuitMenuItem = true;
-  system.defaults.finder.FXRemoveOldTrashItems = true;
-  system.defaults.CustomUserPreferences."com.apple.finder".CreateDesktop = false;
+  system.defaults = {
+    finder = {
+      QuitMenuItem = true;
+      FXRemoveOldTrashItems = true;
+    };
+    CustomUserPreferences."com.apple.finder".CreateDesktop = false;
+  };
 }
