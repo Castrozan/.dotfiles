@@ -34,7 +34,7 @@ The [terminal modules](machine-configuration/terminal), [Neovim configuration](h
 
 ## The agents
 
-**Claude Code, Codex, OpenCode, Pi and Hermes** share a maintained set of instructions and skills. Each harness receives the settings, hooks and integrations it supports. [Clawde](agent-harness/harnesses/clawde) adds persistent agents and supervision; a per-machine steward keeps this repository synchronized and verified.
+**Claude Code, Codex, OpenCode and Pi** share a maintained set of instructions and skills. Each harness receives the settings, hooks and integrations it supports. [Clawde](agent-harness/harnesses/clawde) adds persistent agents and supervision; a per-machine steward keeps this repository synchronized and verified.
 
 The harness includes:
 
