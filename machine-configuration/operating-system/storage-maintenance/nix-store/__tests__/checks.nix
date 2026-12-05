@@ -16,9 +16,13 @@ let
   chiseConfiguration = self.nixosConfigurations.chise.config;
   freeSpaceService = chiseConfiguration.systemd.services.nix-free-space-garbage-collection;
   freeSpaceTimer = chiseConfiguration.systemd.timers.nix-free-space-garbage-collection;
-  minimumFreeBytes = chiseConfiguration.nix.settings.min-free;
-  targetFreeBytes = chiseConfiguration.nix.settings.max-free;
+  daemonMinimumFreeBytes = chiseConfiguration.nix.settings.min-free;
+  daemonTargetFreeBytes = chiseConfiguration.nix.settings.max-free;
   serviceStart = freeSpaceService.serviceConfig.ExecStart;
+  serviceArgument =
+    name: lib.toInt (builtins.head (builtins.match ".*--${name} ([0-9]+).*" serviceStart));
+  backgroundMinimumFreeBytes = serviceArgument "minimum-free-bytes";
+  backgroundTargetFreeBytes = serviceArgument "target-free-bytes";
 in
 {
   domain-system-stale-symlink-cleanup =
@@ -32,16 +36,16 @@ in
 
   domain-system-nix-free-space-gc-daemon-thresholds =
     mkEvalCheck "domain-system-nix-free-space-gc-daemon-thresholds"
-      (minimumFreeBytes > 0 && targetFreeBytes > minimumFreeBytes)
-      "nix daemon min-free must be set and max-free must exceed it so builds collect garbage under disk pressure";
+      (daemonMinimumFreeBytes > 0 && daemonTargetFreeBytes > daemonMinimumFreeBytes)
+      "nix daemon min-free must be set and max-free must exceed it so a build still frees space when the disk is nearly full";
 
-  domain-system-nix-free-space-gc-shares-daemon-thresholds =
-    mkEvalCheck "domain-system-nix-free-space-gc-shares-daemon-thresholds"
+  domain-system-nix-free-space-gc-daemon-floor-below-background-thresholds =
+    mkEvalCheck "domain-system-nix-free-space-gc-daemon-floor-below-background-thresholds"
       (
-        lib.hasInfix "--minimum-free-bytes ${toString minimumFreeBytes}" serviceStart
-        && lib.hasInfix "--target-free-bytes ${toString targetFreeBytes}" serviceStart
+        daemonTargetFreeBytes < backgroundMinimumFreeBytes
+        && backgroundTargetFreeBytes > backgroundMinimumFreeBytes
       )
-      "the free space check must use the same thresholds as the nix daemon min-free and max-free";
+      "the nix daemon floor must sit below the background collection thresholds so builds never block on garbage collection the timer owns";
 
   domain-system-nix-free-space-gc-keeps-rollback-generations =
     mkEvalCheck "domain-system-nix-free-space-gc-keeps-rollback-generations"
