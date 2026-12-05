@@ -101,9 +101,29 @@ jobs:
           python3 repository/verification/nix-checks/retain-check-dependencies.py x86_64-linux "$RUNNER_TEMP/check-dependency-roots" \
             $ARR_STACK_STUB_OVERRIDE $READ_IT_LATER_STUB_OVERRIDE $COMMIT_PROVENANCE_STUB_OVERRIDE $ORCHESTRATOR_STUB_OVERRIDE $NEOVIM_STUB_OVERRIDE $HAMMERSPOON_STUB_OVERRIDE $PRIVATE_CONFIG_STUB_OVERRIDE
 
+  evaluation-duration:
+    name: Evaluation duration
+    needs: evaluate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: repository/verification/benchmarks
+
+      - name: Require every evaluation step to stay within its CI time baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --repo "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/run-jobs.json"
+          python3 repository/verification/benchmarks/scripts/check_ci_evaluation_duration.py "$RUNNER_TEMP/run-jobs.json"
+
   gate:
     name: Nix Lint
-    needs: [lint, evaluate]
+    needs: [lint, evaluate, evaluation-duration]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 1
@@ -113,4 +133,5 @@ jobs:
         env:
           LINT_RESULT: ${{ needs.lint.result }}
           EVALUATION_RESULT: ${{ needs.evaluate.result }}
-        run: test "$LINT_RESULT" = success && test "$EVALUATION_RESULT" = success
+          EVALUATION_DURATION_RESULT: ${{ needs.evaluation-duration.result }}
+        run: test "$LINT_RESULT" = success && test "$EVALUATION_RESULT" = success && test "$EVALUATION_DURATION_RESULT" = success
