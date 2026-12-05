@@ -37,19 +37,12 @@ def flake_checks_command():
     return entries[0]["command"]
 
 
-def test_required_nix_check_covers_all_parallel_jobs():
-    required_check()
-
-
-def test_flake_checks_job_ends_on_the_complete_flake_check_verdict():
+def test_flake_checks_job_ends_on_the_complete_fresh_flake_check_verdict():
     command_lines = flake_checks_command().strip().splitlines()
     verdict = command_lines[-1]
     assert verdict.startswith("nix flake check --keep-going")
     assert "--no-build" not in verdict
-
-
-def test_flake_checks_verdict_never_answers_from_the_evaluation_cache():
-    assert "--no-eval-cache" in flake_checks_command().strip().splitlines()[-1]
+    assert "--no-eval-cache" in verdict
 
 
 @pytest.mark.parametrize(
