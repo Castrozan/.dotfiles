@@ -20,6 +20,6 @@
   '';
 
   home.activation.reloadRexConfiguration = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    ${lib.getExe config.services.rex.package} --autostart=false config reload >/dev/null 2>&1 || true
+    run --silence ${lib.getExe config.services.rex.package} --autostart=false config reload || true
   '';
 }
