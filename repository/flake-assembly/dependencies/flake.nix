@@ -48,7 +48,7 @@
     };
 
     a2a-client = {
-      url = "github:Castrozan/a2a/8a5d62f1729db26421adca5385ca92d06f665dbd";
+      url = "github:Castrozan/a2a/452920bccf179c34358fdc4e2c024c9c557cbc26";
       flake = false;
     };
 
