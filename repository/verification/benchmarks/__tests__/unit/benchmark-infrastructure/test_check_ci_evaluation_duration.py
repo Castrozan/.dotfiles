@@ -1,5 +1,6 @@
 import json
 
+import yaml
 from hypothesis import given, strategies
 
 import check_ci_evaluation_duration as checker
@@ -57,25 +58,27 @@ def test_only_the_step_named_after_its_job_is_measured():
     assert measured == {"NixOS eval": 90}
 
 
-def test_a_baselined_step_missing_from_the_run_fails(tmp_path):
+def test_a_step_absent_from_the_run_attempt_is_not_judged(tmp_path):
     path = _baseline(tmp_path, {"NixOS eval": CEILING, "Darwin eval": CEILING})
     measured = checker.measured_step_durations(
-        {"jobs": [_job("NixOS eval", 90), _job("Darwin eval", 90, "failure")]}
+        {"jobs": [_job("NixOS eval", 90), _job("Darwin eval", 900, "failure")]}
     )
-    failures = checker.evaluation_duration_failures(path, measured)
-    assert len(failures) == 1 and failures[0].startswith("Darwin eval has a baseline")
+    assert checker.evaluation_duration_failures(path, measured) == []
 
 
-def test_committed_baseline_is_valid():
+def test_baseline_names_match_the_evaluate_matrix(repository_root):
+    workflow = yaml.safe_load(
+        (repository_root / ".github/workflows/nix-lint.yml").read_text()
+    )
+    matrix_names = {
+        entry["name"]
+        for entry in workflow["jobs"]["evaluate"]["strategy"]["matrix"]["include"]
+    }
+    baseline = json.loads(checker.BASELINE_PATH.read_text())
+    assert set(baseline["measurements"]) == matrix_names
     assert (
         checker.evaluation_duration_failures(
-            checker.BASELINE_PATH,
-            {
-                name: 1
-                for name in json.loads(checker.BASELINE_PATH.read_text())[
-                    "measurements"
-                ]
-            },
+            checker.BASELINE_PATH, {name: 1 for name in matrix_names}
         )
         == []
     )

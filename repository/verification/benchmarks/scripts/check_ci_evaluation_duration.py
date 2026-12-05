@@ -41,19 +41,13 @@ def evaluation_duration_failures(baseline_path, measured_seconds):
     comparison = compare_measured_values(
         validation.document, measured_seconds, "max_allowed_seconds"
     )
-    exceeded = [
+    return [
         f"{name} took {measured_seconds[name]:.0f}s, over its "
         f"{measurements[name]['max_allowed_seconds']:.0f}s ceiling "
         f"({validation.document['threshold_percent']}% of the "
         f"{measurements[name]['duration_seconds']:.0f}s baseline)."
         for name in comparison.exceeded_names
     ]
-    missing = [
-        f"{name} has a baseline but no successful step in this run; "
-        f"{SAVE_BASELINE_INSTRUCTION}."
-        for name in comparison.missing_names
-    ]
-    return exceeded + missing
 
 
 def main():

@@ -117,6 +117,7 @@ def budget_report(host, wall_seconds):
         "started_at": "2026-12-05T20:00:00Z",
         "finished_at": f"2026-12-05T20:{wall_seconds // 60:02d}:{wall_seconds % 60:02d}+00:00",
         "phases": [{"phase": "realization", "wall_seconds": wall_seconds - 5}],
+        "components": [],
     }
 
 
@@ -165,3 +166,14 @@ def test_unreadable_budget_never_fails_the_rebuild(metrics, tmp_path, capsys):
         budget_report("chise", 60), tmp_path, tmp_path / "missing.json"
     )
     assert "cannot check rebuild time budget" in capsys.readouterr().err
+
+
+def test_component_measurement_runs_are_recorded_without_a_budget(
+    metrics, tmp_path, capsys
+):
+    budgets = tmp_path / "budgets.json"
+    budgets.write_text(json.dumps(BUDGETS))
+    report = {**budget_report("chise", 1500), "components": [{"phase": "component_x"}]}
+    metrics.record_rebuild_duration(report, tmp_path, budgets)
+    assert json.loads((tmp_path / "history.jsonl").read_text())["budget"] is None
+    assert capsys.readouterr().err == ""
