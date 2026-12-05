@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-05T22:30:00+00:00",
+  "git_commit": "640b85991",
+  "host": "github-actions ubuntu-latest",
+  "config": "nix-lint evaluate steps, median of the last 10 green main runs",
+  "threshold_percent": 150,
+  "measurements": {
+    "Nix flake checks": {
+      "duration_seconds": 259,
+      "max_allowed_seconds": 388.5
+    },
+    "NixOS assertions (dry eval)": {
+      "duration_seconds": 246,
+      "max_allowed_seconds": 369
+    },
+    "Darwin eval-assertion checks": {
+      "duration_seconds": 292,
+      "max_allowed_seconds": 438
+    }
+  }
+}
