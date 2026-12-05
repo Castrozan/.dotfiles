@@ -14,6 +14,8 @@ let
   '';
 in
 {
+  imports = [ ../../multiplexer/rex/rex-hosts-home-manager.nix ];
+
   custom.vicinae.applicationLaunchCommands."com.superlogical.rex" = "${rexOpenWindow}";
 
   xdg.configFile."rex" = {
