@@ -24,6 +24,7 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.usesPaneGlass" = true;
       "Workspace.interfaceStyle" = "modern";
       "Workspace.usesInactiveWindowStyles" = false;
+      "Workspace.playsProgramActivitySounds" = false;
     };
 
     system.activationScripts.postActivation.text = ''
