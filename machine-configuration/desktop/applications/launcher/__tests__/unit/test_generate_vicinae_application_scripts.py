@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
@@ -49,31 +49,23 @@ def open_command_tokens(script: str) -> list[str]:
             exclude_characters="/\x00\n\r", exclude_categories=["Cs"]
         ),
         min_size=1,
-    )
+    ),
+    core_services=st.booleans(),
 )
-def test_every_bundle_path_reaches_open_as_one_argument(bundle_name):
-    bundle_path = Path("/Applications") / f"{bundle_name}.app"
+@example(bundle_name="Finder", core_services=True)
+@example(bundle_name="Applications/Keychain Access", core_services=True)
+def test_every_bundle_path_reaches_open_as_one_argument(bundle_name, core_services):
+    root = "/System/Library/CoreServices" if core_services else "/Applications"
+    bundle_path = Path(root) / f"{bundle_name}.app"
 
     script = generator.render_application_script(
         installed_application(bundle_path), None, {}
     )
 
-    assert open_command_tokens(script) == ["/usr/bin/open", "-n", str(bundle_path)]
-
-
-@pytest.mark.parametrize(
-    "bundle_path",
-    [
-        "/System/Library/CoreServices/Finder.app",
-        "/System/Library/CoreServices/Applications/Keychain Access.app",
-    ],
-)
-def test_core_services_applications_are_only_focused(bundle_path):
-    script = generator.render_application_script(
-        installed_application(Path(bundle_path)), None, {}
+    expected = (
+        ["/usr/bin/open"] + ([] if core_services else ["-n"]) + [str(bundle_path)]
     )
-
-    assert open_command_tokens(script) == ["/usr/bin/open", bundle_path]
+    assert open_command_tokens(script) == expected
 
 
 def test_registered_launch_command_replaces_opening_a_new_instance():
