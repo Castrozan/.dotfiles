@@ -18,7 +18,6 @@ let
   latestPackages = with latest; [
     brave
     gemini-cli
-    vscode
     bun
     google-chrome
     prismlauncher
