@@ -1,11 +1,6 @@
 { lib, hostname, ... }:
 let
-  machinesReachableOverSecureShell = [
-    "kira"
-    "rin"
-    "chise"
-  ];
-  remoteMachines = lib.remove hostname machinesReachableOverSecureShell;
+  remoteMachines = import ./remote-machines.nix { inherit lib hostname; };
   rexHostDeclaration = machine: ''rex.host({ label = "${machine}", endpoint = "ssh://${machine}" })'';
 in
 {
