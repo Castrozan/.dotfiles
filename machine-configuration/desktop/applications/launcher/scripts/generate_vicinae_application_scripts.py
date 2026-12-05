@@ -187,9 +187,8 @@ def main() -> None:
     launch_commands = dict(
         assignment.split("=", 1) for assignment in arguments.launch_command
     )
-    bundle_paths = discover_application_bundle_paths(
-        application_search_roots(Path.home())
-    )
+    roots = application_search_roots(Path.home())
+    bundle_paths = discover_application_bundle_paths(roots)
     synchronize_application_scripts(
         arguments.script_directory,
         installed_applications_by_identifier(bundle_paths),
