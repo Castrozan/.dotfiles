@@ -43,6 +43,8 @@ in
   (secret "credentials/obsidian-headless-sync-config" ../../../secrets/credentials/obsidian/obsidian-headless-sync-config.age)
   (secret "infrastructure/gpg-private-key" ../../../secrets/infrastructure/gpg-private-key.age)
   (secret "credentials/home-assistant-token" ../../../secrets/credentials/home-assistant-token.age)
+  (secret "credentials/gardas-a2a-webhook-url" ../../../secrets/credentials/gardas/gardas-a2a-webhook-url.age)
+  (secret "credentials/gardas-a2a-webhook-secret" ../../../secrets/credentials/gardas/gardas-a2a-webhook-secret.age)
   (secret "infrastructure/home-router-admin-credentials" ../../../secrets/infrastructure/home-router-admin-credentials.age)
   (secret "infrastructure/tailscale-chise-share-link" ../../../secrets/infrastructure/tailscale-chise-share-link.age)
   (secret "credentials/google-totp-secret" ../../../secrets/credentials/google-totp-secret.age)

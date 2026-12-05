@@ -53,6 +53,8 @@ in
   "credentials/obsidian/obsidian-headless-auth-token.age".publicKeys = all_keys;
   "credentials/obsidian/obsidian-headless-sync-config.age".publicKeys = all_keys;
   "credentials/home-assistant-token.age".publicKeys = all_keys;
+  "credentials/gardas/gardas-a2a-webhook-url.age".publicKeys = all_keys;
+  "credentials/gardas/gardas-a2a-webhook-secret.age".publicKeys = all_keys;
   "infrastructure/home-router-admin-credentials.age".publicKeys = all_keys;
   "infrastructure/tailscale-chise-share-link.age".publicKeys = all_keys;
   "credentials/media/samaritano-tracker.age".publicKeys = all_keys;
