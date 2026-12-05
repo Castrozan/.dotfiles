@@ -1,5 +1,11 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  hostname,
+  ...
+}:
 let
+  remoteMachines = import ../../multiplexer/rex/remote-machines.nix { inherit lib hostname; };
   rexBundledCommandLine = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
   rexCommandLine = pkgs.writeShellScriptBin "rex" ''
     exec "${rexBundledCommandLine}" "$@"
@@ -31,6 +37,10 @@ in
       if [ -x "${rexBundledCommandLine}" ]; then
         "${rexBundledCommandLine}" config reload >/dev/null 2>&1 || true
       fi
+    '';
+
+    activation.seedRexApplicationRemoteHosts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${pkgs.python312}/bin/python3 ${./scripts/seed_rex_application_remote_hosts.py} ${lib.escapeShellArgs remoteMachines}
     '';
   };
 }
