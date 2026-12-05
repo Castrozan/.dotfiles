@@ -6,28 +6,40 @@ import sys
 import time
 
 
+REX_APPLICATION_PATH = "/Applications/Rex.app"
 REX_PREFERENCES_DOMAIN = "com.superlogical.rex"
 LAST_FOCUSED_SESSION_KEY = "Workspace.lastFocusedSession"
 NEW_SESSION_WAIT_SECONDS = 5
+COMMAND_TIMEOUT_SECONDS = 10
+
+
+def run_command(arguments, text=True):
+    return subprocess.run(
+        arguments,
+        capture_output=True,
+        text=text,
+        check=False,
+        timeout=COMMAND_TIMEOUT_SECONDS,
+    )
 
 
 def run_rex(rex, *arguments):
-    return subprocess.run(
-        [rex, "--autostart=false", *arguments],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_command([rex, "--autostart=false", *arguments])
+
+
+def open_rex_application():
+    run_command(["/usr/bin/open", REX_APPLICATION_PATH])
 
 
 def application_client_id(rex):
     listing = run_rex(rex, "client", "ls", "--json")
-    if listing.returncode != 0:
-        return None
-    for client in json.loads(listing.stdout).get("clients", []):
-        if client.get("info", {}).get("kind") == "app":
-            return client["client_id"]
-    return None
+    clients = (
+        json.loads(listing.stdout).get("clients", []) if listing.returncode == 0 else []
+    )
+    application_clients = [
+        client for client in clients if client.get("info", {}).get("kind") == "app"
+    ]
+    return application_clients[0]["client_id"] if application_clients else None
 
 
 def session_ids(rex):
@@ -38,43 +50,44 @@ def session_ids(rex):
 
 
 def last_focused_session_id():
-    exported = subprocess.run(
-        ["/usr/bin/defaults", "export", REX_PREFERENCES_DOMAIN, "-"],
-        capture_output=True,
-        check=False,
+    exported = run_command(
+        ["/usr/bin/defaults", "export", REX_PREFERENCES_DOMAIN, "-"], text=False
     )
     if exported.returncode != 0:
         return None
     stored = plistlib.loads(exported.stdout).get(LAST_FOCUSED_SESSION_KEY)
-    if stored is None:
-        return None
-    return json.loads(stored).get("sessionID")
+    return json.loads(stored).get("sessionID") if stored else None
+
+
+def events_until(event_lines, deadline):
+    event_selector = selectors.DefaultSelector()
+    event_selector.register(event_lines, selectors.EVENT_READ)
+    while (remaining := deadline - time.monotonic()) > 0 and event_selector.select(
+        remaining
+    ):
+        line = event_lines.readline()
+        if not line:
+            return
+        yield json.loads(line)
 
 
 def created_session_id(event_lines, existing_session_ids, deadline):
-    event_selector = selectors.DefaultSelector()
-    event_selector.register(event_lines, selectors.EVENT_READ)
-    while (remaining := deadline - time.monotonic()) > 0:
-        if not event_selector.select(remaining):
-            break
-        line = event_lines.readline()
-        if not line:
-            break
-        event = json.loads(line)
-        if event.get("type") != "session_created":
-            continue
-        session_id = event["payload"]["session"]["session_id"]
-        if session_id not in existing_session_ids:
-            return session_id
-    return None
+    created_sessions = (
+        event["payload"]["session"]["session_id"]
+        for event in events_until(event_lines, deadline)
+        if event.get("type") == "session_created"
+    )
+    return next(
+        (
+            session_id
+            for session_id in created_sessions
+            if session_id not in existing_session_ids
+        ),
+        None,
+    )
 
 
-def open_window_on_focused_session(rex, focused_session_id):
-    client_id = application_client_id(rex)
-    if client_id is None:
-        subprocess.run(["/usr/bin/open", "/Applications/Rex.app"], check=False)
-        return
-    existing_session_ids = session_ids(rex)
+def open_window_reporting_its_session(rex, client_id, existing_session_ids):
     with subprocess.Popen(
         [rex, "--autostart=false", "events", "--all", "--json"],
         stdout=subprocess.PIPE,
@@ -83,22 +96,35 @@ def open_window_on_focused_session(rex, focused_session_id):
     ) as event_stream:
         try:
             if run_rex(rex, "-C", client_id, "do", "client.window.new").returncode != 0:
-                subprocess.run(["/usr/bin/open", "/Applications/Rex.app"], check=False)
-                return
-            new_session_id = created_session_id(
+                return None
+            return created_session_id(
                 event_stream.stdout,
                 existing_session_ids,
                 time.monotonic() + NEW_SESSION_WAIT_SECONDS,
             )
         finally:
             event_stream.terminate()
-    if new_session_id is None or focused_session_id not in existing_session_ids:
-        return
+
+
+def show_focused_session_instead(rex, client_id, focused_session_id, new_session_id):
     selected = run_rex(
         rex, "-C", client_id, "do", "session.select", f"session_id={focused_session_id}"
     )
     if selected.returncode == 0:
         run_rex(rex, "kill", new_session_id)
+
+
+def open_window_on_focused_session(rex, focused_session_id):
+    client_id = application_client_id(rex)
+    if client_id is None:
+        open_rex_application()
+        return
+    existing_session_ids = session_ids(rex)
+    new_session_id = open_window_reporting_its_session(
+        rex, client_id, existing_session_ids
+    )
+    if new_session_id and focused_session_id in existing_session_ids:
+        show_focused_session_instead(rex, client_id, focused_session_id, new_session_id)
 
 
 if __name__ == "__main__":
