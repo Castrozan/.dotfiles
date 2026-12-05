@@ -6,7 +6,6 @@ import tempfile
 from pathlib import Path
 
 from staged_command import command_failure_status, run_command
-from staged_garbage_collection import start_background_garbage_collection
 from staged_native import parse_native_options
 from staged_orphans import (
     STAGING_DIRECTORY_PREFIX,
@@ -88,6 +87,24 @@ def run_staged_rebuild(action, request_path, temporary):
             ],
         )
     start_background_garbage_collection()
+
+
+def start_background_garbage_collection():
+    try:
+        subprocess.run(
+            [
+                "systemctl",
+                "start",
+                "--no-block",
+                "nix-free-space-garbage-collection.service",
+            ],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
 
 
 def record_rebuild_context(request_path, options):
