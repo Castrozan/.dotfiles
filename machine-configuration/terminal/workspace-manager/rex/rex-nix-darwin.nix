@@ -25,6 +25,7 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.interfaceStyle" = "modern";
       "Workspace.usesInactiveWindowStyles" = false;
       "Workspace.playsProgramActivitySounds" = false;
+      "rex.client.remoteControl" = true;
     };
 
     system.activationScripts.postActivation.text = ''

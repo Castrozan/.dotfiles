@@ -19,8 +19,20 @@ let
       imports = [ "./${generatedSettingsFileName}" ];
     }
   );
+  launchCommandArguments = lib.concatLists (
+    lib.mapAttrsToList (bundleIdentifier: command: [
+      "--launch-command"
+      "${bundleIdentifier}=${command}"
+    ]) config.custom.vicinae.applicationLaunchCommands
+  );
 in
 {
+  options.custom.vicinae.applicationLaunchCommands = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    description = "Commands Vicinae runs to launch an application instead of opening a new instance of it, keyed by bundle identifier.";
+  };
+
   config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     targets.darwin = {
       copyApps.enable = false;
@@ -64,7 +76,8 @@ in
           "${./scripts}/generate_vicinae_application_scripts.py"
           "--script-directory"
           applicationScriptDirectory
-        ];
+        ]
+        ++ launchCommandArguments;
         RunAtLoad = true;
         WatchPaths = [
           "/Applications"

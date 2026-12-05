@@ -20,29 +20,36 @@ GENERATED_SCRIPT_PREFIX = "generated-application."
 GENERATED_SCRIPT_SUFFIX = ".sh"
 GENERATED_ICON_DIRECTORY_NAME = ".generated-application-icons"
 FOCUS_ONLY_BUNDLE_ROOT = "/System/Library/CoreServices/"
-FOCUS_ONLY_BUNDLE_IDENTIFIERS = frozenset({"com.superlogical.rex"})
 ICON_EDGE_PIXELS = "128"
 ICON_CONVERSION_TIMEOUT_SECONDS = 30
 
 
-def opens_new_instance(application: InstalledApplication) -> bool:
-    return not (
-        str(application.bundle_path).startswith(FOCUS_ONLY_BUNDLE_ROOT)
-        or application.identifier in FOCUS_ONLY_BUNDLE_IDENTIFIERS
-    )
+def opens_new_instance(bundle_path: Path) -> bool:
+    return not str(bundle_path).startswith(FOCUS_ONLY_BUNDLE_ROOT)
 
 
 def generated_script_name(identifier: str) -> str:
     return f"{GENERATED_SCRIPT_PREFIX}{identifier}{GENERATED_SCRIPT_SUFFIX}"
 
 
-def render_application_script(
-    application: InstalledApplication, icon_path: Path | None
-) -> str:
+def application_launch_command(
+    application: InstalledApplication, launch_commands: dict[str, str]
+) -> list[str]:
+    if application.identifier in launch_commands:
+        return [launch_commands[application.identifier]]
     open_command = ["/usr/bin/open"]
-    if opens_new_instance(application):
+    if opens_new_instance(application.bundle_path):
         open_command.append("-n")
     open_command.append(str(application.bundle_path))
+    return open_command
+
+
+def render_application_script(
+    application: InstalledApplication,
+    icon_path: Path | None,
+    launch_commands: dict[str, str],
+) -> str:
+    launch_command = application_launch_command(application, launch_commands)
     metadata_lines = [
         "# @vicinae.schemaVersion 1",
         f"# @vicinae.title {application.display_name}",
@@ -59,7 +66,7 @@ def render_application_script(
         [
             "#!/bin/bash",
             *metadata_lines,
-            f"{shlex.join(open_command)} >/dev/null 2>&1 &",
+            f"{shlex.join(launch_command)} >/dev/null 2>&1 &",
             "",
         ]
     )
@@ -153,12 +160,15 @@ def remove_stale_generated_files(
 def synchronize_application_scripts(
     script_directory: Path,
     applications: dict[str, InstalledApplication],
+    launch_commands: dict[str, str],
 ) -> None:
     icon_directory = script_directory / GENERATED_ICON_DIRECTORY_NAME
     icon_directory.mkdir(parents=True, exist_ok=True)
     for application in applications.values():
         icon_path = exported_icon_path(application, icon_directory)
-        script_content = render_application_script(application, icon_path)
+        script_content = render_application_script(
+            application, icon_path, launch_commands
+        )
         script_path = script_directory / generated_script_name(application.identifier)
         write_executable_script_if_changed(script_path, script_content)
     remove_stale_generated_files(script_directory, icon_directory, applications)
@@ -167,13 +177,23 @@ def synchronize_application_scripts(
 def main() -> None:
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument("--script-directory", type=Path, required=True)
+    argument_parser.add_argument(
+        "--launch-command",
+        action="append",
+        default=[],
+        metavar="BUNDLE_IDENTIFIER=COMMAND",
+    )
     arguments = argument_parser.parse_args()
+    launch_commands = dict(
+        assignment.split("=", 1) for assignment in arguments.launch_command
+    )
     bundle_paths = discover_application_bundle_paths(
         application_search_roots(Path.home())
     )
     synchronize_application_scripts(
         arguments.script_directory,
         installed_applications_by_identifier(bundle_paths),
+        launch_commands,
     )
 
 

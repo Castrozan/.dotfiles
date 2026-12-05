@@ -55,7 +55,7 @@ def test_every_bundle_path_reaches_open_as_one_argument(bundle_name):
     bundle_path = Path("/Applications") / f"{bundle_name}.app"
 
     script = generator.render_application_script(
-        installed_application(bundle_path), None
+        installed_application(bundle_path), None, {}
     )
 
     assert open_command_tokens(script) == ["/usr/bin/open", "-n", str(bundle_path)]
@@ -70,19 +70,22 @@ def test_every_bundle_path_reaches_open_as_one_argument(bundle_name):
 )
 def test_core_services_applications_are_only_focused(bundle_path):
     script = generator.render_application_script(
-        installed_application(Path(bundle_path)), None
+        installed_application(Path(bundle_path)), None, {}
     )
 
     assert open_command_tokens(script) == ["/usr/bin/open", bundle_path]
 
 
-def test_rex_is_only_focused_because_each_instance_adds_a_menu_bar_icon():
+def test_registered_launch_command_replaces_opening_a_new_instance():
+    launch_command = "/nix/store/example-open-window"
     script = generator.render_application_script(
-        installed_application(Path("/Applications/Rex.app"), "com.superlogical.rex"),
+        installed_application(Path("/Applications/Example.app")),
         None,
+        {"com.example.application": launch_command},
     )
 
-    assert open_command_tokens(script) == ["/usr/bin/open", "/Applications/Rex.app"]
+    assert f"{launch_command} >/dev/null 2>&1 &" in script.split("\n")
+    assert "/usr/bin/open" not in script
 
 
 def test_earlier_search_root_wins_for_a_duplicate_bundle_identifier(tmp_path):
@@ -163,7 +166,7 @@ def test_synchronization_replaces_stale_output_and_keeps_user_scripts(tmp_path):
     )
 
     generator.synchronize_application_scripts(
-        script_directory, {application.identifier: application}
+        script_directory, {application.identifier: application}, {}
     )
 
     generated_script = script_directory / generator.generated_script_name(
