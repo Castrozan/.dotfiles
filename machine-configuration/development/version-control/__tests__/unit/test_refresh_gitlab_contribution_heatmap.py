@@ -35,11 +35,13 @@ def reachable_gitlab(monkeypatch):
     return requests
 
 
-def record_commands(monkeypatch, graphs_differ):
+def record_commands(monkeypatch, graphs_differ, environments=None):
     commands = []
 
     def run(command, **options):
         commands.append(command)
+        if environments is not None and options.get("env"):
+            environments.append(options["env"])
         if command[3:5] == ["diff", "--quiet"]:
             return SimpleNamespace(returncode=1 if graphs_differ else 0)
         return SimpleNamespace(returncode=0)
@@ -63,12 +65,17 @@ def test_changed_graphs_are_published_before_the_profile_is_recorded(
     tmp_path, token_file, reachable_gitlab, monkeypatch
 ):
     checkout = tmp_path / "exporter"
-    commands = record_commands(monkeypatch, graphs_differ=True)
+    environments = []
+    commands = record_commands(
+        monkeypatch, graphs_differ=True, environments=environments
+    )
 
     refresh.main(arguments_for(token_file, checkout))
 
     assert reachable_gitlab[0].full_url == "https://gitlab.example/api/v4/user"
     assert reachable_gitlab[0].get_header("Private-token") == "gitlab-secret"
+    assert environments[0]["GITLAB_URL"] == "https://gitlab.example"
+    assert environments[0]["GITLAB_TOKEN"] == token_file.read_text().strip()
     assert commands[0][:3] == ["git", "clone", "--quiet"]
     subcommands = [command[3] for command in commands if command[:2] == ["git", "-C"]]
     assert subcommands[-3:] == ["add", "commit", "push"]
@@ -88,24 +95,6 @@ def test_unchanged_graphs_neither_commit_nor_record_the_profile(
     assert not any(command[1] == "clone" for command in commands)
     assert not any("commit" in command or "push" in command for command in commands)
     assert not any(command[0] == "gh" for command in commands)
-
-
-def test_generator_receives_the_gitlab_credentials(
-    tmp_path, token_file, reachable_gitlab, monkeypatch
-):
-    environments = []
-
-    def run(command, **options):
-        if options.get("env"):
-            environments.append(options["env"])
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(subprocess, "run", run)
-
-    refresh.main(arguments_for(token_file, tmp_path / "exporter"))
-
-    assert environments[0]["GITLAB_URL"] == "https://gitlab.example"
-    assert environments[0]["GITLAB_TOKEN"] == token_file.read_text().strip()
 
 
 def test_non_https_gitlab_url_is_refused_before_any_request(
