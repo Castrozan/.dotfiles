@@ -22,6 +22,8 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.windowTransparencyPercent" = 30.0;
       "Workspace.windowBlurPercent" = 0.0;
       "Workspace.usesPaneGlass" = false;
+      "Workspace.interfaceStyle" = "modern";
+      "Workspace.usesInactiveWindowStyles" = false;
     };
 
     system.activationScripts.postActivation.text = ''
