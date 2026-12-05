@@ -125,7 +125,7 @@ def collect_store_garbage(bytes_to_free: int) -> None:
 
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Prune old Nix generations and collect store garbage when free space runs low."
+        description="Keep the newest Nix generations of every profile and collect store garbage when free space runs low."
     )
     parser.add_argument("--minimum-free-bytes", type=int, required=True)
     parser.add_argument("--target-free-bytes", type=int, required=True)
@@ -173,9 +173,9 @@ def run(arguments: argparse.Namespace) -> None:
         f"target {thresholds.target_free_bytes / GIBIBYTE:.1f} GiB: {decision.reason}"
     )
     forget_previous_collection_once_recovered(arguments, free_bytes)
+    prune_every_profile(arguments)
     if not decision.collect:
         return
-    prune_every_profile(arguments)
     if arguments.dry_run:
         print(
             f"dry run: would collect up to {decision.bytes_to_free / GIBIBYTE:.1f} GiB of store garbage"
