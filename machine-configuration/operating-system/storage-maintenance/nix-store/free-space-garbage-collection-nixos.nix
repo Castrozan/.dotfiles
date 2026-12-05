@@ -8,6 +8,8 @@ let
   gibibyte = 1024 * 1024 * 1024;
   minimumFreeBytes = 187 * gibibyte;
   targetFreeBytes = minimumFreeBytes + 47 * gibibyte;
+  daemonEmergencyMinimumFreeBytes = 10 * gibibyte;
+  daemonEmergencyTargetFreeBytes = 20 * gibibyte;
   keptGenerations = 5;
   checkInterval = "15min";
   stateDirectory = "nix-free-space-garbage-collection";
@@ -16,8 +18,8 @@ in
   nix = {
     gc.automatic = false;
     settings = {
-      min-free = minimumFreeBytes;
-      max-free = targetFreeBytes;
+      min-free = daemonEmergencyMinimumFreeBytes;
+      max-free = daemonEmergencyTargetFreeBytes;
     };
   };
 
