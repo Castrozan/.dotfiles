@@ -1,0 +1,8 @@
+{
+  "threshold_percent": 150,
+  "hosts": {
+    "chise": { "baseline_seconds": 420 },
+    "kira": { "baseline_seconds": 142 },
+    "rin": { "baseline_seconds": 759 }
+  }
+}

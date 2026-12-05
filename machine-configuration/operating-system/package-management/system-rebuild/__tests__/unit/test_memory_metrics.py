@@ -82,7 +82,11 @@ def test_normal_run_keeps_the_last_explicit_component_report(metrics, tmp_path):
     report = json.loads((directory / "latest.json").read_text())
     assert report["started_at"] == "second"
     assert not report["components"]
-    assert len(list(directory.iterdir())) == 2
+    assert {path.name for path in directory.iterdir()} == {
+        "latest.json",
+        "latest-components.json",
+        "history.jsonl",
+    }
 
 
 @pytest.mark.parametrize("exit_status,content", [(99, "invalid"), (0, "")])
@@ -105,3 +109,59 @@ def test_record_write_error_does_not_mask_command_result(
     monkeypatch.setenv("REBUILD_MEMORY_RECORDS", str(tmp_path))
     metrics.append_record({"phase": "activation"})
     assert "cannot record rebuild memory metrics" in capsys.readouterr().err
+
+
+def budget_report(host, wall_seconds):
+    return {
+        "host": host,
+        "started_at": "2026-12-05T20:00:00Z",
+        "finished_at": f"2026-12-05T20:{wall_seconds // 60:02d}:{wall_seconds % 60:02d}+00:00",
+        "phases": [{"phase": "realization", "wall_seconds": wall_seconds - 5}],
+    }
+
+
+BUDGETS = {"threshold_percent": 150, "hosts": {"chise": {"baseline_seconds": 400}}}
+
+
+@pytest.mark.parametrize(
+    "wall_seconds,over_budget", [(600, False), (601, True), (1559, True)]
+)
+def test_rebuild_over_its_host_budget_warns_without_failing(
+    metrics, tmp_path, capsys, wall_seconds, over_budget
+):
+    budgets = tmp_path / "budgets.json"
+    budgets.write_text(json.dumps(BUDGETS))
+    metrics.record_rebuild_duration(
+        budget_report("chise", wall_seconds), tmp_path, budgets
+    )
+    entry = json.loads((tmp_path / "history.jsonl").read_text())
+    assert entry["budget"]["total_wall_seconds"] == wall_seconds
+    assert entry["budget"]["allowed_seconds"] == 600
+    assert entry["budget"]["over_budget"] is over_budget
+    warning = capsys.readouterr().err
+    assert ("slowest phase realization" in warning) is over_budget
+
+
+def test_host_without_budget_is_still_recorded(metrics, tmp_path, capsys):
+    metrics.record_rebuild_duration(budget_report("rin", 90), tmp_path, None)
+    entry = json.loads((tmp_path / "history.jsonl").read_text())
+    assert entry["budget"] is None
+    assert capsys.readouterr().err == ""
+
+
+def test_history_keeps_only_the_newest_entries(metrics, tmp_path, monkeypatch):
+    monkeypatch.setattr(metrics, "MAXIMUM_HISTORY_ENTRIES", 3)
+    for wall_seconds in range(60, 65):
+        metrics.record_rebuild_duration(
+            budget_report("rin", wall_seconds), tmp_path, None
+        )
+    lines = (tmp_path / "history.jsonl").read_text().splitlines()
+    assert [json.loads(line)["budget"] for line in lines] == [None] * 3
+    assert json.loads(lines[-1])["finished_at"].endswith("01:04+00:00")
+
+
+def test_unreadable_budget_never_fails_the_rebuild(metrics, tmp_path, capsys):
+    metrics.record_rebuild_duration(
+        budget_report("chise", 60), tmp_path, tmp_path / "missing.json"
+    )
+    assert "cannot check rebuild time budget" in capsys.readouterr().err

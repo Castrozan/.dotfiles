@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from dataclasses import dataclass
 
+HISTORY_FILE_NAME = "history.jsonl"
+MAXIMUM_HISTORY_ENTRIES = 500
+
 
 @dataclass(frozen=True)
 class RebuildRun:
@@ -82,6 +85,63 @@ def write_report(destination, report):
         temporary.unlink(missing_ok=True)
 
 
+def parse_timestamp(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def total_wall_seconds(report):
+    started = parse_timestamp(report["started_at"])
+    finished = parse_timestamp(report["finished_at"])
+    return round((finished - started).total_seconds(), 2)
+
+
+def budget_verdict(report, budgets):
+    host_budget = budgets.get("hosts", {}).get(report["host"])
+    if host_budget is None:
+        return None
+    baseline_seconds = host_budget["baseline_seconds"]
+    allowed_seconds = round(baseline_seconds * budgets["threshold_percent"] / 100, 2)
+    wall_seconds = total_wall_seconds(report)
+    return {
+        "total_wall_seconds": wall_seconds,
+        "baseline_seconds": baseline_seconds,
+        "allowed_seconds": allowed_seconds,
+        "over_budget": wall_seconds > allowed_seconds,
+    }
+
+
+def over_budget_message(report, verdict):
+    phase = max(report["phases"], key=lambda value: value["wall_seconds"], default=None)
+    slowest = (
+        f"; slowest phase {phase['phase']} took {phase['wall_seconds']:.0f}s"
+        if phase
+        else ""
+    )
+    return (
+        f"warning: rebuild on {report['host']} took {verdict['total_wall_seconds']:.0f}s, "
+        f"over its {verdict['allowed_seconds']:.0f}s budget "
+        f"(baseline {verdict['baseline_seconds']:.0f}s){slowest}"
+    )
+
+
+def append_history(directory, entry):
+    history = Path(directory) / HISTORY_FILE_NAME
+    lines = history.read_text().splitlines() if history.exists() else []
+    lines.append(json.dumps(entry))
+    history.write_text("\n".join(lines[-MAXIMUM_HISTORY_ENTRIES:]) + "\n")
+
+
+def record_rebuild_duration(report, directory, budgets_path):
+    try:
+        budgets = json.loads(Path(budgets_path).read_text()) if budgets_path else {}
+        verdict = budget_verdict(report, budgets)
+        append_history(directory, {**report, "budget": verdict})
+        if verdict and verdict["over_budget"]:
+            print(over_budget_message(report, verdict), file=sys.stderr)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"warning: cannot check rebuild time budget: {error}", file=sys.stderr)
+
+
 def publish_report(records_path, directory, rebuild_run):
     if rebuild_run.exit_status == 99:
         return
@@ -92,6 +152,7 @@ def publish_report(records_path, directory, rebuild_run):
     destination = Path(directory) / "latest.json"
     write_report(destination, report)
     print(f"Rebuild memory metrics: {destination}")
+    record_rebuild_duration(report, directory, os.environ.get("REBUILD_TIME_BUDGETS"))
     if report["components"]:
         destination = Path(directory) / "latest-components.json"
         write_report(destination, report)

@@ -14,5 +14,6 @@ pkgs.writeShellScript "rebuild-memory-metrics" ''
     ]
   }:$PATH
   export REBUILD_COMMAND_TIME=${pkgs.time}/bin/time
+  export REBUILD_TIME_BUDGETS=${./rebuild-time-budgets.json}
   exec ${pkgs.python312}/bin/python3 ${metricsScripts}/memory_report.py "$@"
 ''
