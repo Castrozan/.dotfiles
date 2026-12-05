@@ -5,7 +5,12 @@ let
     exec "${rexBundledCommandLine}" "$@"
   '';
   rexOpenWindow = pkgs.writeShellScript "rex-open-window" ''
-    "${rexBundledCommandLine}" --autostart=false do client.window.new >/dev/null 2>&1 || exec /usr/bin/open /Applications/Rex.app
+    rex="${rexBundledCommandLine}"
+    application_client=$("$rex" --autostart=false client ls --json 2>/dev/null | ${pkgs.jq}/bin/jq -r 'first(.clients[] | select(.info.kind == "app") | .client_id) // empty')
+    if [ -n "$application_client" ] && "$rex" -C "$application_client" do client.window.new >/dev/null 2>&1; then
+      exit 0
+    fi
+    exec /usr/bin/open /Applications/Rex.app
   '';
 in
 {
