@@ -98,12 +98,16 @@ def test_unsupported_boot_fails_before_environment_or_expensive_preparation(
         assert not (tmp_path / name).exists()
 
 
-def test_boot_preserves_private_entrypoint_refusal(rebuild_boot_environment, tmp_path):
+def test_boot_builds_chise_from_bare_dotfiles_once_its_extension_is_detached(
+    rebuild_boot_environment, tmp_path
+):
     (Path(rebuild_boot_environment["HOME"]) / "zanoni-system/flake.nix").unlink()
     completed = run_rebuild(rebuild_boot_environment, "boot")
-    assert completed.returncode == 1
-    assert "refusing to deploy chise from bare" in completed.stderr
-    assert not (tmp_path / "native-arguments").exists()
+    assert completed.returncode == 0, completed.stderr
+    arguments = (tmp_path / "native-arguments").read_text().splitlines()
+    assert arguments[:2] == ["boot", "--flake"]
+    assert arguments[2].endswith(".dotfiles?submodules=1#chise")
+    assert "--no-write-lock-file" not in arguments
 
 
 def test_failed_boot_preserves_native_status_and_skips_post_switch_effects(

@@ -17,6 +17,10 @@ machine_local_entrypoint_flake_present() {
 	[ -f "${MACHINE_LOCAL_ENTRYPOINT_DIRECTORY}/flake.nix" ]
 }
 
+machine_local_entrypoint_layers_onto() {
+	[ "$1" = "$MACHINE_LOCAL_ENTRYPOINT_OWNER" ] && machine_local_entrypoint_flake_present
+}
+
 prepend_setuid_wrappers_to_the_path() {
 	[ -d "$SETUID_WRAPPERS_DIRECTORY" ] || return 0
 	case ":${PATH}:" in
@@ -42,18 +46,8 @@ take_ownership_of_the_agenix_identity_key() {
 	run_privileged chmod 644 "${AGENIX_IDENTITY_KEY}.pub"
 }
 
-refuse_to_deploy_the_entrypoint_owner_from_bare_dotfiles() {
-	[ "$1" = "$MACHINE_LOCAL_ENTRYPOINT_OWNER" ] || return 0
-	machine_local_entrypoint_flake_present && return 0
-
-	fail "refusing to deploy $1 from bare ${DOTFILES_DIRECTORY}.
-       $1 must deploy via ${MACHINE_LOCAL_ENTRYPOINT_DIRECTORY}, the machine-local entrypoint that layers the private integration onto dotfiles.
-       Bare dotfiles carries no openclaw by design, so this would strip openclaw-gateway.service and take clever+jarvis offline.
-       Restore ${MACHINE_LOCAL_ENTRYPOINT_DIRECTORY}/flake.nix and retry."
-}
-
 resolve_flake_reference() {
-	if [ "$1" = "$MACHINE_LOCAL_ENTRYPOINT_OWNER" ] && machine_local_entrypoint_flake_present; then
+	if machine_local_entrypoint_layers_onto "$1"; then
 		echo "git+file://${MACHINE_LOCAL_ENTRYPOINT_DIRECTORY}#$1"
 	else
 		echo "${DOTFILES_DIRECTORY}?submodules=1#$1"
@@ -68,7 +62,6 @@ backend_prepare_environment() {
 run_nixos_rebuild() (
 	local rebuild_action="$1"
 	shift
-	refuse_to_deploy_the_entrypoint_owner_from_bare_dotfiles "$MACHINE_ALIAS"
 	[ -x "$NIXOS_REBUILD_PREFETCH" ] || fail "NixOS rebuild prefetch infrastructure is missing"
 	[ -x "$NIXOS_STAGED_REBUILD" ] || fail "NixOS staged rebuild infrastructure is missing"
 
@@ -76,7 +69,7 @@ run_nixos_rebuild() (
 	flake_reference="$(resolve_flake_reference "$MACHINE_ALIAS")"
 
 	local -a lock_flags=()
-	if [ "$MACHINE_ALIAS" = "$MACHINE_LOCAL_ENTRYPOINT_OWNER" ]; then
+	if machine_local_entrypoint_layers_onto "$MACHINE_ALIAS"; then
 		lock_flags+=(--no-write-lock-file)
 	fi
 
