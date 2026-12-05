@@ -7,6 +7,10 @@ from pathlib import Path
 
 from staged_command import command_failure_status, run_command
 from staged_native import parse_native_options
+from staged_orphans import (
+    STAGING_DIRECTORY_PREFIX,
+    remove_orphaned_staging_directories,
+)
 from memory_components import measure_components
 from memory_records import append_record
 from staged_sources import (
@@ -111,8 +115,9 @@ def record_rebuild_context(request_path, options):
 
 def main():
     try:
+        remove_orphaned_staging_directories()
         with tempfile.TemporaryDirectory(
-            prefix="dotfiles-rebuild-staged-"
+            prefix=f"{STAGING_DIRECTORY_PREFIX}{os.getpid()}-"
         ) as temporary:
             run_staged_rebuild(sys.argv[1], sys.argv[2], temporary)
         return 0
