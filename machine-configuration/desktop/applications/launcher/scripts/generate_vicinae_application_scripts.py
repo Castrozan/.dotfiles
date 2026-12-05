@@ -20,12 +20,16 @@ GENERATED_SCRIPT_PREFIX = "generated-application."
 GENERATED_SCRIPT_SUFFIX = ".sh"
 GENERATED_ICON_DIRECTORY_NAME = ".generated-application-icons"
 FOCUS_ONLY_BUNDLE_ROOT = "/System/Library/CoreServices/"
+FOCUS_ONLY_BUNDLE_IDENTIFIERS = frozenset({"com.superlogical.rex"})
 ICON_EDGE_PIXELS = "128"
 ICON_CONVERSION_TIMEOUT_SECONDS = 30
 
 
-def opens_new_instance(bundle_path: Path) -> bool:
-    return not str(bundle_path).startswith(FOCUS_ONLY_BUNDLE_ROOT)
+def opens_new_instance(application: InstalledApplication) -> bool:
+    return not (
+        str(application.bundle_path).startswith(FOCUS_ONLY_BUNDLE_ROOT)
+        or application.identifier in FOCUS_ONLY_BUNDLE_IDENTIFIERS
+    )
 
 
 def generated_script_name(identifier: str) -> str:
@@ -36,7 +40,7 @@ def render_application_script(
     application: InstalledApplication, icon_path: Path | None
 ) -> str:
     open_command = ["/usr/bin/open"]
-    if opens_new_instance(application.bundle_path):
+    if opens_new_instance(application):
         open_command.append("-n")
     open_command.append(str(application.bundle_path))
     metadata_lines = [
