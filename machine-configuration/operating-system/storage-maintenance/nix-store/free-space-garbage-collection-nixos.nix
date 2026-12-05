@@ -6,8 +6,8 @@
 }:
 let
   gibibyte = 1024 * 1024 * 1024;
-  minimumFreeBytes = 117 * gibibyte;
-  targetFreeBytes = minimumFreeBytes + 40 * gibibyte;
+  minimumFreeBytes = 187 * gibibyte;
+  targetFreeBytes = minimumFreeBytes + 47 * gibibyte;
   keptGenerations = 5;
   checkInterval = "15min";
   stateDirectory = "nix-free-space-garbage-collection";
@@ -22,7 +22,7 @@ in
   };
 
   systemd.services.nix-free-space-garbage-collection = {
-    description = "Prune old Nix generations and collect store garbage when free space runs low";
+    description = "Keep the newest Nix generations of every profile and collect store garbage when free space runs low";
     path = [ config.nix.package ];
     serviceConfig = {
       Type = "oneshot";

@@ -127,10 +127,18 @@ def test_dry_run_neither_deletes_nor_collects(tmp_path):
     assert not state_file.exists()
 
 
-def test_recovered_free_space_clears_the_previous_collection_marker(tmp_path):
+def test_prunes_generations_without_collecting_while_free_space_is_plentiful(
+    tmp_path,
+):
     run, state_file = run_with_free_space(
         tmp_path, [60 * GIBIBYTE], previous=30 * GIBIBYTE
     )
 
-    run.assert_not_called()
+    assert run.call_args_list == [
+        call(
+            ["nix-env", "--profile", "/p/system", "--delete-generations", "+5"],
+            check=True,
+            timeout=collection.PRUNE_TIMEOUT_SECONDS,
+        )
+    ]
     assert not state_file.exists()
