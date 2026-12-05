@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from staged_command import command_failure_status, run_command
+from staged_garbage_collection import start_background_garbage_collection
 from staged_native import parse_native_options
 from staged_orphans import (
     STAGING_DIRECTORY_PREFIX,
@@ -86,6 +87,7 @@ def run_staged_rebuild(action, request_path, temporary):
                 system_path,
             ],
         )
+    start_background_garbage_collection()
 
 
 def record_rebuild_context(request_path, options):
