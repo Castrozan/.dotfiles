@@ -4,19 +4,19 @@ let
   rexCommandLine = pkgs.writeShellScriptBin "rex" ''
     exec "${rexBundledCommandLine}" "$@"
   '';
-  rexOpenWindow = pkgs.writeShellScript "rex-open-window" ''
-    rex="${rexBundledCommandLine}"
-    application_client=$("$rex" --autostart=false client ls --json 2>/dev/null | ${pkgs.jq}/bin/jq -r 'first(.clients[] | select(.info.kind == "app") | .client_id) // empty')
-    if [ -n "$application_client" ] && "$rex" -C "$application_client" do client.window.new >/dev/null 2>&1; then
-      exit 0
-    fi
-    exec /usr/bin/open /Applications/Rex.app
+  rexOpenWindowOnFocusedSession = pkgs.writeShellScript "rex-open-window-on-focused-session" ''
+    exec ${pkgs.python312}/bin/python3 ${./scripts/open_rex_window_on_focused_session.py} "${rexBundledCommandLine}" "$@"
   '';
 in
 {
   imports = [ ../../multiplexer/rex/rex-hosts-home-manager.nix ];
 
-  custom.vicinae.applicationLaunchCommands."com.superlogical.rex" = "${rexOpenWindow}";
+  custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
+    toString rexOpenWindowOnFocusedSession;
+
+  xdg.configFile."rex/focused_session_window_opener.lua".text = ''
+    return "${rexOpenWindowOnFocusedSession}"
+  '';
 
   xdg.configFile."rex" = {
     source = ./program-configuration;
