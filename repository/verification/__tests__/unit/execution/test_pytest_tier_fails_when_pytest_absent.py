@@ -71,7 +71,7 @@ def _invoke_pytest_tier_with_pytest_absent(fake_repo_root, isolated_bin_director
     )
 
 
-def test_pytest_tier_fails_loudly_when_tests_exist_but_pytest_absent(tmp_path):
+def test_pytest_tier_requires_pytest_only_when_tests_exist(tmp_path):
     resolved_commands = _resolve_required_command_absolute_paths()
     isolated_bin_directory = tmp_path / "bin"
     isolated_bin_directory.mkdir()
@@ -80,6 +80,12 @@ def test_pytest_tier_fails_loudly_when_tests_exist_but_pytest_absent(tmp_path):
     )
 
     fake_repo_root = tmp_path / "repo"
+    fake_repo_root.mkdir()
+    completed = _invoke_pytest_tier_with_pytest_absent(
+        fake_repo_root, isolated_bin_directory
+    )
+    assert completed.returncode == 0, completed.stderr
+
     collected_tier_directory = (
         fake_repo_root / "home" / "base" / "mod" / "__tests__" / "unit"
     )
@@ -100,26 +106,4 @@ def test_pytest_tier_fails_loudly_when_tests_exist_but_pytest_absent(tmp_path):
     assert "refusing to skip silently" in completed.stderr, (
         "The failure must explain that pytest is missing while collected tests "
         f"exist.\nstderr: {completed.stderr}"
-    )
-
-
-def test_pytest_tier_skips_cleanly_when_no_tests_and_pytest_absent(tmp_path):
-    resolved_commands = _resolve_required_command_absolute_paths()
-    isolated_bin_directory = tmp_path / "bin"
-    isolated_bin_directory.mkdir()
-    _build_isolated_bin_directory_without_pytest(
-        isolated_bin_directory, resolved_commands
-    )
-
-    fake_repo_root = tmp_path / "repo"
-    fake_repo_root.mkdir()
-
-    completed = _invoke_pytest_tier_with_pytest_absent(
-        fake_repo_root, isolated_bin_directory
-    )
-
-    assert completed.returncode == 0, (
-        "With zero collected test files the tier must skip cleanly even when "
-        f"pytest is absent. Got exit {completed.returncode}.\n"
-        f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
     )
