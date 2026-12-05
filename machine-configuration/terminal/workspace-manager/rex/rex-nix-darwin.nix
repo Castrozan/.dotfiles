@@ -21,7 +21,7 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.usesAdvancedCustomization" = true;
       "Workspace.windowTransparencyPercent" = 30.0;
       "Workspace.windowBlurPercent" = 0.0;
-      "Workspace.usesPaneGlass" = false;
+      "Workspace.usesPaneGlass" = true;
       "Workspace.interfaceStyle" = "modern";
       "Workspace.usesInactiveWindowStyles" = false;
     };
