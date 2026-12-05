@@ -1,13 +1,25 @@
-{ inputs, ... }:
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
 {
   imports = [
     inputs.rex.homeManagerModules.default
     ./rex-hosts-home-manager.nix
+    ./rex-key-bindings-home-manager.nix
   ];
 
   services.rex.enable = true;
 
   programs.rex.config = ''
+    require("custom_actions")
+    require("key_bindings")
     require("hosts")
+  '';
+
+  home.activation.reloadRexConfiguration = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    ${lib.getExe config.services.rex.package} --autostart=false config reload >/dev/null 2>&1 || true
   '';
 }

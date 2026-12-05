@@ -15,7 +15,10 @@ let
   '';
 in
 {
-  imports = [ ../../multiplexer/rex/rex-hosts-home-manager.nix ];
+  imports = [
+    ../../multiplexer/rex/rex-hosts-home-manager.nix
+    ../../multiplexer/rex/rex-key-bindings-home-manager.nix
+  ];
 
   custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
     toString rexOpenWindowOnFocusedSession;
