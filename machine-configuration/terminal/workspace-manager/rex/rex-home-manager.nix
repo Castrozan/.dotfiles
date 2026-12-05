@@ -6,7 +6,10 @@ let
   '';
 in
 {
-  xdg.configFile."rex/init.lua".source = ./program-configuration/init.lua;
+  xdg.configFile."rex" = {
+    source = ./program-configuration;
+    recursive = true;
+  };
 
   home = {
     packages = [ rexCommandLine ];
