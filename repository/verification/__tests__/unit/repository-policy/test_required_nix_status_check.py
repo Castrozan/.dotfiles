@@ -1,6 +1,7 @@
 import itertools
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 import pytest
@@ -45,22 +46,25 @@ def test_flake_checks_job_ends_on_the_complete_fresh_flake_check_verdict():
     assert "--no-eval-cache" in verdict
 
 
+GATE_DEPENDENCIES = sorted(required_check()["needs"])
+
+
 @pytest.mark.parametrize(
-    "lint_result,evaluation_result", list(itertools.product(RESULTS, repeat=2))
+    "dependency_results",
+    list(itertools.product(RESULTS, repeat=len(GATE_DEPENDENCIES))),
 )
-def test_required_nix_check_propagates_dependency_results(
-    lint_result, evaluation_result
-):
-    gate = required_check()
-    step = gate["steps"][0]
-    outcomes = {"lint": lint_result, "evaluate": evaluation_result}
+def test_required_nix_check_propagates_dependency_results(dependency_results):
+    step = required_check()["steps"][0]
+    outcomes = dict(zip(GATE_DEPENDENCIES, dependency_results))
     environment = {}
     for name, expression in step["env"].items():
-        match = re.fullmatch(r"\$\{\{ needs\.(\w+)\.result \}\}", expression)
+        match = re.fullmatch(r"\$\{\{ needs\.([\w-]+)\.result \}\}", expression)
         assert match is not None
         environment[name] = outcomes[match.group(1)]
+    assert set(environment.values()) <= set(RESULTS)
+    assert len(step["env"]) == len(GATE_DEPENDENCIES)
     result = subprocess.run(
-        ["bash", "-e", "-c", step["run"]],
+        [shutil.which("bash"), "-e", "-c", step["run"]],
         env=environment,
         capture_output=True,
         text=True,
