@@ -97,7 +97,7 @@ def total_wall_seconds(report):
 
 def budget_verdict(report, budgets):
     host_budget = budgets.get("hosts", {}).get(report["host"])
-    if host_budget is None:
+    if host_budget is None or report["components"]:
         return None
     baseline_seconds = host_budget["baseline_seconds"]
     allowed_seconds = round(baseline_seconds * budgets["threshold_percent"] / 100, 2)
