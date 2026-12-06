@@ -55,16 +55,20 @@ def test_staged_clients_exit_before_realization_and_use_native_activation(
     assert "--store-path" not in completed.stdout + completed.stderr
 
 
-@pytest.mark.parametrize("failed_phase", ["EVAL", "REALISE"])
-def test_failed_client_preserves_status_and_cannot_activate(
+@pytest.mark.parametrize("failed_phase", ["EVAL", "REALISE", "PROFILE", "ACTIVATION"])
+def test_failed_phase_preserves_status_and_stops_later_phases(
     managed_rebuild_environment, tmp_path, failed_phase
 ):
     environment = build_staged_environment(managed_rebuild_environment, tmp_path)
     environment[f"TEST_{failed_phase}_FAILURE"] = "42"
     completed = run_staged(environment, "switch", write_prepared_request(tmp_path))
     assert completed.returncode == 42, completed.stderr
-    assert not read_events(tmp_path, "native-events")
-    assert len(read_events(tmp_path)) == (2 if failed_phase == "EVAL" else 3)
+    expected = ["profile"] if failed_phase == "ACTIVATION" else []
+    assert [
+        event["phase"] for event in read_events(tmp_path, "native-events")
+    ] == expected
+    if failed_phase in ("EVAL", "REALISE"):
+        assert len(read_events(tmp_path)) == (2 if failed_phase == "EVAL" else 3)
 
 
 def test_boot_specialisation_is_rejected_before_evaluation(
@@ -125,20 +129,6 @@ def test_source_manifest_omission_fails_before_any_privileged_client(
     assert completed.returncode == 1
     assert "not prefetched" in completed.stderr
     assert not read_events(tmp_path)
-
-
-@pytest.mark.parametrize("failed_phase", ["PROFILE", "ACTIVATION"])
-def test_native_library_failure_preserves_status_and_stops_later_phases(
-    managed_rebuild_environment, tmp_path, failed_phase
-):
-    environment = build_staged_environment(managed_rebuild_environment, tmp_path)
-    environment[f"TEST_{failed_phase}_FAILURE"] = "42"
-    completed = run_staged(environment, "switch", write_prepared_request(tmp_path))
-    assert completed.returncode == 42, completed.stderr
-    expected = [] if failed_phase == "PROFILE" else ["profile"]
-    assert [
-        event["phase"] for event in read_events(tmp_path, "native-events")
-    ] == expected
 
 
 def test_switch_preserves_native_profile_specialisation_and_bootloader_options(
