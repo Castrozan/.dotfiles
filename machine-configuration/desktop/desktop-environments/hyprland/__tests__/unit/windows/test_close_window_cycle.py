@@ -1,19 +1,7 @@
 import json
-from pathlib import Path
 from unittest.mock import patch
 
 import close_window_cycle as script
-
-
-class TestReadProcessCmdline:
-    def test_reads_null_separated_cmdline(self, tmp_path):
-        cmdline_file = tmp_path / "cmdline"
-        cmdline_file.write_bytes(b"/usr/bin/kitty\x00--config\x00foo.conf\x00")
-        with patch.object(Path, "__new__", return_value=cmdline_file):
-            pass
-        raw_bytes = cmdline_file.read_bytes()
-        result = raw_bytes.replace(b"\x00", b" ").decode().strip()
-        assert result == "/usr/bin/kitty --config foo.conf"
 
 
 class TestSaveWindowToHistory:
