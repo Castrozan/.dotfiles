@@ -106,22 +106,31 @@ def exit_code_for(outcomes: list) -> int:
     )
 
 
+def run_on(parsed, definition: MaxMapDefinition, held_state) -> int:
+    keep_names = normalize_keep_names(parsed.keep)
+    outcomes = enter_max_mode(definition, held_state, keep_names)
+    print_outcomes("max-map on", outcomes)
+    print_next_steps(on_steps(definition, held_state, outcomes, keep_names))
+    return exit_code_for(outcomes)
+
+
+def normalize_arguments(arguments: list[str]) -> list[str]:
+    if arguments and arguments[0] == "--":
+        return ["on", *arguments]
+    return arguments
+
+
 def main(arguments: list[str]) -> int:
     definition = load_definition()
     parser = build_parser(definition)
-    if arguments and arguments[0] == "--":
-        arguments = ["on", *arguments]
+    arguments = normalize_arguments(arguments)
     if not arguments:
         parser.print_help()
         return EXIT_USAGE_ERROR
     parsed = parser.parse_args(arguments)
     held_state = load_held_state()
     if parsed.subcommand == "on":
-        keep_names = normalize_keep_names(parsed.keep)
-        outcomes = enter_max_mode(definition, held_state, keep_names)
-        print_outcomes("max-map on", outcomes)
-        print_next_steps(on_steps(definition, held_state, outcomes, keep_names))
-        return exit_code_for(outcomes)
+        return run_on(parsed, definition, held_state)
     if parsed.subcommand == "off":
         outcomes = leave_max_mode(definition, held_state)
         print_outcomes("max-map off", outcomes)
