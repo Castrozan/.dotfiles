@@ -19,6 +19,7 @@ in
     ../../../machine-configuration/development/cloud-services/aws-home-manager.nix
     ../../../machine-configuration/development/cloud-services/bitwarden-cli-home-manager.nix
     ../../../machine-configuration/development/model-context-protocol/mcporter-home-manager.nix
+    ../../../machine-configuration/development/local-language-models/claude-gemma-home-manager.nix
     ../../../machine-configuration/development/kubernetes/kubeconfig-private-home-manager.nix
     ../../../machine-configuration/development/development-environments/ralph-tui-home-manager.nix
     ../../../machine-configuration/development/version-control/tuisvn-home-manager.nix
