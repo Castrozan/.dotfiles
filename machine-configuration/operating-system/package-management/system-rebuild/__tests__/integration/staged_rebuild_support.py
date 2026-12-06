@@ -141,6 +141,15 @@ def write_timeout_fixture(directory):
 
 def build_staged_environment(managed_environment, directory):
     write_nix_client_fixture(directory)
+    systemctl = directory / "systemctl"
+    systemctl.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "with (Path(os.environ['TEST_PHASE_DIRECTORY']) / 'systemctl-events').open('a') as events:\n"
+        "    events.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+    )
+    systemctl.chmod(0o755)
     library = write_native_library_fixture(directory)
     timer = write_time_fixture(directory)
     write_timeout_fixture(directory)
