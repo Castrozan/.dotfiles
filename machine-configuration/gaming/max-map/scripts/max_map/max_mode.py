@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from definition import MaxMapDefinition
+from definition import Application, MaxMapDefinition, Optimization
 from held_state import HeldState, save_held_state
 from shell_commands import check_holds, transition
 
@@ -26,111 +26,132 @@ def record_as_held(held_names: list[str], name: str, held_state: HeldState) -> N
     save_held_state(held_state)
 
 
+def enter_application(
+    name: str, application: Application, held_state: HeldState, keep_names: list[str]
+) -> Outcome:
+    held = held_state.stopped_applications
+    if name in keep_names:
+        if name not in held:
+            return Outcome("kept", name, "whitelisted")
+        failure = transition(application.start, application.running, True, "start")
+        if failure:
+            return Outcome("failed", name, failure, failed=True)
+        release_from_held(held, name, held_state)
+        return Outcome("restarted", name, "whitelisted now; max-map had stopped it")
+    return stop_application(name, application, held_state)
+
+
+def stop_application(
+    name: str, application: Application, held_state: HeldState
+) -> Outcome:
+    held = held_state.stopped_applications
+    if not check_holds(application.running):
+        detail = "already stopped by max-map" if name in held else "not running"
+        return Outcome("idle", name, detail)
+    if failure := transition(application.stop, application.running, False, "stop"):
+        return Outcome("failed", name, failure, failed=True)
+    record_as_held(held, name, held_state)
+    return Outcome("stopped", name)
+
+
+def enter_optimization(
+    name: str, optimization: Optimization, held_state: HeldState
+) -> Outcome:
+    held = held_state.enabled_optimizations
+    if check_holds(optimization.active):
+        detail = (
+            "enabled by max-map"
+            if name in held
+            else "already on outside max-map; off will leave it on"
+        )
+        return Outcome("active", name, detail)
+    if failure := transition(optimization.enable, optimization.active, True, "enable"):
+        return Outcome("failed", name, failure, failed=True)
+    record_as_held(held, name, held_state)
+    return Outcome("enabled", name)
+
+
 def enter_max_mode(
     definition: MaxMapDefinition, held_state: HeldState, keep_names: list[str]
 ) -> list[Outcome]:
-    outcomes: list[Outcome] = []
-    held_applications = held_state.stopped_applications
-    for name, application in definition.applications.items():
-        if name in keep_names and name not in held_applications:
-            outcomes.append(Outcome("kept", name, "whitelisted"))
-        elif name in keep_names:
-            failure = transition(application.start, application.running, True, "start")
-            if failure:
-                outcomes.append(Outcome("failed", name, failure, failed=True))
-                continue
-            release_from_held(held_applications, name, held_state)
-            outcomes.append(
-                Outcome("restarted", name, "whitelisted now; max-map had stopped it")
-            )
-        elif not check_holds(application.running):
-            detail = (
-                "already stopped by max-map"
-                if name in held_applications
-                else "not running"
-            )
-            outcomes.append(Outcome("idle", name, detail))
-        elif failure := transition(
-            application.stop, application.running, False, "stop"
-        ):
-            outcomes.append(Outcome("failed", name, failure, failed=True))
-        else:
-            record_as_held(held_applications, name, held_state)
-            outcomes.append(Outcome("stopped", name))
-    held_optimizations = held_state.enabled_optimizations
-    for name, optimization in definition.optimizations.items():
-        if check_holds(optimization.active):
-            detail = (
-                "enabled by max-map"
-                if name in held_optimizations
-                else "already on outside max-map; off will leave it on"
-            )
-            outcomes.append(Outcome("active", name, detail))
-        elif failure := transition(
-            optimization.enable, optimization.active, True, "enable"
-        ):
-            outcomes.append(Outcome("failed", name, failure, failed=True))
-        else:
-            record_as_held(held_optimizations, name, held_state)
-            outcomes.append(Outcome("enabled", name))
+    outcomes = [
+        enter_application(name, application, held_state, keep_names)
+        for name, application in definition.applications.items()
+    ]
+    outcomes.extend(
+        enter_optimization(name, optimization, held_state)
+        for name, optimization in definition.optimizations.items()
+    )
     return outcomes
+
+
+def leave_application(
+    name: str, definition: MaxMapDefinition, held_state: HeldState
+) -> Outcome:
+    held = held_state.stopped_applications
+    application = definition.applications.get(name)
+    if application is None:
+        release_from_held(held, name, held_state)
+        return Outcome(
+            "dropped", name, "no longer in the map; start it by hand if needed"
+        )
+    if check_holds(application.running):
+        release_from_held(held, name, held_state)
+        return Outcome("running", name, "already running again")
+    if failure := transition(application.start, application.running, True, "start"):
+        return Outcome("failed", name, failure, failed=True)
+    release_from_held(held, name, held_state)
+    return Outcome("restarted", name)
+
+
+def leave_optimization(
+    name: str, definition: MaxMapDefinition, held_state: HeldState
+) -> Outcome:
+    held = held_state.enabled_optimizations
+    optimization = definition.optimizations.get(name)
+    if optimization is None:
+        release_from_held(held, name, held_state)
+        return Outcome(
+            "dropped", name, "no longer in the map; disable it by hand if needed"
+        )
+    if not check_holds(optimization.active):
+        release_from_held(held, name, held_state)
+        return Outcome("inactive", name, "already off")
+    if failure := transition(
+        optimization.disable, optimization.active, False, "disable"
+    ):
+        return Outcome("failed", name, failure, failed=True)
+    release_from_held(held, name, held_state)
+    return Outcome("disabled", name)
 
 
 def leave_max_mode(
     definition: MaxMapDefinition, held_state: HeldState
 ) -> list[Outcome]:
-    outcomes: list[Outcome] = []
-    held_applications = held_state.stopped_applications
-    for name in list(held_applications):
-        application = definition.applications.get(name)
-        if application is None:
-            release_from_held(held_applications, name, held_state)
-            outcomes.append(
-                Outcome(
-                    "dropped", name, "no longer in the map; start it by hand if needed"
-                )
-            )
-        elif check_holds(application.running):
-            release_from_held(held_applications, name, held_state)
-            outcomes.append(Outcome("running", name, "already running again"))
-        elif failure := transition(
-            application.start, application.running, True, "start"
-        ):
-            outcomes.append(Outcome("failed", name, failure, failed=True))
-        else:
-            release_from_held(held_applications, name, held_state)
-            outcomes.append(Outcome("restarted", name))
-    held_optimizations = held_state.enabled_optimizations
-    for name in list(held_optimizations):
-        optimization = definition.optimizations.get(name)
-        if optimization is None:
-            release_from_held(held_optimizations, name, held_state)
-            outcomes.append(
-                Outcome(
-                    "dropped",
-                    name,
-                    "no longer in the map; disable it by hand if needed",
-                )
-            )
-        elif not check_holds(optimization.active):
-            release_from_held(held_optimizations, name, held_state)
-            outcomes.append(Outcome("inactive", name, "already off"))
-        elif failure := transition(
-            optimization.disable, optimization.active, False, "disable"
-        ):
-            outcomes.append(Outcome("failed", name, failure, failed=True))
-        else:
-            release_from_held(held_optimizations, name, held_state)
-            outcomes.append(Outcome("disabled", name))
+    outcomes = [
+        leave_application(name, definition, held_state)
+        for name in list(held_state.stopped_applications)
+    ]
+    outcomes.extend(
+        leave_optimization(name, definition, held_state)
+        for name in list(held_state.enabled_optimizations)
+    )
     return outcomes
 
 
-def survey(definition: MaxMapDefinition, held_state: HeldState) -> list[Outcome]:
+def survey_applications(
+    definition: MaxMapDefinition, held_state: HeldState
+) -> list[Outcome]:
     outcomes: list[Outcome] = []
     for name, application in definition.applications.items():
         verb = "running" if check_holds(application.running) else "stopped"
         detail = "held by max-map" if name in held_state.stopped_applications else ""
         outcomes.append(Outcome(verb, name, detail))
+    return outcomes
+
+
+def survey(definition: MaxMapDefinition, held_state: HeldState) -> list[Outcome]:
+    outcomes = survey_applications(definition, held_state)
     for name, optimization in definition.optimizations.items():
         verb = "active" if check_holds(optimization.active) else "inactive"
         detail = "held by max-map" if name in held_state.enabled_optimizations else ""
