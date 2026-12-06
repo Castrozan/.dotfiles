@@ -31,7 +31,7 @@ in
       };
       wallpaper = {
         running = "pgrep -f ${wallpaperProcessPattern}";
-        stop = "pkill -f ${wallpaperProcessPattern}";
+        stop = "pkill -KILL -f ${wallpaperProcessPattern}";
         start = "PATH=${pkgs.mpvpaper}/bin:$PATH ${impastoThemeManager} restore";
       };
     };
