@@ -15,6 +15,7 @@ in
     ./home/home-assistant.nix
     ../../../agent-harness/harnesses/clawde/agents/steward.nix
     ./home/ril-watcher.nix
+    ./home/max-map.nix
 
     ../shared-home-manager-core.nix
 
