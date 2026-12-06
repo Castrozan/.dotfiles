@@ -13,6 +13,7 @@ CLOSED_WINDOWS_HISTORY_FILE = (
     / "hypr-closed-windows-history"
 )
 MAX_HISTORY_ENTRIES = 10
+BACKGROUND_RESIDENT_WINDOW_CLASSES = frozenset({"grok-bot"})
 
 
 def read_process_cmdline(pid: int) -> str | None:
@@ -66,6 +67,10 @@ def main() -> None:
     active_class = active_window.get("class", "")
     active_title = active_window.get("title", "")
     active_pid = active_window.get("pid", 0)
+
+    if active_class in BACKGROUND_RESIDENT_WINDOW_CLASSES:
+        run_hyprctl("dispatch", "movetoworkspacesilent", f"special:{active_class}")
+        return
 
     save_window_to_history(active_pid, active_class, active_workspace_id, active_title)
 
