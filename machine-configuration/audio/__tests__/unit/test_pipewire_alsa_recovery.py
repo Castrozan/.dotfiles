@@ -65,20 +65,110 @@ def test_retained_error_history_is_bounded():
     assert len(policy.failures) == 32
 
 
-def test_recovery_restarts_the_verified_audio_services(monkeypatch):
-    run = Mock(return_value=subprocess.CompletedProcess([], 0, stdout="123\n"))
+RESET_COMMAND = ["sudo", "-n", "reset-usb-sound-card"]
+RESTART_COMMAND = [
+    "systemctl",
+    "--user",
+    "restart",
+    "pipewire.service",
+    "pipewire-pulse.service",
+    "wireplumber.service",
+]
+
+
+def run_recovery(
+    monkeypatch,
+    escalation,
+    reset_command=RESET_COMMAND,
+    reset_exit=0,
+    device="front:0p",
+):
+    def fake_run(command, **_):
+        if command[:2] == ["systemctl", "--user"] and command[2] == "show":
+            return subprocess.CompletedProcess(command, 0, stdout="123\n")
+        if command[: len(reset_command)] == reset_command and reset_command:
+            return subprocess.CompletedProcess(command, reset_exit)
+        return subprocess.CompletedProcess(command, 0)
+
+    run = Mock(side_effect=fake_run)
     monkeypatch.setattr(recovery.subprocess, "run", run)
-    recovery.recover_audio(failure(100))
-    assert run.call_args_list[0].args[0][-1] == "pipewire.service"
-    assert run.call_args_list[1].args[0] == [
-        "systemctl",
-        "--user",
-        "restart",
-        "pipewire.service",
-        "pipewire-pulse.service",
-        "wireplumber.service",
-    ]
-    assert run.call_args_list[1].kwargs["timeout"] == 20
+    recovery.recover_audio(failure(100, device=device), escalation, reset_command)
+    return [call.args[0] for call in run.call_args_list]
+
+
+def test_first_recovery_resets_the_sound_card_without_restarting_audio(monkeypatch):
+    commands = run_recovery(monkeypatch, 0)
+    assert commands[0][-1] == "pipewire.service"
+    assert commands[1:] == [[*RESET_COMMAND, "0"]]
+
+
+def test_failing_reset_falls_back_to_restarting_audio(monkeypatch):
+    commands = run_recovery(monkeypatch, 0, reset_exit=69)
+    assert commands[1:] == [[*RESET_COMMAND, "0"], RESTART_COMMAND]
+
+
+@pytest.mark.parametrize("escalation", [1, 3, 5, 101])
+def test_odd_escalation_restarts_audio_without_resetting(monkeypatch, escalation):
+    commands = run_recovery(monkeypatch, escalation)
+    assert commands[1:] == [RESTART_COMMAND]
+
+
+@pytest.mark.parametrize(
+    ("device", "reset_command"),
+    [("front", RESET_COMMAND), ("front:0p", [])],
+)
+def test_unresettable_card_falls_back_to_restarting_audio(
+    monkeypatch, device, reset_command
+):
+    commands = run_recovery(monkeypatch, 0, reset_command, device=device)
+    assert commands[1:] == [RESTART_COMMAND]
+
+
+def test_recovery_restarts_the_verified_audio_services(monkeypatch):
+    commands = run_recovery(monkeypatch, 1)
+    assert commands[0][-1] == "pipewire.service"
+    assert commands[1] == RESTART_COMMAND
+
+
+def test_restart_allows_twenty_seconds(monkeypatch):
+    run = Mock(return_value=subprocess.CompletedProcess([], 0))
+    monkeypatch.setattr(recovery.subprocess, "run", run)
+    recovery.restart_audio()
+    assert run.call_args.kwargs["timeout"] == 20
+
+
+def test_cooldown_doubles_per_consecutive_recovery_and_stays_capped():
+    policy = recovery.RecoveryPolicy()
+    now = 1000.0
+    previous = 0
+    for step in range(40):
+        policy.escalate(now)
+        assert policy.escalation == step
+        assert policy.cooldown == min(60 * 2**step, 1800)
+        assert policy.cooldown >= previous
+        assert policy.next_recovery_time == now + policy.cooldown
+        previous = policy.cooldown
+        now = policy.next_recovery_time + 5
+
+
+@pytest.mark.parametrize("streak", range(1, 8))
+def test_streak_resets_after_a_quiet_gap(streak):
+    policy = recovery.RecoveryPolicy()
+    now = 1000.0
+    for _ in range(streak):
+        policy.escalate(now)
+        now = policy.next_recovery_time + 5
+    quiet_gap = policy.cooldown + 1
+    policy.escalate(policy.next_recovery_time + quiet_gap)
+    assert policy.escalation == 0
+    assert policy.cooldown == 60
+
+
+def test_recovery_soon_after_cooldown_continues_the_streak():
+    policy = recovery.RecoveryPolicy()
+    policy.escalate(1000)
+    policy.escalate(policy.next_recovery_time + policy.cooldown)
+    assert policy.escalation == 1
 
 
 def test_recorded_failure_stream_triggers_one_recovery(monkeypatch):
@@ -86,6 +176,10 @@ def test_recorded_failure_stream_triggers_one_recovery(monkeypatch):
     monkeypatch.setattr(recovery, "recover_audio", recover)
     monkeypatch.setattr(recovery.time, "monotonic", lambda: 106)
     recovery.monitor_failures(
-        ["invalid", *(journal_entry(timestamp) for timestamp in [100, 102, 104, 106])]
+        [
+            "invalid",
+            *(journal_entry(timestamp) for timestamp in [100, 102, 104, 106]),
+        ],
+        RESET_COMMAND,
     )
-    recover.assert_called_once_with(failure(104))
+    recover.assert_called_once_with(failure(104), 0, RESET_COMMAND)

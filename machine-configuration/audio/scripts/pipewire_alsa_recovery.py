@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -37,10 +38,24 @@ def parse_failure(line):
     return AlsaFailure(process_id, match[1], int(timestamp) / 1_000_000)
 
 
+INITIAL_COOLDOWN_SECONDS = 60
+MAXIMUM_COOLDOWN_SECONDS = 1800
+
+
 @dataclass
 class RecoveryPolicy:
     failures: deque = field(default_factory=lambda: deque(maxlen=32))
     next_recovery_time: float = 0
+    cooldown: float = 0
+    escalation: int = 0
+
+    def escalate(self, now):
+        persisted = now - self.next_recovery_time <= self.cooldown
+        self.escalation = self.escalation + 1 if self.cooldown and persisted else 0
+        self.cooldown = min(
+            INITIAL_COOLDOWN_SECONDS * 2**self.escalation, MAXIMUM_COOLDOWN_SECONDS
+        )
+        self.next_recovery_time = now + self.cooldown
 
     def matching_timestamps(self, failure, earliest):
         return [
@@ -65,11 +80,36 @@ class RecoveryPolicy:
         if len(matching) < 3 or max(matching) - min(matching) < 4:
             return False
         self.failures.clear()
-        self.next_recovery_time = now + 60
+        self.escalate(now)
         return True
 
 
-def recover_audio(failure):
+def reset_sound_card(device, reset_command):
+    card = re.search(r":(\d+)", device)
+    if not card or not reset_command:
+        return False
+    return (
+        subprocess.run([*reset_command, card[1]], check=False, timeout=15).returncode
+        == 0
+    )
+
+
+def restart_audio():
+    subprocess.run(
+        [
+            "systemctl",
+            "--user",
+            "restart",
+            "pipewire.service",
+            "pipewire-pulse.service",
+            "wireplumber.service",
+        ],
+        check=True,
+        timeout=20,
+    )
+
+
+def recover_audio(failure, escalation, reset_command):
     current_process = subprocess.run(
         [
             "systemctl",
@@ -86,29 +126,22 @@ def recover_audio(failure):
     ).stdout.strip()
     if current_process != failure.process_id:
         return
-    print(f"Persistent ALSA recovery failure on {failure.device}; restarting audio")
-    subprocess.run(
-        [
-            "systemctl",
-            "--user",
-            "restart",
-            "pipewire.service",
-            "pipewire-pulse.service",
-            "wireplumber.service",
-        ],
-        check=True,
-        timeout=20,
-    )
+    report = f"Persistent ALSA recovery failure on {failure.device}"
+    if escalation % 2 == 0 and reset_sound_card(failure.device, reset_command):
+        print(f"{report}; reset its sound card")
+        return
+    print(f"{report}; restarting audio")
+    restart_audio()
 
 
-def monitor_failures(entries):
+def monitor_failures(entries, reset_command):
     policy = RecoveryPolicy()
     for line in entries:
         failure = parse_failure(line)
         if failure is None or not policy.should_recover(failure, time.monotonic()):
             continue
         try:
-            recover_audio(failure)
+            recover_audio(failure, policy.escalation, reset_command)
         except (subprocess.SubprocessError, OSError) as error:
             print(f"Audio recovery failed: {error}")
 
@@ -129,7 +162,7 @@ def main():
         text=True,
     )
     try:
-        monitor_failures(journal.stdout)
+        monitor_failures(journal.stdout, sys.argv[1:])
         raise SystemExit(journal.wait() or 1)
     finally:
         journal.terminate()
