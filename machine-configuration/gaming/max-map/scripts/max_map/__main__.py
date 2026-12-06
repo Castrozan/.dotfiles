@@ -129,6 +129,10 @@ def main(arguments: list[str]) -> int:
         return EXIT_USAGE_ERROR
     parsed = parser.parse_args(arguments)
     held_state = load_held_state()
+    return run_command(parsed, definition, held_state)
+
+
+def run_command(parsed, definition, held_state) -> int:
     if parsed.subcommand == "on":
         return run_on(parsed, definition, held_state)
     if parsed.subcommand == "off":
