@@ -1,26 +1,63 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
-  pname = "horizon-launcher";
-  version = "0.2.49";
-  src = pkgs.fetchurl {
-    url = "https://github.com/horizon-rust/horizon/releases/download/launcher%40${version}/horizon-launcher-linux-x86_64.AppImage";
-    hash = "sha256-wePEii/SrykbSls99LY6BzpiHTUrJ4IFdcLK0ndk25E=";
+  version = "0.2.109-mirror.4";
+  launcherArchive = pkgs.fetchzip {
+    url = "https://dl.playhorizon.dev/launcher%40${version}/horizon-launcher-linux-x86_64.tar.gz";
+    stripRoot = false;
+    hash = "sha256-RZ3Q2B5r17TGHBZG9j4UTMNuXYKefHYk/YLuOgPtu6g=";
   };
-  extractedAppImage = pkgs.appimageTools.extract { inherit pname version src; };
+  launcherWindowLibraries = [
+    pkgs.libxkbcommon
+    pkgs.libxcb
+  ];
+  launcherIcons = pkgs.runCommand "horizon-launcher-icons-${version}" { } ''
+    HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR/share ${pkgs.stdenv.cc.bintools.dynamicLinker} \
+      --library-path ${lib.makeLibraryPath launcherWindowLibraries} \
+      ${launcherArchive}/horizon-launcher desktop-entry
+    mkdir -p $out/share
+    cp -r $TMPDIR/share/icons $out/share/icons
+  '';
+  launcherDesktopItem = pkgs.makeDesktopItem {
+    name = "horizon-launcher";
+    desktopName = "Horizon";
+    genericName = "Game launcher";
+    comment = "Install, prepare and play Horizon, Minecraft: Java Edition 26.3 rewritten in Rust";
+    exec = "horizon-launcher";
+    icon = "horizon";
+    categories = [ "Game" ];
+    startupWMClass = "horizon-launcher";
+  };
 in
 {
   home.packages = [
-    (pkgs.appimageTools.wrapType2 {
-      inherit pname version src;
-      extraPkgs = fhsPackages: [
-        fhsPackages.gcc
-        fhsPackages.pkg-config
-        fhsPackages.alsa-lib.dev
-        fhsPackages.systemd.dev
-      ];
+    (pkgs.buildFHSEnv {
+      pname = "horizon-launcher";
+      inherit version;
+      runScript = "${launcherArchive}/horizon-launcher";
+      profile = "export HORIZON_LAUNCHER_NO_SELF_UPDATE=1";
+      targetPkgs =
+        fhsPackages:
+        launcherWindowLibraries
+        ++ [
+          fhsPackages.alsa-lib
+          fhsPackages.systemd
+          fhsPackages.vulkan-loader
+          fhsPackages.wayland
+          fhsPackages.libGL
+          fhsPackages.libdecor
+          fhsPackages.libx11
+          fhsPackages.libxcursor
+          fhsPackages.libxrandr
+          fhsPackages.libxi
+          fhsPackages.python3
+          fhsPackages.gcc
+          fhsPackages.pkg-config
+          fhsPackages.alsa-lib.dev
+          fhsPackages.systemd.dev
+        ];
       extraInstallCommands = ''
-        install -Dm444 ${extractedAppImage}/horizon-launcher.desktop $out/share/applications/horizon-launcher.desktop
-        install -Dm444 ${extractedAppImage}/horizon.png $out/share/icons/hicolor/512x512/apps/horizon.png
+        install -Dm444 ${launcherDesktopItem}/share/applications/horizon-launcher.desktop $out/share/applications/horizon-launcher.desktop
+        cp -r ${launcherIcons}/share/icons $out/share/icons
       '';
     })
   ];
