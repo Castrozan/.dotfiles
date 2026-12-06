@@ -59,3 +59,26 @@ class TestMainKillsActiveWindow:
             c for c in mock_subprocess_run.call_args_list if "killactive" in str(c)
         ]
         assert len(kill_calls) > 0
+
+
+class TestMainHidesBackgroundResidentWindow:
+    def test_moves_grok_bot_to_its_special_workspace_without_killing(
+        self, mock_subprocess_run, hyprctl_response_builder
+    ):
+        hyprctl_response_builder(
+            "activewindow",
+            {
+                "address": "0xbbb",
+                "workspace": {"id": 10},
+                "class": "grok-bot",
+                "title": "Grok Bot",
+                "pid": 4321,
+            },
+        )
+        script.main()
+        dispatched_commands = [str(c) for c in mock_subprocess_run.call_args_list]
+        assert not any("killactive" in command for command in dispatched_commands)
+        assert any(
+            "movetoworkspacesilent" in command and "special:grok-bot" in command
+            for command in dispatched_commands
+        )
