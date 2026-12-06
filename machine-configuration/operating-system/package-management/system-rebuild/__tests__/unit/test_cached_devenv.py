@@ -98,23 +98,19 @@ def test_archived_input_overrides_are_used_for_metadata(
         ("narHash", "sha256:incorrect"),
         ("cacheUrl", "http://devenv.cachix.org"),
         ("publicKey", ""),
+        (None, "[]"),
     ],
 )
 def test_invalid_metadata_stops_before_any_fetch(
     cached_devenv, metadata, monkeypatch, field, value
 ):
-    metadata[field] = value
-    completed = install_transport(monkeypatch, cached_devenv, metadata)
-    with pytest.raises(ValueError):
-        cached_devenv.read_cached_devenv({"path": PUBLIC_SOURCE})
-    assert len(completed) == 1
-
-
-def test_metadata_transport_must_return_an_object(cached_devenv, metadata, monkeypatch):
-    completed = install_transport(
-        monkeypatch, cached_devenv, metadata, {"prefetch_devenv_metadata": "[]"}
-    )
-    with pytest.raises(ValueError, match="object"):
+    responses = None
+    if field is None:
+        responses = {"prefetch_devenv_metadata": value}
+    else:
+        metadata[field] = value
+    completed = install_transport(monkeypatch, cached_devenv, metadata, responses)
+    with pytest.raises(ValueError, match="object" if field is None else None):
         cached_devenv.read_cached_devenv({"path": PUBLIC_SOURCE})
     assert len(completed) == 1
 
