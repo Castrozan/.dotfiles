@@ -31,9 +31,11 @@ in
         && recoveryService.serviceConfig.Restart == "on-failure"
         && recoveryService.serviceConfig.MemoryMax == "64M"
         && lib.hasInfix " -P " recoveryService.serviceConfig.ExecStart
+        && lib.hasInfix "sudo -n" recoveryService.serviceConfig.ExecStart
+        && lib.hasInfix "reset-usb-sound-card" recoveryService.serviceConfig.ExecStart
         && recoveryService.unitConfig.ConditionUser == "!@system"
       )
-      "the ALSA failure monitor must start with the user session, skip the system account the login greeter runs as, whose journal it cannot read, and survive audio restarts with bounded resources, without indexing the whole Nix store as its import path";
+      "the ALSA failure monitor must start with the user session, skip the system account the login greeter runs as, whose journal it cannot read, and survive audio restarts with bounded resources, without indexing the whole Nix store as its import path, and reset a jammed USB sound card through its sudo-scoped helper";
 
   domain-audio-streams-follow-default =
     mkEvalCheck "domain-audio-streams-follow-default"
