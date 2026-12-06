@@ -34,7 +34,10 @@ in
       pname = "horizon-launcher";
       inherit version;
       runScript = "${launcherArchive}/horizon-launcher";
-      profile = "export HORIZON_LAUNCHER_NO_SELF_UPDATE=1";
+      profile = ''
+        export HORIZON_LAUNCHER_NO_SELF_UPDATE=1
+        export HORIZON_LAUNCHER_DESKTOP_EXEC=horizon-launcher
+      '';
       targetPkgs =
         fhsPackages:
         launcherWindowLibraries
@@ -49,6 +52,7 @@ in
           fhsPackages.libxcursor
           fhsPackages.libxrandr
           fhsPackages.libxi
+          fhsPackages.zlib
           fhsPackages.python3
           fhsPackages.gcc
           fhsPackages.pkg-config
