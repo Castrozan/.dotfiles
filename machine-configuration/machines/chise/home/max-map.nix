@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 let
   wallpaperProcessPattern = "'(^|/)mpvpaper( |$)'";
   vesktopProcessPattern = "'[V]esktop/resources/app[.]asar'";
@@ -32,7 +32,7 @@ in
       wallpaper = {
         running = "pgrep -f ${wallpaperProcessPattern}";
         stop = "pkill -f ${wallpaperProcessPattern}";
-        start = "${impastoThemeManager} restore";
+        start = "PATH=${pkgs.mpvpaper}/bin:$PATH ${impastoThemeManager} restore";
       };
     };
 
