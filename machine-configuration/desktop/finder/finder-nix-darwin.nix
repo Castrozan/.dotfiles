@@ -1,4 +1,5 @@
 {
+  imports = [ ./nix-store-fsevents-ignore-nix-darwin.nix ];
   system.defaults = {
     finder = {
       QuitMenuItem = true;
