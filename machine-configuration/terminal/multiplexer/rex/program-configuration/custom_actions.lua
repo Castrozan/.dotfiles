@@ -90,3 +90,5 @@ rex.action({
 		end
 	end,
 })
+
+require("agent_resume_action")
