@@ -14,6 +14,10 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
     rexDiskImage = pkgs.fetchurl { inherit (diskImagePin) url sha256; };
   in
   {
+    services.openssh.extraConfig = ''
+      SetEnv REX_AUTOSTART=false
+    '';
+
     system.defaults.CustomUserPreferences."com.superlogical.rex" = {
       "Workspace.terminalFontPointSize" = 18.0;
       "rex.developer-mode-enabled" = true;
