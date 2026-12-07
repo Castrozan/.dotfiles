@@ -28,5 +28,14 @@ in
           herdrPaneCommandLineOverRex = lib.getExe herdrPaneCommandLineOverRex;
         };
     "rex/key_bindings.lua".source = ./program-configuration/key_bindings.lua;
+    "rex/pi_resume.lua".text = ''
+      rex.set("resume.trust.pi_dotfiles", {
+        command = {
+          "pi", "--session", rex.match.uuid,
+          "--append-system-prompt", ${builtins.toJSON "${config.home.homeDirectory}/.pi/dotfiles/interactive-reply-rules.md"},
+          "--extension", ${builtins.toJSON "${config.home.homeDirectory}/.pi/dotfiles/human-facing-reply-guard.js"},
+        },
+      })
+    '';
   };
 }
