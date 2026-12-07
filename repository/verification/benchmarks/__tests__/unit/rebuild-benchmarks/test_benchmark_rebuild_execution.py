@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import benchmark_core
 import benchmark_rebuild
+import pytest
 import rebuild_benchmarks.execution
 from benchmark_core import CommandMeasurement
 
@@ -59,43 +60,25 @@ class TestRunAndRecordBenchmark:
         assert len(lines) == 2
         assert "2.500" in lines[1]
 
-    def test_records_nothing_for_a_non_zero_command(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("result", "error"),
+        [
+            (MagicMock(returncode=1), None),
+            (None, subprocess.TimeoutExpired("nix", 1)),
+            (None, OSError("no such binary")),
+        ],
+        ids=["nonzero", "timeout", "cannot-start"],
+    )
+    def test_records_nothing_for_a_failed_command(self, tmp_path, result, error):
         results_file = _empty_results_file(tmp_path)
 
         with patch(
             "benchmark_core.subprocess.run",
-            return_value=MagicMock(returncode=1),
+            return_value=result,
+            side_effect=error,
         ):
             measurement = rebuild_benchmarks.execution.run_and_record_benchmark(
-                "eval", "false", "kira/darwin", results_file
-            )
-
-        assert measurement.succeeded is False
-        assert results_file.read_text() == benchmark_rebuild.CSV_HEADER + "\n"
-
-    def test_records_nothing_when_the_command_times_out(self, tmp_path):
-        results_file = _empty_results_file(tmp_path)
-
-        with patch(
-            "benchmark_core.subprocess.run",
-            side_effect=subprocess.TimeoutExpired("nix", 1),
-        ):
-            measurement = rebuild_benchmarks.execution.run_and_record_benchmark(
-                "eval", "sleep 100", "kira/darwin", results_file
-            )
-
-        assert measurement.succeeded is False
-        assert results_file.read_text() == benchmark_rebuild.CSV_HEADER + "\n"
-
-    def test_records_nothing_when_the_command_cannot_start(self, tmp_path):
-        results_file = _empty_results_file(tmp_path)
-
-        with patch(
-            "benchmark_core.subprocess.run",
-            side_effect=OSError("no such binary"),
-        ):
-            measurement = rebuild_benchmarks.execution.run_and_record_benchmark(
-                "eval", "absent-binary", "kira/darwin", results_file
+                "eval", "nix", "kira/darwin", results_file
             )
 
         assert measurement.succeeded is False
