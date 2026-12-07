@@ -1,0 +1,87 @@
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+LOCAL_APPLICATION_PROCESS_ID = 10270
+REMOTE_APPLICATION_PROCESS_ID = 691
+EXECUTABLE_BY_PROCESS_ID = {
+    LOCAL_APPLICATION_PROCESS_ID: "/Applications/Rex.app/Contents/MacOS/Rex",
+    REMOTE_APPLICATION_PROCESS_ID: "sshd-session: someone",
+}
+REMOTE_APPLICATION_CLIENT = {
+    "client_id": "client:remote",
+    "info": {"kind": "app", "label": "another-machine"},
+    "principal": {"pid": REMOTE_APPLICATION_PROCESS_ID},
+}
+HANDSHAKING_CLIENT = {
+    "client_id": "client:handshaking",
+    "info": None,
+    "principal": {"pid": LOCAL_APPLICATION_PROCESS_ID},
+}
+LOCAL_APPLICATION_CLIENT = {
+    "client_id": "client:local",
+    "info": {"kind": "app", "label": "this-machine"},
+    "principal": {"pid": LOCAL_APPLICATION_PROCESS_ID},
+}
+
+
+@pytest.fixture
+def window_opener():
+    source = (
+        Path(__file__).parents[2] / "scripts" / "open_rex_window_on_focused_session.py"
+    )
+    specification = importlib.util.spec_from_file_location(
+        "open_rex_window_on_focused_session", source
+    )
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    return module
+
+
+def fake_commands(clients):
+    executed = []
+
+    def run_command(arguments, text=True):
+        executed.append(arguments)
+        if arguments[0] == "/bin/ps":
+            executable = EXECUTABLE_BY_PROCESS_ID.get(int(arguments[-1]), "")
+            return subprocess.CompletedProcess(arguments, 0, f"{executable}\n", "")
+        if arguments[-3:] == ["client", "ls", "--json"]:
+            listing = json.dumps({"clients": clients})
+            return subprocess.CompletedProcess(arguments, 0, listing, "")
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    return run_command, executed
+
+
+@pytest.mark.parametrize(
+    ("clients", "chosen_client_id"),
+    [
+        ([REMOTE_APPLICATION_CLIENT, HANDSHAKING_CLIENT], None),
+        (
+            [REMOTE_APPLICATION_CLIENT, HANDSHAKING_CLIENT, LOCAL_APPLICATION_CLIENT],
+            "client:local",
+        ),
+    ],
+)
+def test_only_the_application_running_on_this_machine_receives_the_window(
+    window_opener, monkeypatch, clients, chosen_client_id
+):
+    run_command, _ = fake_commands(clients)
+    monkeypatch.setattr(window_opener, "run_command", run_command)
+
+    assert window_opener.local_application_client_id("rex") == chosen_client_id
+
+
+def test_launching_with_only_a_remote_application_attached_opens_the_local_application(
+    window_opener, monkeypatch
+):
+    run_command, executed = fake_commands([REMOTE_APPLICATION_CLIENT])
+    monkeypatch.setattr(window_opener, "run_command", run_command)
+
+    window_opener.open_window_on_focused_session("rex", "session:focused")
+
+    assert ["/usr/bin/open", "/Applications/Rex.app"] in executed
