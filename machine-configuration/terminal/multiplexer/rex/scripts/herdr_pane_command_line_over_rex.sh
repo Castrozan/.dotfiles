@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 server_arguments=()
 if [[ -n "${REX_AGENT_RESUME_SERVER:-}" ]]; then
 	server_arguments=(--server "$REX_AGENT_RESUME_SERVER")
