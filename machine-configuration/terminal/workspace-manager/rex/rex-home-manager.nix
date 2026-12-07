@@ -32,6 +32,20 @@ in
     recursive = true;
   };
 
+  launchd.agents.rex-server-in-login-session = {
+    enable = true;
+    config = {
+      Label = "com.dotfiles.rex-server-in-login-session";
+      ProgramArguments = [
+        rexBundledCommandLine
+        "server"
+        "start"
+      ];
+      RunAtLoad = true;
+      LimitLoadToSessionType = "Aqua";
+    };
+  };
+
   home = {
     packages = [ rexCommandLine ];
     file.".hushlogin".text = "";
