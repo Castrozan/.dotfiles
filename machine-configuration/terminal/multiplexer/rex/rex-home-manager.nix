@@ -18,6 +18,7 @@
     require("key_bindings")
     require("hosts")
     require("claude_resume")
+    require("pi_resume")
   '';
 
   home.activation.reloadRexConfiguration = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
