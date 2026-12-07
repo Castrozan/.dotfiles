@@ -57,31 +57,19 @@ def fake_commands(clients):
     return run_command, executed
 
 
-@pytest.mark.parametrize(
-    ("clients", "chosen_client_id"),
-    [
+def test_only_the_local_application_receives_the_window(window_opener, monkeypatch):
+    for clients, chosen_client_id in (
         ([REMOTE_APPLICATION_CLIENT, HANDSHAKING_CLIENT], None),
         (
             [REMOTE_APPLICATION_CLIENT, HANDSHAKING_CLIENT, LOCAL_APPLICATION_CLIENT],
             "client:local",
         ),
-    ],
-)
-def test_only_the_application_running_on_this_machine_receives_the_window(
-    window_opener, monkeypatch, clients, chosen_client_id
-):
-    run_command, _ = fake_commands(clients)
-    monkeypatch.setattr(window_opener, "run_command", run_command)
+    ):
+        run_command, _ = fake_commands(clients)
+        monkeypatch.setattr(window_opener, "run_command", run_command)
+        assert window_opener.local_application_client_id("rex") == chosen_client_id
 
-    assert window_opener.local_application_client_id("rex") == chosen_client_id
-
-
-def test_launching_with_only_a_remote_application_attached_opens_the_local_application(
-    window_opener, monkeypatch
-):
     run_command, executed = fake_commands([REMOTE_APPLICATION_CLIENT])
     monkeypatch.setattr(window_opener, "run_command", run_command)
-
     window_opener.open_window_on_focused_session("rex", "session:focused")
-
     assert ["/usr/bin/open", "/Applications/Rex.app"] in executed

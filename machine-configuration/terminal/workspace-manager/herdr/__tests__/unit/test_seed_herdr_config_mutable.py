@@ -55,18 +55,14 @@ def test_seeds_from_nix_source_when_target_absent(monkeypatch, tmp_path):
     assert (target_path.stat().st_mode & 0o777) == 0o600
 
 
-def test_preserves_runtime_agent_panel_sort_across_rebuild(monkeypatch, tmp_path):
-    live = '[ui]\nagent_panel_sort = "priority"\naccent = "magenta"\n'
-    target_path = _run_main(monkeypatch, tmp_path, live)
-    merged = tomllib.loads(target_path.read_text())
-    assert merged["ui"]["agent_panel_sort"] == "priority"
-
-
-def test_nix_source_wins_for_declared_ui_keys(monkeypatch, tmp_path):
+def test_merge_preserves_runtime_keys_and_prefers_declared_ui_keys(
+    monkeypatch, tmp_path
+):
     monkeypatch.delenv("HERDR_RUNTIME_OWNS_ACCENT", raising=False)
     live = '[ui]\nagent_panel_sort = "priority"\naccent = "magenta"\n'
     target_path = _run_main(monkeypatch, tmp_path, live)
     merged = tomllib.loads(target_path.read_text())
+    assert merged["ui"]["agent_panel_sort"] == "priority"
     assert merged["ui"]["accent"] == "cyan"
 
 
