@@ -30,6 +30,7 @@ in
     config = ''
       config ${config.age.secrets.proton-paraguay-openvpn-config.path}
       tun-mtu 1400
+      pull-filter ignore "tun-mtu"
       ifconfig-ipv6 fd15:53b6:dead::2/64 fd15:53b6:dead::1
       redirect-gateway ipv6
       block-ipv6
