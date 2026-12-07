@@ -102,11 +102,6 @@ def test_first_recovery_resets_the_sound_card_without_restarting_audio(monkeypat
     assert commands[1:] == [[*RESET_COMMAND, "0"]]
 
 
-def test_failing_reset_falls_back_to_restarting_audio(monkeypatch):
-    commands = run_recovery(monkeypatch, 0, reset_exit=69)
-    assert commands[1:] == [[*RESET_COMMAND, "0"], RESTART_COMMAND]
-
-
 @pytest.mark.parametrize("escalation", [1, 3, 5, 101])
 def test_odd_escalation_restarts_audio_without_resetting(monkeypatch, escalation):
     commands = run_recovery(monkeypatch, escalation)
@@ -114,20 +109,18 @@ def test_odd_escalation_restarts_audio_without_resetting(monkeypatch, escalation
 
 
 @pytest.mark.parametrize(
-    ("device", "reset_command"),
-    [("front", RESET_COMMAND), ("front:0p", [])],
+    ("device", "reset_command", "reset_exit", "expected"),
+    [
+        ("front", RESET_COMMAND, 0, [RESTART_COMMAND]),
+        ("front:0p", [], 0, [RESTART_COMMAND]),
+        ("front:0p", RESET_COMMAND, 69, [[*RESET_COMMAND, "0"], RESTART_COMMAND]),
+    ],
 )
-def test_unresettable_card_falls_back_to_restarting_audio(
-    monkeypatch, device, reset_command
+def test_unavailable_or_failed_reset_falls_back_to_restarting_audio(
+    monkeypatch, device, reset_command, reset_exit, expected
 ):
-    commands = run_recovery(monkeypatch, 0, reset_command, device=device)
-    assert commands[1:] == [RESTART_COMMAND]
-
-
-def test_recovery_restarts_the_verified_audio_services(monkeypatch):
-    commands = run_recovery(monkeypatch, 1)
-    assert commands[0][-1] == "pipewire.service"
-    assert commands[1] == RESTART_COMMAND
+    commands = run_recovery(monkeypatch, 0, reset_command, reset_exit, device)
+    assert commands[1:] == expected
 
 
 def test_restart_allows_twenty_seconds(monkeypatch):

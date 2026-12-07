@@ -1,56 +1,33 @@
 from unittest.mock import patch
 
+import pytest
 import volume
 
 
 class TestMain:
-    def test_get_volume_by_default(self, capsys):
-        with patch("volume.sys.argv", ["cmd"]):
+    @pytest.mark.parametrize("args", [[], ["--get"]])
+    def test_get_volume(self, capsys, args):
+        with patch("volume.sys.argv", ["cmd", *args]):
             with patch("volume.get_volume_for_active_sink", return_value=65):
                 volume.main()
                 assert capsys.readouterr().out.strip() == "65"
 
-    def test_get_volume_with_flag(self, capsys):
-        with patch("volume.sys.argv", ["cmd", "--get"]):
-            with patch("volume.get_volume_for_active_sink", return_value=50):
+    @pytest.mark.parametrize(
+        ("flag", "function", "args"),
+        [
+            ("--inc", "increase_volume", (5,)),
+            ("--dec", "decrease_volume", (5,)),
+            ("--inc-precise", "increase_volume", (1,)),
+            ("--dec-precise", "decrease_volume", (1,)),
+            ("--toggle", "toggle_mute", ()),
+            ("--toggle-mic", "toggle_microphone_mute", ()),
+        ],
+    )
+    def test_dispatches_action(self, flag, function, args):
+        with patch("volume.sys.argv", ["cmd", flag]):
+            with patch(f"volume.{function}") as action:
                 volume.main()
-                assert capsys.readouterr().out.strip() == "50"
-
-    def test_increase_volume(self):
-        with patch("volume.sys.argv", ["cmd", "--inc"]):
-            with patch("volume.increase_volume") as mock_inc:
-                volume.main()
-                mock_inc.assert_called_once_with(5)
-
-    def test_decrease_volume(self):
-        with patch("volume.sys.argv", ["cmd", "--dec"]):
-            with patch("volume.decrease_volume") as mock_dec:
-                volume.main()
-                mock_dec.assert_called_once_with(5)
-
-    def test_precise_increase(self):
-        with patch("volume.sys.argv", ["cmd", "--inc-precise"]):
-            with patch("volume.increase_volume") as mock_inc:
-                volume.main()
-                mock_inc.assert_called_once_with(1)
-
-    def test_precise_decrease(self):
-        with patch("volume.sys.argv", ["cmd", "--dec-precise"]):
-            with patch("volume.decrease_volume") as mock_dec:
-                volume.main()
-                mock_dec.assert_called_once_with(1)
-
-    def test_toggle_mute(self):
-        with patch("volume.sys.argv", ["cmd", "--toggle"]):
-            with patch("volume.toggle_mute") as mock_toggle:
-                volume.main()
-                mock_toggle.assert_called_once()
-
-    def test_toggle_mic(self):
-        with patch("volume.sys.argv", ["cmd", "--toggle-mic"]):
-            with patch("volume.toggle_microphone_mute") as mock_toggle:
-                volume.main()
-                mock_toggle.assert_called_once()
+                action.assert_called_once_with(*args)
 
     def test_get_icon(self, capsys):
         with patch("volume.sys.argv", ["cmd", "--get-icon"]):
