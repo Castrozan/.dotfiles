@@ -31,15 +31,33 @@ def open_rex_application():
     run_command(["/usr/bin/open", REX_APPLICATION_PATH])
 
 
-def application_client_id(rex):
-    listing = run_rex(rex, "client", "ls", "--json")
-    clients = (
-        json.loads(listing.stdout).get("clients", []) if listing.returncode == 0 else []
+def process_executable_path(process_id):
+    listing = run_command(["/bin/ps", "-o", "comm=", "-p", str(process_id)])
+    return listing.stdout.strip() if listing.returncode == 0 else ""
+
+
+def is_local_application_client(client):
+    if (client.get("info") or {}).get("kind") != "app":
+        return False
+    process_id = (client.get("principal") or {}).get("pid")
+    return process_id is not None and process_executable_path(process_id).startswith(
+        f"{REX_APPLICATION_PATH}/"
     )
-    application_clients = [
-        client for client in clients if client.get("info", {}).get("kind") == "app"
-    ]
-    return application_clients[0]["client_id"] if application_clients else None
+
+
+def local_application_client_id(rex):
+    listing = run_rex(rex, "client", "ls", "--json")
+    if listing.returncode != 0:
+        return None
+    clients = json.loads(listing.stdout).get("clients", [])
+    return next(
+        (
+            client["client_id"]
+            for client in clients
+            if is_local_application_client(client)
+        ),
+        None,
+    )
 
 
 def session_ids(rex):
@@ -115,7 +133,7 @@ def show_focused_session_instead(rex, client_id, focused_session_id, new_session
 
 
 def open_window_on_focused_session(rex, focused_session_id):
-    client_id = application_client_id(rex)
+    client_id = local_application_client_id(rex)
     if client_id is None:
         open_rex_application()
         return
