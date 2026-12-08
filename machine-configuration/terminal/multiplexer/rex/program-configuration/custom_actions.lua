@@ -79,6 +79,7 @@ rex.action({
 	title = "Cycle Pane Focus Keeping Zoom",
 	category = "Pane",
 	args = { direction = "string" },
+	repeats = true,
 	run = function(ctx, args)
 		local pane_was_zoomed = active_window_has_zoomed_pane()
 		rex.session["focus_" .. args.direction .. "_pane"]({ wrap = true })
