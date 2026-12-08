@@ -1,7 +1,7 @@
 { lib, pkgs, ... }:
 let
   cargoConfiguration = (pkgs.formats.toml { }).generate "cargo-config.toml" {
-    target."cfg(target_os = \"linux\")".rustflags = [
+    target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}.rustflags = [
       "-C"
       "link-arg=-fuse-ld=mold"
       "-C"
