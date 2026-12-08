@@ -29,4 +29,5 @@ exec systemd-run --user --scope -q \
 	-p MemoryHigh="${__NIX_MEMORY_HIGH:-45%}" \
 	-p MemoryMax="${__NIX_MEMORY_MAX:-55%}" \
 	-p MemorySwapMax="${__NIX_MEMORY_SWAP_MAX:-0}" \
+	-p CPUWeight="${__NIX_CPU_WEIGHT:-20}" \
 	-- "$real_nix_binary" "$@"
