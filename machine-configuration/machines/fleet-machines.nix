@@ -1,0 +1,5 @@
+[
+  "chise"
+  "kira"
+  "rin"
+]
