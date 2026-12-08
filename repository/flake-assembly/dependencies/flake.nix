@@ -110,6 +110,8 @@
     agent-evals.url = "github:Castrozan/agent-evals/264ae608f6d19076ee4a7163f31dea5a5c0c9557";
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
 
+    qmd.url = "github:tobi/qmd/v2.9.0";
+
     read-it-later = {
       url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=4ed6bf517e537b59a16358b73f8f0eb5768fdd28";
       inputs.nixpkgs.follows = "nixpkgs";
