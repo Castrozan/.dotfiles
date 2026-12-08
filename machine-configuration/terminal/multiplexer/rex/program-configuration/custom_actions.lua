@@ -64,6 +64,30 @@ rex.action({
 	end,
 })
 
+local function active_window_has_zoomed_pane()
+	local view = rex.session.view({})
+	for _, window in ipairs(view and view.windows or {}) do
+		if window.window_id == view.active_window_id then
+			return window.zoomed_block_id ~= nil
+		end
+	end
+	return false
+end
+
+rex.action({
+	name = "cycle_pane_focus_keeping_zoom",
+	title = "Cycle Pane Focus Keeping Zoom",
+	category = "Pane",
+	args = { direction = "string" },
+	run = function(ctx, args)
+		local pane_was_zoomed = active_window_has_zoomed_pane()
+		rex.session["focus_" .. args.direction .. "_pane"]({ wrap = true })
+		if pane_was_zoomed then
+			rex.session.zoom_block({ zoom = true })
+		end
+	end,
+})
+
 rex.action({
 	name = "step_tab_unless_nvim",
 	title = "Step Tab Unless Neovim Has Focus",
