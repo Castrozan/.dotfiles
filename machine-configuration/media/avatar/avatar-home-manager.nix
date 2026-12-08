@@ -23,11 +23,7 @@ in
     hostName = hostname;
     topology = {
       host = "chise";
-      machines = [
-        "chise"
-        "kira"
-        "rin"
-      ];
+      machines = import ../../machines/fleet-machines.nix;
     };
     servantRoster = agentHarness + "/servants/roster.txt";
     herdrPackage = inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
