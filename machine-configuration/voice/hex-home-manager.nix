@@ -35,7 +35,10 @@ in
   systemd.user.services.hex-dictation-notifier = {
     Unit = {
       Description = "Desktop notifications for Hex dictation";
-      After = [ "hex.service" ];
+      After = [
+        "graphical-session.target"
+        "hex.service"
+      ];
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
