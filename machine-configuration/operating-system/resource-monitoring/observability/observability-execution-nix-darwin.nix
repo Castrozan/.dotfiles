@@ -1,4 +1,9 @@
-{ pkgs, username, ... }:
+{
+  lib,
+  pkgs,
+  username,
+  ...
+}:
 let
   historyDirectory = "/private/var/db/dotfiles-observe";
   sourceDirectory = "${historyDirectory}/source";
@@ -16,19 +21,21 @@ in
   '';
 
   launchd.daemons = {
-    dotfiles-observe-exec.serviceConfig = {
-      ProgramArguments = [
+    dotfiles-observe-exec = {
+      command = lib.escapeShellArgs [
         "${pkgs.python312}/bin/python3"
         "${./scripts}/execution_collector.py"
         "darwin"
         username
         sourcePipe
       ];
-      UserName = "root";
-      RunAtLoad = true;
-      KeepAlive = true;
-      ThrottleInterval = 5;
-      StandardErrorPath = diagnostics;
+      serviceConfig = {
+        UserName = "root";
+        RunAtLoad = true;
+        KeepAlive = true;
+        ThrottleInterval = 5;
+        StandardErrorPath = diagnostics;
+      };
     };
     dotfiles-observe-native-source.serviceConfig = {
       ProgramArguments = [
