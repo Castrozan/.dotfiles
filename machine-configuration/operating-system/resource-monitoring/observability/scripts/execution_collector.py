@@ -1,7 +1,7 @@
 import os
 import pwd
 import signal
-import stat
+import socket
 import subprocess
 import sys
 import threading
@@ -83,11 +83,11 @@ def record_linux(auditctl, store):
         monitor.join()
 
 
-def record_darwin(source_pipe, store):
-    if not stat.S_ISFIFO(os.lstat(source_pipe).st_mode):
-        raise RuntimeError("Endpoint Security source must be a private FIFO")
-    with open(source_pipe, "rb") as source:
-        store_darwin_events(darwin_launches(source), store)
+def record_darwin(source_socket, store):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.connect(source_socket)
+        with connection.makefile("rb") as source:
+            store_darwin_events(darwin_launches(source), store)
     raise RuntimeError("Endpoint Security stream ended")
 
 
