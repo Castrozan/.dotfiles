@@ -55,7 +55,6 @@ def measure_components(
     public_reference, configuration_attribute, system, evaluation_flags
 ):
     os.environ["GC_INITIAL_HEAP_SIZE"] = "67108864"
-    os.environ["GC_FREE_SPACE_DIVISOR"] = "8"
     configuration_probes = {
         "home_manager_activation": "configuration: map (user: user.home.activationPackage.drvPath) (builtins.attrValues configuration.home-manager.users)",
         "system_package_list": "configuration: map (package: package.drvPath) configuration.environment.systemPackages",
