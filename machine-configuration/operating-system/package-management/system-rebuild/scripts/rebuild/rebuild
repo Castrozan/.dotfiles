@@ -181,9 +181,9 @@ main() {
 
 	backend_prepare_environment
 	prepare_exclusive_rebuild_lock
-	prepare_rebuild_memory_metrics
 	initialize_git_submodules
 	ensure_checkout_is_clean "$DOTFILES_DIRECTORY"
+	prepare_rebuild_memory_metrics
 
 	if [ "$rebuild_action" = "boot" ]; then
 		backend_boot "$@"
