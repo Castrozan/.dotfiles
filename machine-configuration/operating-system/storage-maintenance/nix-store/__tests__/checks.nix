@@ -26,8 +26,12 @@ let
 in
 {
   domain-system-stale-symlink-cleanup =
-    mkEvalCheck "domain-system-stale-symlink-cleanup" (hasActivation "removeStaleNixStoreSymlinks")
-      "stale nix store symlink cleanup activation should exist";
+    mkEvalCheck "domain-system-stale-symlink-cleanup"
+      (
+        cfg.systemd.user.timers ? stale-nix-store-symlink-cleanup
+        && !(hasActivation "removeStaleNixStoreSymlinks")
+      )
+      "stale nix store symlink cleanup must run from its user timer, never inside home-manager activation where a slow scan delays or fails the rebuild";
 
   domain-system-nix-free-space-gc-replaces-calendar-gc =
     mkEvalCheck "domain-system-nix-free-space-gc-replaces-calendar-gc"
