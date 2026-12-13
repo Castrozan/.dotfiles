@@ -19,6 +19,8 @@ pkgs.runCommand "rebuild" { } ''
   mkdir -p $out/bin $out/libexec/rebuild/backends
 
   install -m 0755 ${./rebuild} $out/bin/rebuild
+  install -m 0644 ${./rebuild_job.py} $out/libexec/rebuild/rebuild_job.py
+  install -m 0644 ${./rebuild_job_record.py} $out/libexec/rebuild/rebuild_job_record.py
   install -m 0644 ${./backends/nixos} $out/libexec/rebuild/backends/nixos
   install -m 0644 ${./backends/darwin} $out/libexec/rebuild/backends/darwin
   install -m 0644 ${./backends/home-manager} $out/libexec/rebuild/backends/home-manager
@@ -31,6 +33,8 @@ pkgs.runCommand "rebuild" { } ''
     --replace-fail '@nixosStagedRebuild@' '${stagedRebuild.rebuild}' \
     --replace-fail '@memoryReporter@' '${memoryReporter}' \
     --replace-fail '@memorySystem@' '${pkgs.stdenv.hostPlatform.system}' \
+    --replace-fail '@jobPython@' '${pkgs.python3}/bin/python3' \
+    --replace-fail '@jobControl@' "$out/libexec/rebuild/rebuild_job.py" \
     --replace-fail '@backendsDirectory@' "$out/libexec/rebuild/backends"
 
   substituteInPlace $out/bin/rebuild \

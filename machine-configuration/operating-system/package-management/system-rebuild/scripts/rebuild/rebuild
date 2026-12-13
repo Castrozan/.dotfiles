@@ -11,6 +11,8 @@ readonly NIXOS_REBUILD_PREFETCH="@nixosRebuildPrefetch@"
 readonly NIXOS_STAGED_REBUILD="@nixosStagedRebuild@"
 readonly REBUILD_MEMORY_REPORTER="@memoryReporter@"
 readonly REBUILD_MEMORY_SYSTEM="@memorySystem@"
+readonly REBUILD_JOB_PYTHON="@jobPython@"
+readonly REBUILD_JOB_CONTROL="@jobControl@"
 export NIXOS_REBUILD_PREFETCH NIXOS_STAGED_REBUILD
 export EXCLUSIVE_RUN_SCOPE_PYTHON
 export REBUILD_MEMORY_SYSTEM
@@ -127,7 +129,41 @@ nudge_clawde_agents_to_redeploy_on_continued_sessions() {
 	clawde-redeploy || true
 }
 
+print_usage() {
+	cat <<-USAGE
+		usage: rebuild [boot] [--measure-memory] [backend arguments]
+		       rebuild --foreground [boot] [--measure-memory] [backend arguments]
+		       rebuild status | log [--follow] | wait | cancel
+
+		rebuild starts in the background and returns at once.
+		  status        state and elapsed time of the last rebuild
+		  log           last lines of its output; --follow streams until it ends
+		  wait          block until it ends and exit with its status
+		  cancel        stop the running rebuild
+		  --foreground  run in this process and exit with the rebuild status
+	USAGE
+}
+
+rebuild_job_control() {
+	"$REBUILD_JOB_PYTHON" "$REBUILD_JOB_CONTROL" "$@"
+}
+
 main() {
+	case "${1:-}" in
+	--help | -h | help)
+		print_usage
+		return 0
+		;;
+	status | log | wait | cancel)
+		rebuild_job_control "$@"
+		return
+		;;
+	--foreground) shift ;;
+	*)
+		rebuild_job_control start "$0" "$@"
+		return
+		;;
+	esac
 	parse_memory_measurement_arguments "$@"
 	set -- "${REBUILD_FORWARD_ARGUMENTS[@]}"
 	local rebuild_action="switch"
