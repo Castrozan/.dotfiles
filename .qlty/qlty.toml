@@ -16,6 +16,7 @@ file_patterns = [
   "agent-harness/harnesses/clawde/agents/steward/cycle/*.md",
   "agent-harness/harnesses/clawde/agents/steward/identity-instructions.md",
   "agent-harness/harnesses/clawde/references/steward-activation.md",
+  "agent-harness/agent-instructions/skills/agent-workflows/agent-harness/references/session-latency.md",
   "agent-harness/workflows/definitions/*/commands/*.md",
   "agent-harness/agent-instructions/skills/*/*/workflow/*/commands/*.md",
 ]
