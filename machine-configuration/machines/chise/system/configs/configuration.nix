@@ -60,6 +60,7 @@
 
   documentation.man.cache.enable = false;
   documentation.doc.enable = false;
+  documentation.nixos.enable = false;
 
   system.stateVersion = nixpkgs-version;
 
