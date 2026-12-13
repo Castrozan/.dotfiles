@@ -18,6 +18,7 @@
     ../../agent-harness/harnesses/codex
     ../../agent-harness/harnesses/opencode
     ../../agent-harness/harnesses/pi
+    ../../agent-harness/harnesses/grok-build
     ../../repository/verification/tooling/testing-home-manager.nix
 
     ../terminal/shell/bash/bash-home-manager.nix
