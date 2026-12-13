@@ -1,17 +1,20 @@
 { inputs, system }:
+let
+  importChannel =
+    source:
+    import source {
+      inherit system;
+      config.allowUnfree = true;
+    };
+
+  unstable = importChannel inputs.nixpkgs-unstable;
+
+  latestSharesUnstableSource = inputs.nixpkgs-latest.narHash == inputs.nixpkgs-unstable.narHash;
+in
 {
-  pkgs = import inputs.nixpkgs {
-    inherit system;
-    config.allowUnfree = true;
-  };
+  pkgs = importChannel inputs.nixpkgs;
 
-  unstable = import inputs.nixpkgs-unstable {
-    inherit system;
-    config.allowUnfree = true;
-  };
+  inherit unstable;
 
-  latest = import inputs.nixpkgs-latest {
-    inherit system;
-    config.allowUnfree = true;
-  };
+  latest = if latestSharesUnstableSource then unstable else importChannel inputs.nixpkgs-latest;
 }
