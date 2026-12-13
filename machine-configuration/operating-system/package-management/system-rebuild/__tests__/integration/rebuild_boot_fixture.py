@@ -26,7 +26,6 @@ def build_rebuild_boot_environment(managed_rebuild_environment, tmp_path):
     backends.mkdir()
     home = tmp_path / "home"
     (home / ".dotfiles").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(home / ".dotfiles")], check=True)
     private_entrypoint = home / "zanoni-system"
     private_entrypoint.mkdir()
     (private_entrypoint / "flake.nix").touch()
