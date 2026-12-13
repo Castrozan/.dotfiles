@@ -48,14 +48,9 @@ def validate_immutable_native_modes(parsed):
 
 def native_realization_flags(build_flags):
     realization_flags = {
-        "max_jobs": "1",
-        "cores": "1",
-        **{
-            name: value
-            for name, value in build_flags.items()
-            if value is not None
-            and name not in ("print_build_logs", "no_link", "include")
-        },
+        name: value
+        for name, value in build_flags.items()
+        if value is not None and name not in ("print_build_logs", "no_link", "include")
     }
     return tuple(dict_to_flags(realization_flags))
 
