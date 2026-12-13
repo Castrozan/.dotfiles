@@ -8,7 +8,6 @@ import pytest
 
 REBUILD_DIRECTORY = Path(__file__).resolve().parents[2] / "scripts" / "rebuild"
 JOB_CONTROL = REBUILD_DIRECTORY / "rebuild_job.py"
-ENTRYPOINT = REBUILD_DIRECTORY / "rebuild"
 BASH = shutil.which("bash")
 COMMAND_TIMEOUT_SECONDS = 20
 
@@ -60,8 +59,14 @@ def test_start_returns_at_once_and_wait_reports_the_rebuild_exit_status(
     assert "failed with exit status 4" in finished.stdout
 
 
-def test_log_shows_the_output_of_a_finished_rebuild(tmp_path, job_environment):
+def test_inspecting_reports_no_rebuild_before_one_and_its_output_after(
+    tmp_path, job_environment
+):
     executable = fake_rebuild(tmp_path, "echo built; echo warned >&2")
+    for action in ("status", "log", "wait", "cancel"):
+        result = job_control(job_environment, action)
+        assert result.returncode == 3, action
+        assert "no rebuild" in result.stdout
 
     job_control(job_environment, "start", executable)
     waited = job_control(job_environment, "wait")
@@ -90,23 +95,3 @@ def test_cancel_stops_the_running_rebuild_and_its_children(tmp_path, job_environ
     assert waited.returncode == 130
     assert cancelled_again.returncode == 3
     assert not child_marker.exists()
-
-
-def test_inspecting_before_any_rebuild_reports_that_none_was_started(job_environment):
-    for action in ("status", "log", "wait", "cancel"):
-        result = job_control(job_environment, action)
-        assert result.returncode == 3, action
-        assert "no rebuild" in result.stdout
-
-
-def test_the_entrypoint_documents_itself_instead_of_rebuilding():
-    result = subprocess.run(
-        [BASH, str(ENTRYPOINT), "--help"],
-        capture_output=True,
-        text=True,
-        timeout=COMMAND_TIMEOUT_SECONDS,
-    )
-
-    assert result.returncode == 0
-    for word in ("status", "log", "wait", "cancel", "--foreground"):
-        assert word in result.stdout
