@@ -153,6 +153,66 @@ readonly BACKEND_CONTRACT=(
 	[ "$submodule_line" -lt "$switch_line" ]
 }
 
+make_checkout_with_a_submodule() {
+	local checkout="$1" upstream="$BATS_TEST_TMPDIR/upstream"
+	local -a as_fixture_author=(-c user.email=t@t -c user.name=t -c protocol.file.allow=always)
+	git init -q "$upstream"
+	git -C "$upstream" "${as_fixture_author[@]}" commit -q --no-verify --allow-empty -m "fix(test): seed"
+	git init -q "$checkout"
+	git -C "$checkout" "${as_fixture_author[@]}" submodule --quiet add "$upstream" nested
+	git -C "$checkout" "${as_fixture_author[@]}" commit -q --no-verify -m "fix(test): add submodule"
+}
+
+run_clean_checkout_guard_on() {
+	run bash -c 'source <(sed "/^readonly DOTFILES_DIRECTORY=/d" "$1"); DOTFILES_DIRECTORY="$2"; ensure_dotfiles_checkout_is_clean' \
+		_ "$SCRIPT_UNDER_TEST" "$1"
+}
+
+@test "the entrypoint refuses a dirty checkout before it switches" {
+	local guard_line submodule_line switch_line
+	guard_line=$(grep -n '^	ensure_dotfiles_checkout_is_clean$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
+	submodule_line=$(grep -n '^	initialize_git_submodules$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
+	switch_line=$(grep -n '^	backend_switch ' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
+	[ "$submodule_line" -lt "$guard_line" ]
+	[ "$guard_line" -lt "$switch_line" ]
+}
+
+@test "a clean checkout passes the clean checkout guard" {
+	make_checkout_with_a_submodule "$BATS_TEST_TMPDIR/checkout"
+	run_clean_checkout_guard_on "$BATS_TEST_TMPDIR/checkout"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
+@test "the guard refuses modified, staged and untracked files, naming each" {
+	make_checkout_with_a_submodule "$BATS_TEST_TMPDIR/checkout"
+	echo changed >>"$BATS_TEST_TMPDIR/checkout/.gitmodules"
+	echo staged >"$BATS_TEST_TMPDIR/checkout/staged.txt"
+	git -C "$BATS_TEST_TMPDIR/checkout" add staged.txt
+	echo untracked >"$BATS_TEST_TMPDIR/checkout/untracked.txt"
+	run_clean_checkout_guard_on "$BATS_TEST_TMPDIR/checkout"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *" M .gitmodules"* ]]
+	[[ "$output" == *"A  staged.txt"* ]]
+	[[ "$output" == *"?? untracked.txt"* ]]
+	[[ "$output" == *"commit them before rebuilding"* ]]
+}
+
+@test "the guard names an untracked file inside a submodule" {
+	make_checkout_with_a_submodule "$BATS_TEST_TMPDIR/checkout"
+	echo untracked >"$BATS_TEST_TMPDIR/checkout/nested/untracked.txt"
+	run_clean_checkout_guard_on "$BATS_TEST_TMPDIR/checkout"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"nested: ?? untracked.txt"* ]]
+}
+
+@test "the guard fails closed when the checkout is not a git repository" {
+	mkdir "$BATS_TEST_TMPDIR/not-a-checkout"
+	GIT_CEILING_DIRECTORIES="$BATS_TEST_TMPDIR" run_clean_checkout_guard_on "$BATS_TEST_TMPDIR/not-a-checkout"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"cannot read the git status"* ]]
+}
+
 @test "a desktop refresh that fails does not fail a switch that already landed" {
 	grep -q 'backend_after_switch || echo' "$SCRIPT_UNDER_TEST"
 }
