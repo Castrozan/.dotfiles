@@ -58,9 +58,11 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  documentation.man.cache.enable = false;
-  documentation.doc.enable = false;
-  documentation.nixos.enable = false;
+  documentation = {
+    man.cache.enable = false;
+    doc.enable = false;
+    nixos.enable = false;
+  };
 
   system.stateVersion = nixpkgs-version;
 
