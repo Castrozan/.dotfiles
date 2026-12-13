@@ -78,7 +78,8 @@ run_nixos_rebuild() (
 	preparation_directory="$(mktemp -d -t dotfiles-rebuild-prefetch.XXXXXXXX)"
 	# shellcheck disable=SC2064
 	trap "rm -rf -- '${preparation_directory}'" EXIT
-	"$NIXOS_REBUILD_PREFETCH" "${preparation_directory}/request.json" "$DOTFILES_DIRECTORY" \
+	REBUILD_SOURCE_ROOTS_DIRECTORY="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-source-roots" \
+		"$NIXOS_REBUILD_PREFETCH" "${preparation_directory}/request.json" "$DOTFILES_DIRECTORY" \
 		"$rebuild_action" --flake "$flake_reference" "${lock_flags[@]}" "$@"
 	run_privileged env \
 		"PATH=${SETUID_WRAPPERS_DIRECTORY}:${PATH}" \
