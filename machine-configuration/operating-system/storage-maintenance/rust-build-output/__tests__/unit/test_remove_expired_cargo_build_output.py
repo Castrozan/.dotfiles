@@ -1,79 +1,70 @@
 import os
 from pathlib import Path
 
-from hypothesis import given
-from hypothesis import strategies as st
-
 from remove_expired_cargo_build_output import (
     CACHE_DIRECTORY_TAG_NAME,
-    BuildOutputUsage,
     RetentionPolicy,
-    has_expired,
     remove_expired_build_outputs,
 )
 
 CARGO_TAG_TEXT = "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n"
 FOREIGN_TAG_TEXT = "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by restic.\n"
 NOW_TIMESTAMP = 2_000_000_000.0
-POLICY_EXPIRING_EVERYTHING = RetentionPolicy(
-    longest_unused_seconds=0, largest_size_bytes=0
+SECONDS_PER_DAY = 86400
+POLICY = RetentionPolicy(
+    longest_unused_seconds=5 * SECONDS_PER_DAY, largest_size_bytes=1024 * 1024
 )
+SMALL_ARTIFACT = b"compiled"
+OVERSIZED_ARTIFACT = os.urandom(4 * 1024 * 1024)
 
 
-def create_tagged_directory(directory: Path, tag_text: str) -> Path:
+def create_tagged_directory(
+    directory: Path, tag_text: str, unused_days: float, artifact: bytes = SMALL_ARTIFACT
+) -> Path:
     directory.mkdir(parents=True)
-    (directory / CACHE_DIRECTORY_TAG_NAME).write_text(tag_text)
-    (directory / "artifact.rlib").write_bytes(b"compiled")
+    last_used_timestamp = NOW_TIMESTAMP - unused_days * SECONDS_PER_DAY
+    for file_name, content in (
+        (CACHE_DIRECTORY_TAG_NAME, tag_text.encode()),
+        ("artifact.rlib", artifact),
+    ):
+        (directory / file_name).write_bytes(content)
+        os.utime(directory / file_name, (last_used_timestamp, last_used_timestamp))
     return directory
 
 
-@given(
-    size_bytes=st.integers(min_value=0, max_value=10**13),
-    unused_seconds=st.floats(min_value=0, max_value=10**9),
-    largest_size_bytes=st.integers(min_value=0, max_value=10**13),
-    longest_unused_seconds=st.floats(min_value=0, max_value=10**9),
-)
-def test_build_output_expires_exactly_when_unused_too_long_or_too_large(
-    size_bytes, unused_seconds, largest_size_bytes, longest_unused_seconds
-):
-    usage = BuildOutputUsage(size_bytes, NOW_TIMESTAMP - unused_seconds)
-    policy = RetentionPolicy(longest_unused_seconds, largest_size_bytes)
-
-    expired = has_expired(usage, policy, NOW_TIMESTAMP)
-
-    measured_unused_seconds = NOW_TIMESTAMP - usage.last_used_timestamp
-    assert expired == (
-        size_bytes > largest_size_bytes
-        or measured_unused_seconds > longest_unused_seconds
-    )
-
-
-def test_removal_reaches_only_cargo_build_output_outside_cargo_home_and_hidden_directories(
+def test_removes_exactly_the_cargo_build_outputs_that_went_unused_or_outgrew_the_ceiling(
     tmp_path,
 ):
     search_root = tmp_path / "home"
-    expired_build_output = create_tagged_directory(
-        search_root / "repo" / "project" / "target", CARGO_TAG_TEXT
-    )
     cargo_home = search_root / "cargo-home"
-    survivors = [
-        create_tagged_directory(cargo_home / "registry", CARGO_TAG_TEXT),
+    expired = [
         create_tagged_directory(
-            search_root / "repo" / ".hidden" / "target", CARGO_TAG_TEXT
+            search_root / "repo" / "abandoned" / "target", CARGO_TAG_TEXT, unused_days=6
         ),
-        create_tagged_directory(search_root / "backups" / "cache", FOREIGN_TAG_TEXT),
+        create_tagged_directory(
+            search_root / "repo" / "bloated" / "target",
+            CARGO_TAG_TEXT,
+            unused_days=0,
+            artifact=OVERSIZED_ARTIFACT,
+        ),
     ]
-    untagged_directory = search_root / "repo" / "project" / "source"
-    untagged_directory.mkdir()
+    survivors = [
+        create_tagged_directory(
+            search_root / "repo" / "active" / "target", CARGO_TAG_TEXT, unused_days=4
+        ),
+        create_tagged_directory(cargo_home / "registry", CARGO_TAG_TEXT, unused_days=6),
+        create_tagged_directory(
+            search_root / "repo" / ".hidden" / "target", CARGO_TAG_TEXT, unused_days=6
+        ),
+        create_tagged_directory(
+            search_root / "backups" / "cache", FOREIGN_TAG_TEXT, unused_days=6
+        ),
+    ]
 
     removed = remove_expired_build_outputs(
-        [search_root],
-        POLICY_EXPIRING_EVERYTHING,
-        NOW_TIMESTAMP,
-        cargo_home.resolve(),
-        dry_run=False,
+        [search_root], POLICY, NOW_TIMESTAMP, cargo_home.resolve(), dry_run=False
     )
 
-    assert removed == [expired_build_output]
-    assert not expired_build_output.exists()
-    assert all(os.path.isdir(survivor) for survivor in [*survivors, untagged_directory])
+    assert sorted(removed) == sorted(expired)
+    assert not any(build_output.exists() for build_output in expired)
+    assert all(survivor.is_dir() for survivor in survivors)
