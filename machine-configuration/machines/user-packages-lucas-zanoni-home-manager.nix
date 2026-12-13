@@ -18,7 +18,9 @@
       curl
       delta
       docker-compose
+      dua
       duckdb
+      duf
       dust
       eza
       fastfetch
