@@ -1,3 +1,4 @@
+import fcntl
 import os
 from pathlib import Path
 
@@ -12,7 +13,9 @@ FOREIGN_TAG_TEXT = "Signature: 8a477f597d28d172789f06886806bc55\n# This file is 
 NOW_TIMESTAMP = 2_000_000_000.0
 SECONDS_PER_DAY = 86400
 POLICY = RetentionPolicy(
-    longest_unused_seconds=5 * SECONDS_PER_DAY, largest_size_bytes=1024 * 1024
+    longest_unused_seconds=5 * SECONDS_PER_DAY,
+    largest_size_bytes=1024 * 1024,
+    longest_wait_for_running_build_seconds=0,
 )
 SMALL_ARTIFACT = b"compiled"
 OVERSIZED_ARTIFACT = os.urandom(4 * 1024 * 1024)
@@ -32,7 +35,7 @@ def create_tagged_directory(
     return directory
 
 
-def test_removes_exactly_the_cargo_build_outputs_that_went_unused_or_outgrew_the_ceiling(
+def test_removes_exactly_the_idle_cargo_build_outputs_that_went_unused_or_outgrew_the_ceiling(
     tmp_path,
 ):
     search_root = tmp_path / "home"
@@ -59,11 +62,19 @@ def test_removes_exactly_the_cargo_build_outputs_that_went_unused_or_outgrew_the
         create_tagged_directory(
             search_root / "backups" / "cache", FOREIGN_TAG_TEXT, unused_days=6
         ),
+        create_tagged_directory(
+            search_root / "repo" / "building" / "target", CARGO_TAG_TEXT, unused_days=6
+        ),
     ]
+    running_build_lock_path = survivors[-1] / "debug" / ".cargo-lock"
+    running_build_lock_path.parent.mkdir()
+    running_build_lock_path.touch()
 
-    removed = remove_expired_build_outputs(
-        [search_root], POLICY, NOW_TIMESTAMP, cargo_home.resolve(), dry_run=False
-    )
+    with running_build_lock_path.open() as running_build_lock:
+        fcntl.flock(running_build_lock, fcntl.LOCK_EX)
+        removed = remove_expired_build_outputs(
+            [search_root], POLICY, NOW_TIMESTAMP, cargo_home.resolve(), dry_run=False
+        )
 
     assert sorted(removed) == sorted(expired)
     assert not any(build_output.exists() for build_output in expired)

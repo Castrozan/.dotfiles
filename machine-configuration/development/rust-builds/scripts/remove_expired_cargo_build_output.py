@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import fcntl
 import os
 import shutil
 import sys
@@ -7,18 +8,22 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
 CACHE_DIRECTORY_TAG_NAME = "CACHEDIR.TAG"
 CARGO_CACHE_DIRECTORY_TAG_MARKER = "cache directory tag created by cargo"
 SECONDS_PER_DAY = 86400
 BYTES_PER_GIGABYTE = 1024**3
 BYTES_PER_ALLOCATED_BLOCK = 512
+CARGO_BUILD_LOCK_PATTERNS = (".cargo-lock", "*/.cargo-lock", "*/*/.cargo-lock")
+SECONDS_BETWEEN_LOCK_ATTEMPTS = 5
 
 
 @dataclass(frozen=True)
 class RetentionPolicy:
     longest_unused_seconds: float
     largest_size_bytes: int
+    longest_wait_for_running_build_seconds: float
 
 
 @dataclass(frozen=True)
@@ -142,10 +147,54 @@ def remove_expired_build_outputs(
         print(
             f"{action} {build_output} ({usage.size_bytes / BYTES_PER_GIGABYTE:.1f} GiB)"
         )
-        if not dry_run:
-            shutil.rmtree(build_output, ignore_errors=True)
-        expired_build_outputs.append(build_output)
+        if dry_run or remove_once_no_build_runs(
+            build_output, policy.longest_wait_for_running_build_seconds
+        ):
+            expired_build_outputs.append(build_output)
     return expired_build_outputs
+
+
+def lock_against_running_builds(build_output: Path) -> list[IO] | None:
+    held_locks: list[IO] = []
+    for pattern in CARGO_BUILD_LOCK_PATTERNS:
+        for lock_path in build_output.glob(pattern):
+            try:
+                lock_file = lock_path.open()
+                held_locks.append(lock_file)
+                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                release_locks(held_locks)
+                return None
+    return held_locks
+
+
+def release_locks(held_locks: list[IO]) -> None:
+    for lock_file in held_locks:
+        lock_file.close()
+
+
+def remove_once_no_build_runs(build_output: Path, longest_wait_seconds: float) -> bool:
+    deadline = time.monotonic() + longest_wait_seconds
+    while True:
+        held_locks = lock_against_running_builds(build_output)
+        if held_locks is not None:
+            shutil.rmtree(build_output, ignore_errors=True)
+            release_locks(held_locks)
+            return True
+        if time.monotonic() >= deadline:
+            print(f"kept {build_output}: a build still holds it")
+            return False
+        time.sleep(SECONDS_BETWEEN_LOCK_ATTEMPTS)
+
+
+def home_search_roots(home_directory: Path, skipped_names: list[str]) -> list[Path]:
+    return [
+        child
+        for child in sorted(home_directory.iterdir())
+        if child.is_dir()
+        and not child.name.startswith(".")
+        and child.name not in skipped_names
+    ]
 
 
 def parse_arguments(arguments: list[str]) -> argparse.Namespace:
@@ -155,7 +204,11 @@ def parse_arguments(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("--unused-days", type=float, required=True)
     parser.add_argument("--largest-size-gigabytes", type=float, required=True)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("search_roots", nargs="+", type=Path)
+    parser.add_argument(
+        "--longest-wait-for-running-build-seconds", type=float, default=3600
+    )
+    parser.add_argument("--home-directory", type=Path, required=True)
+    parser.add_argument("--skipped-home-directory-name", action="append", default=[])
     return parser.parse_args(arguments)
 
 
@@ -164,9 +217,14 @@ def main(arguments: list[str]) -> int:
     policy = RetentionPolicy(
         longest_unused_seconds=parsed.unused_days * SECONDS_PER_DAY,
         largest_size_bytes=int(parsed.largest_size_gigabytes * BYTES_PER_GIGABYTE),
+        longest_wait_for_running_build_seconds=parsed.longest_wait_for_running_build_seconds,
     )
     remove_expired_build_outputs(
-        parsed.search_roots, policy, time.time(), cargo_home_directory(), parsed.dry_run
+        home_search_roots(parsed.home_directory, parsed.skipped_home_directory_name),
+        policy,
+        time.time(),
+        cargo_home_directory(),
+        parsed.dry_run,
     )
     return 0
 
