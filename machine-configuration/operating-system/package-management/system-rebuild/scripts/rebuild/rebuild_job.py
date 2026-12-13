@@ -22,10 +22,13 @@ CANCELLED_EXIT_STATUS = 130
 UNRECORDED_EXIT_STATUS = 1
 ALREADY_RUNNING_EXIT_STATUS = 75
 NO_JOB_EXIT_STATUS = 3
+CANCEL_GRACE_SECONDS = 10.0
 
 
-def supervise(rebuild_executable: str, job: RebuildJob) -> None:
+def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) -> None:
     os.setsid()
+    os.read(record_is_written, 1)
+    os.close(record_is_written)
     with open(job_log_path(), "wb") as log_file, open(os.devnull, "rb") as no_input:
         os.dup2(no_input.fileno(), sys.stdin.fileno())
         os.dup2(log_file.fileno(), sys.stdout.fileno())
@@ -43,13 +46,18 @@ def start(rebuild_executable: str, arguments: list[str]) -> int:
         return ALREADY_RUNNING_EXIT_STATUS
     state_directory().mkdir(parents=True, exist_ok=True)
     sys.stdout.flush()
+    record_is_written, record_writer = os.pipe()
     supervisor_process_id = os.fork()
     if supervisor_process_id == 0:
+        os.close(record_writer)
         supervise(
             rebuild_executable,
             RebuildJob(os.getpid(), time.time(), arguments),
+            record_is_written,
         )
+    os.close(record_is_written)
     write_job(RebuildJob(supervisor_process_id, time.time(), arguments))
+    os.close(record_writer)
     print(f"rebuild started in the background, pid {supervisor_process_id}.")
     print_inspection_commands()
     return 0
@@ -113,12 +121,28 @@ def wait() -> int:
     return finished_job.exit_status
 
 
+def process_group_ended(process_group_id: int) -> bool:
+    deadline = time.monotonic() + CANCEL_GRACE_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(process_group_id, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            pass
+        time.sleep(LIVENESS_POLL_SECONDS)
+    return False
+
+
 def cancel() -> int:
     job = read_job()
     if job is None or not job.is_running():
         print("no rebuild is running.")
         return NO_JOB_EXIT_STATUS
     os.killpg(job.supervisor_process_id, signal.SIGTERM)
+    if not process_group_ended(job.supervisor_process_id):
+        print("rebuild did not stop: part of it runs outside this user's reach.")
+        return UNRECORDED_EXIT_STATUS
     write_job(job.finished_with(CANCELLED_EXIT_STATUS))
     print(f"rebuild cancelled after {job.elapsed_seconds()}s.")
     return 0
