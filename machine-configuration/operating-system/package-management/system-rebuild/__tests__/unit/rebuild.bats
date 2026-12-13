@@ -164,13 +164,12 @@ make_checkout_with_a_submodule() {
 }
 
 run_clean_checkout_guard_on() {
-	run bash -c 'source <(sed "/^readonly DOTFILES_DIRECTORY=/d" "$1"); DOTFILES_DIRECTORY="$2"; ensure_dotfiles_checkout_is_clean' \
-		_ "$SCRIPT_UNDER_TEST" "$1"
+	run ensure_checkout_is_clean "$1"
 }
 
 @test "the entrypoint refuses a dirty checkout before it switches" {
 	local guard_line submodule_line switch_line
-	guard_line=$(grep -n '^	ensure_dotfiles_checkout_is_clean$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
+	guard_line=$(grep -n '^	ensure_checkout_is_clean "$DOTFILES_DIRECTORY"$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
 	submodule_line=$(grep -n '^	initialize_git_submodules$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
 	switch_line=$(grep -n '^	backend_switch ' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
 	[ "$submodule_line" -lt "$guard_line" ]
