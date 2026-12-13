@@ -10,6 +10,7 @@ INTERRUPTED_OPERATION_MARKERS = (
     "CHERRY_PICK_HEAD",
     "REVERT_HEAD",
 )
+GIT_TIMEOUT_SECONDS = 120
 
 
 def git(repository, *arguments):
@@ -18,6 +19,7 @@ def git(repository, *arguments):
         check=True,
         capture_output=True,
         text=True,
+        timeout=GIT_TIMEOUT_SECONDS,
     ).stdout
 
 
@@ -102,6 +104,9 @@ def main():
             stash_when_stale(repository, stale_seconds)
     except subprocess.CalledProcessError as error:
         print(error.stderr.strip(), file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired as error:
+        print(error, file=sys.stderr)
         return 1
     return 0
 
