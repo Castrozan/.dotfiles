@@ -5,21 +5,38 @@
   ...
 }:
 let
-  retentionDays = 5;
-  largestBuildOutputPerProject = "10GB";
+  unusedDays = 5;
+  largestSizePerProject = "10GB";
+  largestSizeGigabytesPerBuildOutput = 25;
+
+  privacyProtectedDarwinHomeDirectoryNames = [
+    "Desktop"
+    "Documents"
+    "Downloads"
+    "Library"
+    "Movies"
+    "Music"
+    "Pictures"
+    "Public"
+  ];
 
   sweepRustBuildOutput = pkgs.writeShellScript "sweep-rust-build-output" ''
     export PATH="${
       lib.makeBinPath [
         pkgs.cargo
         pkgs.cargo-sweep
+        pkgs.python312
+        pkgs.coreutils
       ]
     }:$PATH"
-    cargo-sweep sweep --recursive --time ${toString retentionDays} "$HOME"
-    cargo-sweep sweep --recursive --maxsize ${largestBuildOutputPerProject} "$HOME"
+    exec ${pkgs.bash}/bin/bash ${./scripts}/sweep-rust-build-output.sh \
+      ${toString unusedDays} ${largestSizePerProject} ${toString largestSizeGigabytesPerBuildOutput} \
+      ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin (
+        lib.concatStringsSep " " privacyProtectedDarwinHomeDirectoryNames
+      )}
   '';
 
-  description = "Remove Rust build output unused for ${toString retentionDays} days or beyond ${largestBuildOutputPerProject} per project";
+  description = "Remove Rust build output unused for ${toString unusedDays} days or beyond its size ceiling";
 in
 lib.mkMerge [
   { home.packages = [ pkgs.cargo-sweep ]; }
