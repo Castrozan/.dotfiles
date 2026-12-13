@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
 import argparse
-import fcntl
 import os
-import shutil
 import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+
+from idle_build_output_removal import remove_once_no_build_runs
 
 CACHE_DIRECTORY_TAG_NAME = "CACHEDIR.TAG"
 CARGO_CACHE_DIRECTORY_TAG_MARKER = "cache directory tag created by cargo"
 SECONDS_PER_DAY = 86400
 BYTES_PER_GIGABYTE = 1024**3
 BYTES_PER_ALLOCATED_BLOCK = 512
-CARGO_BUILD_LOCK_PATTERNS = (".cargo-lock", "*/.cargo-lock", "*/*/.cargo-lock")
-SECONDS_BETWEEN_LOCK_ATTEMPTS = 5
 
 
 @dataclass(frozen=True)
@@ -152,39 +149,6 @@ def remove_expired_build_outputs(
         ):
             expired_build_outputs.append(build_output)
     return expired_build_outputs
-
-
-def lock_against_running_builds(build_output: Path) -> list[IO] | None:
-    held_locks: list[IO] = []
-    for pattern in CARGO_BUILD_LOCK_PATTERNS:
-        for lock_path in build_output.glob(pattern):
-            try:
-                lock_file = lock_path.open()
-                held_locks.append(lock_file)
-                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                release_locks(held_locks)
-                return None
-    return held_locks
-
-
-def release_locks(held_locks: list[IO]) -> None:
-    for lock_file in held_locks:
-        lock_file.close()
-
-
-def remove_once_no_build_runs(build_output: Path, longest_wait_seconds: float) -> bool:
-    deadline = time.monotonic() + longest_wait_seconds
-    while True:
-        held_locks = lock_against_running_builds(build_output)
-        if held_locks is not None:
-            shutil.rmtree(build_output, ignore_errors=True)
-            release_locks(held_locks)
-            return True
-        if time.monotonic() >= deadline:
-            print(f"kept {build_output}: a build still holds it")
-            return False
-        time.sleep(SECONDS_BETWEEN_LOCK_ATTEMPTS)
 
 
 def home_search_roots(home_directory: Path, skipped_names: list[str]) -> list[Path]:
