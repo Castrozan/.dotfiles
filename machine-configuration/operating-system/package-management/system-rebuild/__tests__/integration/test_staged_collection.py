@@ -41,7 +41,7 @@ def test_staged_clients_exit_before_realization_and_use_native_activation(
     assert "eval" in events[0]["arguments"]
     assert "--realise" in events[1]["arguments"]
     assert events[0]["pid"] != events[1]["pid"]
-    assert all(event["gc"] == ["67108864", None] for event in events)
+    assert all(event["gc"] == ["2147483648", None] for event in events)
     assert "--offline" in events[0]["arguments"]
     assert "allow-import-from-derivation" not in events[0]["arguments"]
     activation = read_events(tmp_path, "native-events")
