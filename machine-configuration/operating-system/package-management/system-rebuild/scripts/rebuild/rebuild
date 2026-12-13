@@ -108,23 +108,6 @@ initialize_git_submodules() {
 	git -C "$DOTFILES_DIRECTORY" submodule update --init --recursive 2>/dev/null || true
 }
 
-list_uncommitted_changes_in() {
-	local checkout="$1"
-	git -C "$checkout" status --porcelain=v1 --untracked-files=all || return 1
-	# shellcheck disable=SC2016
-	git -C "$checkout" submodule --quiet foreach --recursive \
-		'git status --porcelain=v1 --untracked-files=all | sed "s|^|${displaypath}: |"'
-}
-
-ensure_checkout_is_clean() {
-	local checkout="$1" uncommitted_changes
-	uncommitted_changes="$(list_uncommitted_changes_in "$checkout")" ||
-		fail "cannot read the git status of ${checkout}"
-	[ -n "$uncommitted_changes" ] || return 0
-	printf '%s\n' "$uncommitted_changes" >&2
-	fail "${checkout} has uncommitted changes; commit them before rebuilding"
-}
-
 nudge_clawde_agents_to_redeploy_on_continued_sessions() {
 	command -v clawde-redeploy >/dev/null 2>&1 || return 0
 	clawde-redeploy || true
@@ -181,9 +164,8 @@ main() {
 
 	backend_prepare_environment
 	prepare_exclusive_rebuild_lock
-	initialize_git_submodules
-	ensure_checkout_is_clean "$DOTFILES_DIRECTORY"
 	prepare_rebuild_memory_metrics
+	initialize_git_submodules
 
 	if [ "$rebuild_action" = "boot" ]; then
 		backend_boot "$@"
