@@ -108,20 +108,21 @@ initialize_git_submodules() {
 	git -C "$DOTFILES_DIRECTORY" submodule update --init --recursive 2>/dev/null || true
 }
 
-list_uncommitted_dotfiles_changes() {
-	git -C "$DOTFILES_DIRECTORY" status --porcelain=v1 --untracked-files=all || return 1
+list_uncommitted_changes_in() {
+	local checkout="$1"
+	git -C "$checkout" status --porcelain=v1 --untracked-files=all || return 1
 	# shellcheck disable=SC2016
-	git -C "$DOTFILES_DIRECTORY" submodule --quiet foreach --recursive \
+	git -C "$checkout" submodule --quiet foreach --recursive \
 		'git status --porcelain=v1 --untracked-files=all | sed "s|^|${displaypath}: |"'
 }
 
-ensure_dotfiles_checkout_is_clean() {
-	local uncommitted_changes
-	uncommitted_changes="$(list_uncommitted_dotfiles_changes)" ||
-		fail "cannot read the git status of ${DOTFILES_DIRECTORY}"
+ensure_checkout_is_clean() {
+	local checkout="$1" uncommitted_changes
+	uncommitted_changes="$(list_uncommitted_changes_in "$checkout")" ||
+		fail "cannot read the git status of ${checkout}"
 	[ -n "$uncommitted_changes" ] || return 0
 	printf '%s\n' "$uncommitted_changes" >&2
-	fail "${DOTFILES_DIRECTORY} has uncommitted changes; commit them before rebuilding"
+	fail "${checkout} has uncommitted changes; commit them before rebuilding"
 }
 
 nudge_clawde_agents_to_redeploy_on_continued_sessions() {
@@ -182,7 +183,7 @@ main() {
 	prepare_exclusive_rebuild_lock
 	prepare_rebuild_memory_metrics
 	initialize_git_submodules
-	ensure_dotfiles_checkout_is_clean
+	ensure_checkout_is_clean "$DOTFILES_DIRECTORY"
 
 	if [ "$rebuild_action" = "boot" ]; then
 		backend_boot "$@"
