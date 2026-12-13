@@ -4,6 +4,8 @@ shopt -s expand_aliases
 
 [[ -d /run/wrappers/bin ]] && [[ ":$PATH:" != *":/run/wrappers/bin:"* ]] && export PATH="/run/wrappers/bin:$PATH"
 
+. "$HOME/.dotfiles/machine-configuration/terminal/shell/bash/agent-tool-shell/command_duration.sh"
+
 alias clebr='cd $HOME/.clebr'
 alias bashrc='nvim ~/.bashrc'
 alias b='btop'
