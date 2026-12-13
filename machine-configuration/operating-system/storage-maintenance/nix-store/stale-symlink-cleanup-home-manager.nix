@@ -28,10 +28,24 @@ let
   };
 in
 {
-  home.activation.removeStaleNixStoreSymlinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${removeStaleNixStoreSymlinks}/bin/remove-stale-nix-store-symlinks \
-      ${toString scanSecondsPerDirectory} ${
+  systemd.user.services.stale-nix-store-symlink-cleanup = {
+    Unit.Description = "Remove dangling nix store symlinks from the home directory";
+    Service = {
+      Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
+      ExecStart = "${removeStaleNixStoreSymlinks}/bin/remove-stale-nix-store-symlinks ${toString scanSecondsPerDirectory} ${
         lib.escapeShellArgs ([ configurationDirectory ] ++ directoriesToScan)
-      }
-  '';
+      }";
+    };
+  };
+
+  systemd.user.timers.stale-nix-store-symlink-cleanup = {
+    Unit.Description = "Remove dangling nix store symlinks daily";
+    Timer = {
+      OnCalendar = "daily";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
 }
