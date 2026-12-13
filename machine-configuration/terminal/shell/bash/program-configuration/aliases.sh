@@ -4,6 +4,7 @@ shopt -s expand_aliases
 
 [[ -d /run/wrappers/bin ]] && [[ ":$PATH:" != *":/run/wrappers/bin:"* ]] && export PATH="/run/wrappers/bin:$PATH"
 
+# shellcheck source=/dev/null
 . "$HOME/.dotfiles/machine-configuration/terminal/shell/bash/agent-tool-shell/command_duration.sh"
 
 alias clebr='cd $HOME/.clebr'

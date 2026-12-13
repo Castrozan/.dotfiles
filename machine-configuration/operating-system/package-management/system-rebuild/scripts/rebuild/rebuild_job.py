@@ -23,6 +23,8 @@ UNRECORDED_EXIT_STATUS = 1
 ALREADY_RUNNING_EXIT_STATUS = 75
 NO_JOB_EXIT_STATUS = 3
 CANCEL_GRACE_SECONDS = 10.0
+REBUILD_TIMEOUT_SECONDS = 4 * 60 * 60
+TIMED_OUT_EXIT_STATUS = 124
 
 
 def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) -> None:
@@ -33,7 +35,13 @@ def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) 
         os.dup2(no_input.fileno(), sys.stdin.fileno())
         os.dup2(log_file.fileno(), sys.stdout.fileno())
         os.dup2(log_file.fileno(), sys.stderr.fileno())
-    exit_status = subprocess.call([rebuild_executable, "--foreground", *job.arguments])
+    try:
+        exit_status = subprocess.call(
+            [rebuild_executable, "--foreground", *job.arguments],
+            timeout=REBUILD_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        exit_status = TIMED_OUT_EXIT_STATUS
     write_job(job.finished_with(exit_status))
     os._exit(0)
 
@@ -88,23 +96,27 @@ def log_tail() -> str:
     return "\n".join(lines[-LOG_TAIL_LINE_COUNT:])
 
 
+def stream_log_until_finished(job: RebuildJob) -> None:
+    with open(job_log_path(), errors="replace") as log_file:
+        while True:
+            chunk = log_file.read()
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+            if not chunk and not job.is_running():
+                return
+            if not chunk:
+                time.sleep(LIVENESS_POLL_SECONDS)
+
+
 def log(follow: bool) -> int:
     job = read_job()
     if job is None:
         return status()
-    if not follow:
-        print(log_tail())
+    if follow:
+        stream_log_until_finished(job)
         return 0
-    with open(job_log_path(), errors="replace") as log_file:
-        while True:
-            chunk = log_file.read()
-            if chunk:
-                sys.stdout.write(chunk)
-                sys.stdout.flush()
-                continue
-            if not job.is_running():
-                return 0
-            time.sleep(LIVENESS_POLL_SECONDS)
+    print(log_tail())
+    return 0
 
 
 def wait() -> int:
