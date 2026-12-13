@@ -9,7 +9,7 @@ detect_backend_name() { echo "$TEST_REBUILD_PLATFORM"; }
 ensure_nix_is_on_the_path() { echo nix-ready >> "$TEST_EVENTS"; }
 initialize_git_submodules() { echo git-ready >> "$TEST_EVENTS"; }
 nudge_clawde_agents_to_redeploy_on_continued_sessions() { echo fleet >> "$TEST_EVENTS"; }
-main "$@"
+main --foreground "$@"
 """
     return subprocess.run(
         ["bash", "-c", program, "rebuild-test", *arguments],
