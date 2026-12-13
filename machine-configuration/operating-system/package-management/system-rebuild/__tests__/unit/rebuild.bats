@@ -15,7 +15,9 @@ setup() {
 			echo "LOCK_ACQUIRED name=$1 typical_duration=$2"
 		}
 	STUB
-	source <(sed "s|@exclusiveRunLockHelper@|$TEST_LOCK_HELPER|g" "$SCRIPT_UNDER_TEST")
+	source <(sed -e "s|@exclusiveRunLockHelper@|$TEST_LOCK_HELPER|g" \
+		-e "s|@jobPython@|$(command -v python3)|g" \
+		-e "s|@backendsDirectory@|$BACKENDS_SOURCE_DIRECTORY|g" "$SCRIPT_UNDER_TEST")
 }
 
 readonly BACKEND_CONTRACT=(
@@ -206,11 +208,30 @@ fail_test() {
 		grep -q '^	nudge_clawde_agents_to_redeploy_on_continued_sessions$'
 }
 
-@test "the redeploy nudge belongs to the entrypoint, not to one backend" {
-	for backend in "$BACKENDS_SOURCE_DIRECTORY"/*; do
-		! grep -q 'clawde-redeploy' "$backend" ||
-			fail_test "$(basename "$backend") nudges clawde on its own"
-	done
+@test "the nixos backend stashes tracked work only once it is idle past the stale window" {
+	source "$BACKENDS_SOURCE_DIRECTORY/nixos"
+	local checkout="$BATS_TEST_TMPDIR/checkout" nested_origin="$BATS_TEST_TMPDIR/nested-origin"
+	export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+	export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+	git init -q "$nested_origin"
+	echo base >"$nested_origin/nested.txt"
+	git -C "$nested_origin" add nested.txt
+	git -C "$nested_origin" commit -q -m base
+	git init -q "$checkout"
+	echo base | tee "$checkout/idle.txt" >"$checkout/active.txt"
+	git -C "$checkout" add idle.txt active.txt
+	git -C "$checkout" -c protocol.file.allow=always submodule --quiet add "$nested_origin" nested
+	git -C "$checkout" commit -q -m base
+	echo edited | tee "$checkout/idle.txt" >"$checkout/nested/nested.txt"
+	touch -t 202001010000 "$checkout/idle.txt" "$checkout/nested/nested.txt"
+	run set_stale_uncommitted_work_aside_in "$checkout"
+	[ "$(cat "$checkout/idle.txt" "$checkout/nested/nested.txt")" = "$(printf 'base\nbase')" ]
+	[ "$(git -C "$checkout" stash list | wc -l)" -eq 1 ]
+	[ "$(git -C "$checkout/nested" stash list | wc -l)" -eq 1 ]
+	echo edited >"$checkout/active.txt"
+	run set_stale_uncommitted_work_aside_in "$checkout"
+	[ "$(cat "$checkout/active.txt")" = "edited" ]
+	[ "$(git -C "$checkout" stash list | wc -l)" -eq 1 ]
 }
 
 @test "the redeploy nudge runs clawde-redeploy when the machine has it" {

@@ -4,6 +4,7 @@ readonly SETUID_WRAPPERS_DIRECTORY="/run/wrappers/bin"
 readonly AGENIX_IDENTITY_KEY="${HOME}/.ssh/id_ed25519"
 readonly MACHINE_LOCAL_ENTRYPOINT_DIRECTORY="${MACHINE_LOCAL_ENTRYPOINT_DIRECTORY:-${HOME}/zanoni-system}"
 readonly MACHINE_LOCAL_ENTRYPOINT_OWNER="chise"
+readonly STALE_UNCOMMITTED_WORK_SECONDS=60
 
 run_privileged() {
 	local sudo_binary="sudo"
@@ -59,11 +60,18 @@ backend_prepare_environment() {
 	take_ownership_of_the_agenix_identity_key
 }
 
+set_stale_uncommitted_work_aside_in() {
+	"$REBUILD_JOB_PYTHON" "${BACKENDS_DIRECTORY%/*}/stale_checkout_changes.py" \
+		"$1" "$STALE_UNCOMMITTED_WORK_SECONDS" ||
+		echo ":: Could not set stale uncommitted work aside in $1." >&2
+}
+
 run_nixos_rebuild() (
 	local rebuild_action="$1"
 	shift
 	[ -x "$NIXOS_REBUILD_PREFETCH" ] || fail "NixOS rebuild prefetch infrastructure is missing"
 	[ -x "$NIXOS_STAGED_REBUILD" ] || fail "NixOS staged rebuild infrastructure is missing"
+	set_stale_uncommitted_work_aside_in "$DOTFILES_DIRECTORY"
 
 	local flake_reference
 	flake_reference="$(resolve_flake_reference "$MACHINE_ALIAS")"
