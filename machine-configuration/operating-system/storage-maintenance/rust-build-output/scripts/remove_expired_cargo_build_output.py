@@ -43,21 +43,44 @@ def find_cargo_build_outputs(search_root: Path, cargo_home: Path) -> Iterator[Pa
     search_root_device = search_root.stat().st_dev
     for current_directory, child_directory_names, file_names in os.walk(search_root):
         current_path = Path(current_directory)
-        if current_path.resolve().is_relative_to(cargo_home):
-            child_directory_names.clear()
-            continue
-        if CACHE_DIRECTORY_TAG_NAME in file_names and is_cargo_cache_directory(
-            current_path
-        ):
-            child_directory_names.clear()
+        if is_cargo_build_output(current_path, file_names, cargo_home):
             yield current_path
-            continue
-        child_directory_names[:] = [
-            name
-            for name in child_directory_names
-            if not name.startswith(".")
-            and is_on_device(current_path / name, search_root_device)
-        ]
+        child_directory_names[:] = searchable_child_directory_names(
+            current_path,
+            child_directory_names,
+            file_names,
+            cargo_home,
+            search_root_device,
+        )
+
+
+def is_cargo_build_output(
+    directory: Path, file_names: list[str], cargo_home: Path
+) -> bool:
+    if directory.resolve().is_relative_to(cargo_home):
+        return False
+    return CACHE_DIRECTORY_TAG_NAME in file_names and is_cargo_cache_directory(
+        directory
+    )
+
+
+def searchable_child_directory_names(
+    directory: Path,
+    child_directory_names: list[str],
+    file_names: list[str],
+    cargo_home: Path,
+    search_root_device: int,
+) -> list[str]:
+    if directory.resolve().is_relative_to(cargo_home):
+        return []
+    if is_cargo_build_output(directory, file_names, cargo_home):
+        return []
+    return [
+        name
+        for name in child_directory_names
+        if not name.startswith(".")
+        and is_on_device(directory / name, search_root_device)
+    ]
 
 
 def is_on_device(path: Path, device: int) -> bool:
@@ -91,6 +114,19 @@ def has_expired(
     return now_timestamp - usage.last_used_timestamp > policy.longest_unused_seconds
 
 
+def find_expired_build_outputs(
+    search_roots: list[Path],
+    policy: RetentionPolicy,
+    now_timestamp: float,
+    cargo_home: Path,
+) -> Iterator[tuple[Path, BuildOutputUsage]]:
+    for search_root in filter(Path.is_dir, search_roots):
+        for build_output in find_cargo_build_outputs(search_root, cargo_home):
+            usage = measure_build_output_usage(build_output)
+            if has_expired(usage, policy, now_timestamp):
+                yield build_output, usage
+
+
 def remove_expired_build_outputs(
     search_roots: list[Path],
     policy: RetentionPolicy,
@@ -99,19 +135,16 @@ def remove_expired_build_outputs(
     dry_run: bool,
 ) -> list[Path]:
     expired_build_outputs = []
-    for search_root in search_roots:
-        if not search_root.is_dir():
-            continue
-        for build_output in find_cargo_build_outputs(search_root, cargo_home):
-            usage = measure_build_output_usage(build_output)
-            if not has_expired(usage, policy, now_timestamp):
-                continue
-            expired_build_outputs.append(build_output)
-            print(
-                f"{'would remove' if dry_run else 'removing'} {build_output} ({usage.size_bytes / BYTES_PER_GIGABYTE:.1f} GiB)"
-            )
-            if not dry_run:
-                shutil.rmtree(build_output, ignore_errors=True)
+    action = "would remove" if dry_run else "removing"
+    for build_output, usage in find_expired_build_outputs(
+        search_roots, policy, now_timestamp, cargo_home
+    ):
+        print(
+            f"{action} {build_output} ({usage.size_bytes / BYTES_PER_GIGABYTE:.1f} GiB)"
+        )
+        if not dry_run:
+            shutil.rmtree(build_output, ignore_errors=True)
+        expired_build_outputs.append(build_output)
     return expired_build_outputs
 
 
