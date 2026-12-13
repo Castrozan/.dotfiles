@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from staged_sources import (
     archived_store_paths,
     local_source_directory,
     pin_local_source,
+    replace_source_roots,
     retain_source_roots,
     without_source_overrides,
 )
@@ -30,7 +32,9 @@ def selected_public_source_reference(root_reference, public_directory, input_ove
     return public_reference
 
 
-def prepare_rebuild_sources(request_path, public_directory, arguments):
+def prepare_rebuild_sources(
+    request_path, public_directory, arguments, persistent_roots_directory
+):
     options = parse_native_options(arguments)
     if len(arguments) < 3 or arguments[1] != "--flake":
         raise ValueError("rebuild source must remain the machine-local entrypoint")
@@ -70,6 +74,9 @@ def prepare_rebuild_sources(request_path, public_directory, arguments):
     retain_source_roots(
         sorted(sources), Path(request_path).parent, "prefetch_retention"
     )
+    replace_source_roots(
+        sorted(sources), persistent_roots_directory, "prefetch_persistent_retention"
+    )
     prepared_arguments = [
         options.action,
         "--flake",
@@ -91,7 +98,12 @@ def prepare_rebuild_sources(request_path, public_directory, arguments):
 
 def main():
     try:
-        prepare_rebuild_sources(sys.argv[1], sys.argv[2], sys.argv[3:])
+        prepare_rebuild_sources(
+            sys.argv[1],
+            sys.argv[2],
+            sys.argv[3:],
+            os.environ["REBUILD_SOURCE_ROOTS_DIRECTORY"],
+        )
         return 0
     except subprocess.CalledProcessError as error:
         return command_failure_status(error)

@@ -164,6 +164,7 @@ def build_staged_environment(managed_environment, directory):
         "NIXOS_STAGED_REBUILD_SCRIPTS": str(SCRIPTS),
         "TEST_PHASE_DIRECTORY": str(directory),
         "TEST_NATIVE_LOG": str(directory / "native-events"),
+        "REBUILD_SOURCE_ROOTS_DIRECTORY": str(directory / "persistent-source-roots"),
     }
 
 

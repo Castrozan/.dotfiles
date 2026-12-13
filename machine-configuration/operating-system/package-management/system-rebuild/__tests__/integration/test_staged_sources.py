@@ -63,6 +63,11 @@ def test_user_prefetch_captures_public_inputs_and_private_immutable_root(
     managed_rebuild_environment, tmp_path
 ):
     environment = prefetch_environment(managed_rebuild_environment, tmp_path)
+    persistent_roots = tmp_path / "persistent-source-roots"
+    persistent_roots.mkdir()
+    (persistent_roots / "sources-9").symlink_to(
+        "/nix/store/99999999999999999999999999999999-superseded-source"
+    )
     completed = run_prefetch(environment, tmp_path)
     assert completed.returncode == 0, completed.stderr
     request = json.loads((tmp_path / "request.json").read_text())
@@ -79,7 +84,7 @@ def test_user_prefetch_captures_public_inputs_and_private_immutable_root(
         f"path:{SOURCE_PATH}",
     ]
     events = read_events(tmp_path)
-    assert len(events) == 7
+    assert len(events) == 8
     archives = [event for event in events if "archive" in event["arguments"]]
     assert len(archives) == 2
     assert all("rev=" + "a" * 40 in event["arguments"][-1] for event in archives)
@@ -88,6 +93,9 @@ def test_user_prefetch_captures_public_inputs_and_private_immutable_root(
     assert "phase=prefetch_private" in completed.stderr
     assert (tmp_path / "prefetch-public/devenv").is_symlink()
     assert "phase=prefetch_devenv_integrity" in completed.stderr
+    assert {str(root.readlink()) for root in persistent_roots.iterdir()} == set(
+        request["sources"]
+    )
 
 
 def test_dirty_source_rejected_before_fetch_or_privilege_handoff(

@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
@@ -180,3 +181,9 @@ def retain_source_roots(sources, directory, phase):
         ],
         True,
     )
+
+
+def replace_source_roots(sources, directory, phase):
+    shutil.rmtree(directory, ignore_errors=True)
+    Path(directory).mkdir(parents=True)
+    retain_source_roots(sources, directory, phase)
