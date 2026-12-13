@@ -4,6 +4,7 @@ let
   chisePrivateConfigExists = builtins.pathExists (
     privateConfigRoot + "/machines/chise/clawde-agents"
   );
+  chiseAvatarDiscordVoice = privateConfigRoot + "/machines/chise/avatar-discord-voice.nix";
 in
 {
   imports = [
@@ -94,5 +95,6 @@ in
   ]
   ++ lib.optionals chisePrivateConfigExists [
     "${privateConfigRoot}/machines/chise/clawde-agents"
-  ];
+  ]
+  ++ lib.optional (builtins.pathExists chiseAvatarDiscordVoice) chiseAvatarDiscordVoice;
 }
