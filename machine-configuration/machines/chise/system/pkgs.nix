@@ -20,6 +20,8 @@
       curl
       deno
       docker
+      dua
+      duf
       dust
       eza
       fastfetch
