@@ -2045,11 +2045,11 @@
     "private-config": {
       "flake": false,
       "locked": {
-        "lastModified": 1774228123,
-        "narHash": "sha256-vP5fg0q3qjmoyYnldoABFccP/Vo7ei/zMO5TYAh7/N0=",
+        "lastModified": 1797274617,
+        "narHash": "sha256-2cEfZI5RtzZ7mwAHP0osiOYNkZmSNUtA3FMT71W4lqA=",
         "ref": "refs/heads/master",
-        "rev": "512cba054b6cec8795c287245f170e334d0c2fd1",
-        "revCount": 3,
+        "rev": "97b63580067cc2d896e5a0d19d08ac528ac8a1e2",
+        "revCount": 4,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/private-config"
       },
