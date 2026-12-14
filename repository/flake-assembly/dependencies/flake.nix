@@ -48,7 +48,7 @@
     };
 
     a2a-client = {
-      url = "github:Castrozan/a2a/452920bccf179c34358fdc4e2c024c9c557cbc26";
+      url = "github:Castrozan/a2a/6459a6705c927b21848089cdedb0536eb1ad66df";
       flake = false;
     };
 
@@ -73,7 +73,7 @@
     };
 
     chrome-devtools-toolkit = {
-      url = "github:Castrozan/chrome-devtools-toolkit/11a22b9e89c22e097fb1e297d368e989a6e5ee51";
+      url = "github:Castrozan/chrome-devtools-toolkit/5a5ad4c99f6a21c59dff0537679c9c889844dc3f";
       flake = false;
     };
 
