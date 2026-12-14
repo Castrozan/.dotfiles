@@ -1,19 +1,17 @@
 menu:
   - key: t
-    desc: Tile every window on screen
-    cmd: hyprctl dispatch layoutmsg fit all
-  - key: h
-    desc: Halves
-    cmd: hyprctl dispatch layoutmsg colresize all 0.5
-  - key: c
-    desc: Carousel (every window full size)
-    cmd: hyprctl dispatch layoutmsg colresize all 1.0
+    desc: Cycle tiling (tiled, halves, carousel)
+    cmd: hypr-scrolling-tiling-cycle
+    keep_open: true
   - key: m
     desc: Center the focused window
     cmd: hyprctl dispatch layoutmsg center
   - key: o
-    desc: Pop out (float+pin)
-    cmd: hyprctl dispatch togglefloating && hyprctl dispatch pin
+    desc: Pop out (float+pin) or put back
+    cmd: >-
+      hyprctl activewindow -j | jq -e .floating >/dev/null
+      && hyprctl --batch "dispatch pin; dispatch togglefloating"
+      || hyprctl --batch "dispatch togglefloating; dispatch resizeactive exact 50% 50%; dispatch centerwindow; dispatch pin"
   - key: f
     desc: True fullscreen
     cmd: hyprctl dispatch fullscreen 0
