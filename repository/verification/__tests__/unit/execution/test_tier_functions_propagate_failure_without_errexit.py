@@ -55,21 +55,20 @@ def run_pytest_tier_without_errexit(repo_root: pathlib.Path):
     )
 
 
-def test_the_pytest_tier_reports_a_failing_run_without_relying_on_errexit(tmp_path):
+def test_the_pytest_tier_propagates_status_without_relying_on_errexit(tmp_path):
     if shutil.which("pytest") is None:
         pytest.skip("pytest unavailable")
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
     build_repo_with_one_failing_unit_test(repo_root)
+    test_file = repo_root / "home/base/mod/__tests__/unit/test_failing.py"
 
-    completed = run_pytest_tier_without_errexit(repo_root)
-
-    assert completed.returncode != 0, (
-        "the tier function must return the runner's exit code, otherwise a caller "
-        "without set -e, which is exactly how CI sources these libraries, records a "
-        "green run over failing tests.\n"
-        f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
-    )
+    for assertion, expected_success in (("False", False), ("True", True)):
+        test_file.write_text(f"def test_example():\n    assert {assertion}\n")
+        completed = run_pytest_tier_without_errexit(repo_root)
+        assert (completed.returncode == 0) == expected_success, (
+            f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
+        )
 
 
 def run_line_count_check_without_errexit(script_directory: pathlib.Path):
@@ -86,44 +85,12 @@ def run_line_count_check_without_errexit(script_directory: pathlib.Path):
     )
 
 
-def test_the_line_count_check_reports_a_violation_without_relying_on_errexit(tmp_path):
+def test_the_line_count_check_propagates_status_without_relying_on_errexit(tmp_path):
     if shutil.which("python3") is None:
         pytest.skip("python3 unavailable")
-    (tmp_path / "check-line-counts.py").write_text("raise SystemExit(1)\n")
-
-    completed = run_line_count_check_without_errexit(tmp_path)
-
-    assert completed.returncode != 0, (
-        "the check must return the policy script's exit code, otherwise the trailing "
-        "echo becomes the function's status and a violation reads as a pass once the "
-        "tier runner drops errexit to aggregate failures.\n"
-        f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
-    )
-
-
-def test_the_line_count_check_still_reports_success_when_the_policy_holds(tmp_path):
-    if shutil.which("python3") is None:
-        pytest.skip("python3 unavailable")
-    (tmp_path / "check-line-counts.py").write_text("raise SystemExit(0)\n")
-
-    completed = run_line_count_check_without_errexit(tmp_path)
-
-    assert completed.returncode == 0
-
-
-def test_the_pytest_tier_still_reports_success_when_the_run_passes(tmp_path):
-    if shutil.which("pytest") is None:
-        pytest.skip("pytest unavailable")
-    repo_root = tmp_path / "repo"
-    tier_directory = repo_root / "home" / "base" / "mod" / "__tests__" / "unit"
-    tier_directory.mkdir(parents=True)
-    (tier_directory / "test_passing.py").write_text(
-        "def test_that_passes():\n    assert True\n"
-    )
-
-    completed = run_pytest_tier_without_errexit(repo_root)
-
-    assert completed.returncode == 0, (
-        f"a passing tier must exit 0.\n"
-        f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
-    )
+    for status in (0, 1):
+        (tmp_path / "check-line-counts.py").write_text(f"raise SystemExit({status})\n")
+        completed = run_line_count_check_without_errexit(tmp_path)
+        assert completed.returncode == status, (
+            f"stdout: {completed.stdout}\nstderr: {completed.stderr}"
+        )
