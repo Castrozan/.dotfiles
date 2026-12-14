@@ -1,4 +1,4 @@
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -41,23 +41,28 @@ def test_only_the_carousel_has_no_gap_between_windows():
     assert script.HALVES.gap_between_windows > 0
 
 
-def test_half_height_window_returns_its_workspace_to_a_gapless_carousel():
+def test_half_height_window_returns_to_a_gapless_carousel_keeping_its_focus():
     with (
         patch.object(
             script,
             "get_active_window",
-            return_value={"size": [1916, 534], "workspace": {"id": 11}},
+            return_value={
+                "address": "0xabc",
+                "size": [1916, 534],
+                "workspace": {"id": 11},
+            },
         ),
         patch.object(script, "get_focused_monitor", return_value=FULL_HD_MONITOR),
         patch.object(script, "run_hyprctl_json", return_value={"str": "down"}),
-        patch.object(script, "run_hyprctl") as run_hyprctl,
+        patch.object(script, "run_hyprctl_batch") as run_hyprctl_batch,
     ):
         script.cycle_tiling()
 
-    assert run_hyprctl.call_args_list == [
-        call("keyword", "workspace", "11, gapsin:0"),
-        call("dispatch", "layoutmsg", "colresize all 1.0"),
-    ]
+    run_hyprctl_batch.assert_called_once_with(
+        "keyword workspace 11, gapsin:0; "
+        "dispatch layoutmsg colresize all 1.0; "
+        "dispatch focuswindow address:0xabc"
+    )
 
 
 def test_floating_window_leaves_the_layout_alone():
@@ -68,8 +73,8 @@ def test_floating_window_leaves_the_layout_alone():
             return_value={"size": [800, 600], "floating": True},
         ),
         patch.object(script, "get_focused_monitor", return_value=FULL_HD_MONITOR),
-        patch.object(script, "run_hyprctl") as run_hyprctl,
+        patch.object(script, "run_hyprctl_batch") as run_hyprctl_batch,
     ):
         script.cycle_tiling()
 
-    run_hyprctl.assert_not_called()
+    run_hyprctl_batch.assert_not_called()
