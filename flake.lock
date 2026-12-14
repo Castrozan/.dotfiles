@@ -1609,16 +1609,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795842090,
-        "narHash": "sha256-oGH9GEd1tUAI0/ZMak/dS+Wq6+lxkHkC3gj7myKrt9Y=",
+        "lastModified": 1797274866,
+        "narHash": "sha256-5JFZcwkVBvC1xgbhi/hmZoLnrKOkDd6sLyJMOwZI0EA=",
         "ref": "refs/heads/main",
-        "rev": "1a2b6491bde018afdff52cf31e878d44c791b670",
-        "revCount": 1,
+        "rev": "b8d74a3feed4fe8d905952df2fe4601b087997a1",
+        "revCount": 2,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/neovim"
       },
       "original": {
-        "rev": "1a2b6491bde018afdff52cf31e878d44c791b670",
+        "rev": "b8d74a3feed4fe8d905952df2fe4601b087997a1",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/neovim"
       }
