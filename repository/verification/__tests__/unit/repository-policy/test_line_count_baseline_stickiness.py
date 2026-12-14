@@ -58,50 +58,26 @@ def run_checker(root: Path, *arguments: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_passes_when_every_recorded_ceiling_still_matches(tmp_path):
-    checkout = make_checkout(tmp_path, {"legacy.py": 300}, {"legacy.py": 300})
-    result = run_checker(checkout)
-    assert result.returncode == 0, result.stderr
-
-
-def test_fails_when_a_grandfathered_file_grows(tmp_path):
-    checkout = make_checkout(tmp_path, {"legacy.py": 301}, {"legacy.py": 300})
-    result = run_checker(checkout)
-    assert result.returncode == 1
-    assert "grew from 300 to 301" in result.stderr
-
-
-def test_fails_when_a_recorded_file_no_longer_exists(tmp_path):
-    checkout = make_checkout(
-        tmp_path, {"legacy.py": 300}, {"legacy.py": 300, "gone.py": 400}
+def test_line_count_baseline_verdicts(tmp_path):
+    cases = (
+        ({"legacy.py": 300}, {"legacy.py": 300}, 0, None),
+        ({"legacy.py": 301}, {"legacy.py": 300}, 1, "grew from 300 to 301"),
+        ({"legacy.py": 300}, {"legacy.py": 300, "gone.py": 400}, 1, "gone.py"),
+        (
+            {"legacy.py": 150},
+            {"legacy.py": 300},
+            1,
+            "no longer a repository file over the limit",
+        ),
+        ({"legacy.py": 250}, {"legacy.py": 300}, 1, "shrank from 300 to 250"),
+        ({"fresh.py": 201}, {"legacy.py": 300}, 1, "new offender at 201 lines"),
     )
-    result = run_checker(checkout)
-    assert result.returncode == 1
-    assert "gone.py" in result.stderr
-
-
-def test_fails_when_a_recorded_file_dropped_back_under_the_limit(tmp_path):
-    checkout = make_checkout(tmp_path, {"legacy.py": 150}, {"legacy.py": 300})
-    result = run_checker(checkout)
-    assert result.returncode == 1
-    assert "no longer a repository file over the limit" in result.stderr
-
-
-def test_fails_when_a_grandfathered_file_shrank_but_stays_over_the_limit(tmp_path):
-    checkout = make_checkout(tmp_path, {"legacy.py": 250}, {"legacy.py": 300})
-    result = run_checker(checkout)
-    assert result.returncode == 1
-    assert "shrank from 300 to 250" in result.stderr, (
-        "a file that gives up lines must give up the ceiling with them, or the "
-        "baseline keeps reserving room the file no longer uses"
-    )
-
-
-def test_fails_when_an_unrecorded_file_exceeds_the_limit(tmp_path):
-    checkout = make_checkout(tmp_path, {"fresh.py": 201}, {"legacy.py": 300})
-    result = run_checker(checkout)
-    assert result.returncode == 1
-    assert "new offender at 201 lines" in result.stderr
+    for index, (files, ceilings, expected_status, diagnostic) in enumerate(cases):
+        checkout = make_checkout(tmp_path / str(index), files, ceilings)
+        result = run_checker(checkout)
+        assert result.returncode == expected_status, (index, result.stderr)
+        if diagnostic is not None:
+            assert diagnostic in result.stderr, (index, result.stderr)
 
 
 def test_update_baseline_drops_stale_entries_and_records_the_lower_count(tmp_path):
