@@ -138,7 +138,7 @@
     casks = [
       "brave-browser"
       "dbeaver-community"
-      "docker"
+      "docker-desktop"
       "google-chrome"
       "hammerspoon"
       "itsycal"
