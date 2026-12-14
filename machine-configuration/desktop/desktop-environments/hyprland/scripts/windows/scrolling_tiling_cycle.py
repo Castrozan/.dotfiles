@@ -3,7 +3,7 @@ from typing import NamedTuple
 from hyprland_ipc import (
     get_active_window,
     get_focused_monitor,
-    run_hyprctl,
+    run_hyprctl_batch,
     run_hyprctl_json,
 )
 
@@ -56,12 +56,11 @@ def cycle_tiling() -> None:
         window_share_of_monitor(active_window, focused_monitor)
     )
     workspace_id = active_window["workspace"]["id"]
-    run_hyprctl(
-        "keyword",
-        "workspace",
-        f"{workspace_id}, gapsin:{tiling_mode.gap_between_windows}",
+    run_hyprctl_batch(
+        f"keyword workspace {workspace_id}, gapsin:{tiling_mode.gap_between_windows}; "
+        f"dispatch layoutmsg {tiling_mode.layout_message}; "
+        f"dispatch focuswindow address:{active_window['address']}"
     )
-    run_hyprctl("dispatch", "layoutmsg", tiling_mode.layout_message)
 
 
 def main() -> None:
