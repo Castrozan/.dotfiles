@@ -40,7 +40,7 @@
       nix-output-monitor
       (import ../operating-system/package-management/system-rebuild/nh-package.nix { inherit pkgs; })
       nixd
-      nixfmt-rfc-style
+      nixfmt
       nodejs_22
       prettier
       obsidian
