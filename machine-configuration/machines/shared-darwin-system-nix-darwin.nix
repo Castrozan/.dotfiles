@@ -14,6 +14,7 @@
     ../media/avatar/avatar-call-devices-nix-darwin.nix
     ../operating-system/package-management/homebrew-undeclared-package-cleanup-nix-darwin.nix
     ../security/certificate-trust/apple-certificate-bundle-distrust-nix-darwin.nix
+    ../security/privilege-escalation/sudo-nix-darwin.nix
     ../browsers/brave/brave-update-policy-nix-darwin.nix
     ../browsers/chrome/chrome-update-policy-nix-darwin.nix
     ../../agent-harness/harnesses/claude-code/settings/remove-claude-managed-settings-nix-darwin.nix
@@ -171,14 +172,6 @@
   };
 
   system.defaults.CustomUserPreferences."com.apple.screensaver".idleTime = 0;
-
-  security = {
-    pam.services.sudo_local.touchIdAuth = true;
-    sudo.extraConfig = ''
-      Cmnd_Alias NIX_DARWIN_CMDS = /run/current-system/sw/bin/darwin-rebuild, /run/current-system/sw/bin/nix, /run/current-system/sw/bin/nix-env, /run/current-system/sw/bin/nix-store, /run/current-system/sw/bin/nix-channel, /run/current-system/sw/bin/nix-build, /run/current-system/sw/bin/nix-collect-garbage, /run/current-system/sw/bin/nix-instantiate, /run/current-system/sw/bin/nix-shell, /run/current-system/sw/bin/nix-prefetch-url, /run/current-system/sw/bin/nix-hash, /run/current-system/sw/bin/nix-copy-closure, /run/current-system/sw/bin/nix-daemon, /bin/launchctl
-      ${username} ALL=(ALL) NOPASSWD: NIX_DARWIN_CMDS
-    '';
-  };
 
   nix.settings = {
     max-jobs = 2;
