@@ -94,16 +94,13 @@ def test_bash_runner_shards_have_disjoint_complete_files_and_distinct_reports(ru
         assert invocation["report_directory"] == ""
 
 
-def test_bash_runner_preserves_unsharded_report_and_pytest_failure(runner):
-    result, invocation = runner(["test_a.py"], pytest_status=7)
-    assert result.returncode == 7
-    assert invocation["arguments"][0].endswith("pytest-integration.xml")
-
-
-def test_bash_runner_preserves_sharded_pytest_failure(runner):
-    result, invocation = runner(["test_a.py"], shard_environment(0, 2), pytest_status=7)
-    assert result.returncode == 7
-    assert invocation is not None
+def test_bash_runner_preserves_pytest_failure_with_and_without_sharding(runner):
+    for environment in (None, shard_environment(0, 2)):
+        result, invocation = runner(["test_a.py"], environment, pytest_status=7)
+        assert result.returncode == 7
+        assert invocation is not None
+        if environment is None:
+            assert invocation["arguments"][0].endswith("pytest-integration.xml")
 
 
 def test_bash_runner_empty_shard_does_not_invoke_pytest(runner):
