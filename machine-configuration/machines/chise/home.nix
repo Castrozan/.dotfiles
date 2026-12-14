@@ -77,7 +77,6 @@ in
     ../../network/ssh/ssh-private-home-manager.nix
 
     ../../voice/hex-home-manager.nix
-    ../../voice/voxtype-home-manager.nix
     ../../voice/whisp-away-home-manager.nix
 
     ../../terminal/visual-effects/cbonsai/cbonsai-chise-home-manager.nix
@@ -86,7 +85,6 @@ in
     ../../gaming/minecraft/minecraft-home-manager.nix
     ../../gaming/vesktop/vesktop-home-manager.nix
 
-    ../../operating-system/bluetooth/bluetui-home-manager.nix
     ../../operating-system/service-management/systemd-manager-tui-home-manager.nix
     ../../development/development-environments/ralph-tui-home-manager.nix
     ../../desktop/input/vial/vial-home-manager.nix
