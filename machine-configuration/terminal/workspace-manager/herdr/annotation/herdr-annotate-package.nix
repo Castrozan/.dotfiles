@@ -4,8 +4,8 @@
   inputs,
 }:
 let
-  toolchainPackages = pkgs.extend inputs.herdr.inputs.rust-overlay.overlays.default;
-  rustToolchain = toolchainPackages.rust-bin.fromRustupToolchainFile (
+  rustBinaryDistribution = inputs.herdr.inputs.rust-overlay.lib.mkRustBin { } pkgs;
+  rustToolchain = rustBinaryDistribution.fromRustupToolchainFile (
     inputs.herdr + "/rust-toolchain.toml"
   );
   rustPlatform = pkgs.makeRustPlatform {
