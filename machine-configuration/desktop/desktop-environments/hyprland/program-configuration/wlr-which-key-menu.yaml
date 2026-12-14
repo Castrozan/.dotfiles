@@ -2,7 +2,6 @@ menu:
   - key: t
     desc: Cycle tiling (tiled, halves, carousel)
     cmd: hypr-scrolling-tiling-cycle
-    keep_open: true
   - key: m
     desc: Center the focused window
     cmd: hyprctl dispatch layoutmsg center
