@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 readonly CURRENT_SYSTEM_SYMLINK="/run/current-system"
-readonly DARWIN_SYSTEM_PROFILE_BIN="/run/current-system/sw/bin"
 readonly ANSI_RED_BOLD="\033[1;31m"
 readonly ANSI_RESET="\033[0m"
 
@@ -18,12 +17,6 @@ read_current_system_symlink_target() {
 
 read_current_system_symlink_mtime() {
 	stat -f "%Sm" -t "%s" "$CURRENT_SYSTEM_SYMLINK" 2>/dev/null || echo "0"
-}
-
-ensure_darwin_rebuild_is_on_the_path() {
-	command -v darwin-rebuild >/dev/null 2>&1 && return 0
-	export PATH="${DARWIN_SYSTEM_PROFILE_BIN}:${PATH}"
-	command -v darwin-rebuild >/dev/null 2>&1 || fail "darwin-rebuild not found"
 }
 
 regenerate_wallpaper_derived_theme_colors() {
@@ -56,7 +49,7 @@ extract_activation_failure_hint() {
 abort_because_the_current_system_symlink_is_stale() {
 	{
 		printf '%b' "$ANSI_RED_BOLD"
-		echo "error: ${CURRENT_SYSTEM_SYMLINK} was not refreshed by darwin-rebuild switch"
+		echo "error: ${CURRENT_SYSTEM_SYMLINK} was not refreshed by the switch"
 		echo "       target:       ${current_system_symlink_target_before_switch}"
 		echo "       mtime:        ${current_system_symlink_mtime_before_switch} (unchanged)"
 		echo ""
@@ -74,7 +67,6 @@ abort_because_the_current_system_symlink_is_stale() {
 }
 
 backend_prepare_environment() {
-	ensure_darwin_rebuild_is_on_the_path
 	REBUILD_SWITCH_LOG_PATH="$(mktemp -t darwin-rebuild-output.XXXXXX)"
 	regenerate_wallpaper_derived_theme_colors
 }
@@ -104,8 +96,9 @@ backend_switch() {
 	fi
 	echo ":: Rebuilding darwin from ${flake_reference}..."
 	echo ":: Rebuild output is logged to ${REBUILD_SWITCH_LOG_PATH}"
-	run_privileged darwin-rebuild switch --flake "$flake_reference" "$@" 2>&1 |
-		tee "$REBUILD_SWITCH_LOG_PATH"
+	run_privileged "$DARWIN_ROLLBACK_SWITCH" \
+		"${flake_reference%#*}#darwinConfigurations.\"${MACHINE_ALIAS}\".config.system.build.deployRsActivatableSystem" \
+		"$@" 2>&1 | tee "$REBUILD_SWITCH_LOG_PATH"
 }
 
 backend_verify_switch_landed() {

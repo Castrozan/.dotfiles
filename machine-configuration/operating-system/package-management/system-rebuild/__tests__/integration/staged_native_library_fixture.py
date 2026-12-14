@@ -1,4 +1,31 @@
+import sys
 from pathlib import Path
+
+
+def write_rollback_activation_fixture(directory):
+    activation = directory / "rollback-activation"
+    activation.write_text(
+        f"""#!{sys.executable}
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+action, profile, system = sys.argv[1:4]
+directory = Path(os.environ["TEST_PHASE_DIRECTORY"])
+if os.environ.get("TEST_ACTIVATION_FAILURE"):
+    raise SystemExit(int(os.environ["TEST_ACTIVATION_FAILURE"]))
+if os.environ.get("TEST_ACTIVATION_HOLD") == "1":
+    (directory / "activation-pid").write_text(str(os.getpid()))
+    worker = "import os, signal, time; from pathlib import Path; signal.signal(signal.SIGTERM, signal.SIG_IGN); directory=Path(os.environ['TEST_PHASE_DIRECTORY']); (directory/'activation-descendant-started').touch(); " + "\\nwhile not (directory/'release-descendant').exists(): time.sleep(0.01)"
+    subprocess.run([sys.executable, "-c", worker], close_fds=True)
+with Path(os.environ["TEST_NATIVE_LOG"]).open("a") as events:
+    events.write(json.dumps({{"phase": "activate", "action": action, "profile": profile, "system": system, "install_bootloader": os.environ["NIXOS_INSTALL_BOOTLOADER"] == "1"}}) + "\\n")
+"""
+    )
+    activation.chmod(0o755)
+    return activation
 
 
 def write_native_library_fixture(directory):
@@ -6,22 +33,18 @@ def write_native_library_fixture(directory):
     library.mkdir()
     (library / "models.py").write_text(
         """from dataclasses import dataclass
-from enum import Enum
 from pathlib import Path
-
-class NixOSRebuildError(Exception):
-    pass
-
-class Action(Enum):
-    SWITCH = "switch"
-    BOOT = "boot"
 
 @dataclass
 class Profile:
     name: str
+    path: Path
     @classmethod
     def from_arg(cls, name):
-        return cls(name)
+        profiles = Path("/nix/var/nix/profiles")
+        if name == "system":
+            return cls(name, profiles / "system")
+        return cls(name, profiles / "system-profiles" / name)
 
 @dataclass
 class Flake:
@@ -81,41 +104,6 @@ def parse_args(arguments):
         else:
             arguments.extend([flag, str(value)])
     return arguments
-"""
-    )
-    (library / "nix.py").write_text(
-        """import json
-import os
-import subprocess
-import sys
-from pathlib import Path
-from .models import NixOSRebuildError
-
-SWITCH_TO_CONFIGURATION_CMD_PREFIX = ["systemd-run"]
-
-def record(event):
-    with Path(os.environ["TEST_NATIVE_LOG"]).open("a") as events:
-        events.write(json.dumps(event) + "\\n")
-
-def set_profile(profile, path_to_config, target_host, sudo):
-    assert target_host is None and sudo is False
-    if os.environ.get("TEST_INVALID_SYSTEM") == "1":
-        raise NixOSRebuildError("native validity check failed")
-    if os.environ.get("TEST_PROFILE_FAILURE"):
-        raise subprocess.CalledProcessError(int(os.environ["TEST_PROFILE_FAILURE"]), "nix-env")
-    record({"phase": "profile", "profile": profile.name, "system": str(path_to_config)})
-
-def switch_to_configuration(path_to_config, action, target_host, sudo, install_bootloader=False, specialisation=None):
-    assert target_host is None and sudo is False
-    assert SWITCH_TO_CONFIGURATION_CMD_PREFIX == []
-    if os.environ.get("TEST_ACTIVATION_FAILURE"):
-        raise subprocess.CalledProcessError(int(os.environ["TEST_ACTIVATION_FAILURE"]), "switch-to-configuration")
-    if os.environ.get("TEST_ACTIVATION_HOLD") == "1":
-        directory = Path(os.environ["TEST_PHASE_DIRECTORY"])
-        (directory / "activation-pid").write_text(str(os.getpid()))
-        worker = "import os, signal, time; from pathlib import Path; signal.signal(signal.SIGTERM, signal.SIG_IGN); directory=Path(os.environ['TEST_PHASE_DIRECTORY']); (directory/'activation-descendant-started').touch(); " + "\\nwhile not (directory/'release-descendant').exists(): time.sleep(0.01)"
-        subprocess.run([sys.executable, "-c", worker], close_fds=True)
-    record({"phase": "activate", "action": action.value, "system": str(path_to_config), "install_bootloader": install_bootloader, "specialisation": specialisation})
 """
     )
     return Path(directory)

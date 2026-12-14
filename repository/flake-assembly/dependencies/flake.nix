@@ -149,6 +149,8 @@
     impasto.url = "github:Castrozan/impasto/deb39a443eb51b7efdc1b85148d03afb60d8bcbc";
     impasto.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
+    deploy-rs.url = "github:serokell/deploy-rs/56ceacc7431bf090cfdb7ac397b95bc0c5d47f9a";
+    deploy-rs.inputs.nixpkgs.follows = "nixpkgs";
     nixgl.url = "github:nix-community/nixGL";
     nixgl.inputs.nixpkgs.follows = "nixpkgs";
     agenix.url = "github:ryantm/agenix";

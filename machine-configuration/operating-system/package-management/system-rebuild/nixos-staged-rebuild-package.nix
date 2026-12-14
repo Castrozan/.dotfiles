@@ -28,6 +28,7 @@ let
     export PYTHONPATH=${pkgs.nixos-rebuild-ng}/${pkgs.python3.sitePackages}
     export PYTHONNOUSERSITE=true
     export REBUILD_COMMAND_TIME=${pkgs.time}/bin/time
+    export ROLLBACK_ACTIVATION=${import ./rollback-activation-package.nix { inherit pkgs; }}
   '';
   lockingEnvironment = ''
     export SYSTEM_REBUILD_LOCK_GUARD=${systemRebuildLockGuard}

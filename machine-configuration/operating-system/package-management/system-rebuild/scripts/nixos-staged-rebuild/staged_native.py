@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from nixos_rebuild import parse_args
-from nixos_rebuild.models import Flake
+from nixos_rebuild.models import Flake, Profile
 from nixos_rebuild.utils import dict_to_flags
 
 
@@ -12,7 +12,6 @@ class NativeRebuildOptions:
     derivation_attribute: str
     configuration_attribute: str
     profile_name: str
-    specialisation: str | None
     install_bootloader: bool
     input_overrides: tuple[tuple[str, str], ...]
     archive_flags: tuple[str, ...]
@@ -42,8 +41,12 @@ def validate_immutable_native_modes(parsed):
     )
     if any(getattr(parsed, mode, None) for mode in unsupported_modes):
         raise ValueError("staged rebuild requires an immutable local flake")
-    if parsed.action == "boot" and parsed.specialisation:
-        raise ValueError("boot cannot activate a specialisation")
+    if parsed.specialisation:
+        raise ValueError("staged rebuild cannot activate a specialisation")
+
+
+def native_profile_path(profile_name):
+    return Profile.from_arg(profile_name).path
 
 
 def native_realization_flags(build_flags):
@@ -78,11 +81,10 @@ def parse_native_options(arguments):
         action=parsed.action,
         flake_reference=parsed.flake,
         derivation_attribute=Flake.parse(parsed.flake).to_attr(
-            "config", "system", "build", "toplevel", "drvPath"
+            "config", "system", "build", "deployRsActivatableSystem", "drvPath"
         ),
         configuration_attribute=Flake.parse(parsed.flake).to_attr("config"),
         profile_name=parsed.profile_name,
-        specialisation=parsed.specialisation,
         install_bootloader=parsed.install_bootloader,
         input_overrides=tuple(
             tuple(override) for override in flake_flags.get("override_input") or ()
