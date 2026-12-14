@@ -36,7 +36,7 @@ menu:
         cmd: impasto-shell ipc --any-display call panel open wifi
       - key: b
         desc: Bluetooth
-        cmd: wezterm start -- bluetui
+        cmd: impasto-shell ipc --any-display call panel open bluetooth
       - key: m
         desc: Monitor (btop)
         cmd: wezterm start -- btop
