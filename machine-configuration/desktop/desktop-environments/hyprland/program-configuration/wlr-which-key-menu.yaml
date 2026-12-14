@@ -1,0 +1,121 @@
+menu:
+  - key: c
+    desc: Capture
+    submenu:
+      - key: r
+        desc: Region (annotate)
+        cmd: hypr-screenshot annotate
+      - key: w
+        desc: Window
+        cmd: hyprshot -m window
+      - key: m
+        desc: Monitor
+        cmd: hyprshot -m output
+      - key: t
+        desc: Text from region
+        cmd: hyprctl dispatch global quickshell:captureText
+      - key: v
+        desc: Video record
+        cmd: pkill wf-recorder || wf-recorder -g "$(slurp)" -f ~/Videos/recording-$(date +%Y%m%d-%H%M%S).mp4
+      - key: p
+        desc: Color picker
+        cmd: pkill hyprpicker || hyprpicker -a
+
+  - key: p
+    desc: Panels
+    submenu:
+      - key: w
+        desc: Wi-Fi
+        cmd: impasto-shell ipc --any-display call panel open wifi
+      - key: b
+        desc: Bluetooth
+        cmd: impasto-shell ipc --any-display call panel open bluetooth
+      - key: s
+        desc: Sound
+        cmd: impasto-shell ipc --any-display call panel open sound
+      - key: n
+        desc: Notes
+        cmd: impasto-shell ipc --any-display call panel open notes
+      - key: t
+        desc: Task board
+        cmd: impasto-shell ipc --any-display call panel open board
+      - key: c
+        desc: Clipboard
+        cmd: hyprctl dispatch global quickshell:clipboard
+      - key: e
+        desc: Emoji
+        cmd: hyprctl dispatch global quickshell:emoji
+      - key: k
+        desc: Every key
+        cmd: impasto-shell ipc --any-display call panel open keys
+      - key: m
+        desc: Virtual machines
+        cmd: impasto-shell ipc --any-display call panel open machines
+      - key: d
+        desc: Development servers
+        cmd: impasto-shell ipc --any-display call panel open servers
+      - key: x
+        desc: Session
+        cmd: impasto-shell ipc --any-display call panel open session
+
+  - key: w
+    desc: Window
+    submenu:
+      - key: s
+        desc: Toggle split
+        cmd: hyprctl dispatch togglesplit
+      - key: p
+        desc: Pseudo
+        cmd: hyprctl dispatch pseudo
+      - key: o
+        desc: Pop out (float+pin)
+        cmd: hyprctl dispatch togglefloating && hyprctl dispatch pin
+      - key: f
+        desc: True fullscreen
+        cmd: hyprctl dispatch fullscreen 0
+      - key: a
+        desc: Toggle opacity
+        cmd: hyprctl dispatch setprop "address:$(hyprctl activewindow -j | jq -r '.address')" opaque toggle
+
+  - key: s
+    desc: Shell
+    submenu:
+      - key: b
+        desc: Random background
+        cmd: impasto-shell ipc --any-display call wallpaper random
+      - key: t
+        desc: Theme palette
+        cmd: impasto-shell ipc --any-display call panel open palette
+      - key: a
+        desc: Appearance
+        cmd: impasto-shell ipc --any-display call panel open appearance
+      - key: z
+        desc: Hide or show the bar
+        cmd: impasto-shell ipc --any-display call bar toggle
+      - key: w
+        desc: Hide or show the widgets
+        cmd: impasto-shell ipc --any-display call widgets toggle
+      - key: g
+        desc: Game mode
+        cmd: hyprctl dispatch global quickshell:game
+      - key: n
+        desc: Night light
+        cmd: impasto-shell ipc --any-display call panel open nightlight
+
+  - key: t
+    desc: Terminal tools
+    submenu:
+      - key: m
+        desc: Monitor (btop)
+        cmd: wezterm start -- btop
+      - key: a
+        desc: Audio mixer
+        cmd: wezterm start -- wiremix
+
+  - key: r
+    desc: Read it later
+    cmd: xdg-open 'obsidian://adv-uri?commandid=obsidian-read-it-later%3Asave-clipboard-to-notice'
+
+  - key: l
+    desc: Lock
+    cmd: hyprlock --grace 1
