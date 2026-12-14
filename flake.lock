@@ -3,17 +3,17 @@
     "a2a-client": {
       "flake": false,
       "locked": {
-        "lastModified": 1796502103,
-        "narHash": "sha256-VPj/8JCpbzz+KYDyn/FbR+GdYrJMpTccd33y1axKfd4=",
+        "lastModified": 1797215168,
+        "narHash": "sha256-OCJYvle+wahfpKE/LoXdm+tIRjyT/lQ6REnPZnYgods=",
         "owner": "Castrozan",
         "repo": "a2a",
-        "rev": "452920bccf179c34358fdc4e2c024c9c557cbc26",
+        "rev": "6459a6705c927b21848089cdedb0536eb1ad66df",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "a2a",
-        "rev": "452920bccf179c34358fdc4e2c024c9c557cbc26",
+        "rev": "6459a6705c927b21848089cdedb0536eb1ad66df",
         "type": "github"
       }
     },
@@ -330,17 +330,17 @@
     "chrome-devtools-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1795903402,
-        "narHash": "sha256-/UlUfMYWq5qtgi3CEI+SnlmjYt9rx8W3EEw4Wy971uI=",
+        "lastModified": 1797215266,
+        "narHash": "sha256-fVzzuOL2JpTGwN3W5AnTqA/N2r2irL5BP2xeAor4i5A=",
         "owner": "Castrozan",
         "repo": "chrome-devtools-toolkit",
-        "rev": "11a22b9e89c22e097fb1e297d368e989a6e5ee51",
+        "rev": "5a5ad4c99f6a21c59dff0537679c9c889844dc3f",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "chrome-devtools-toolkit",
-        "rev": "11a22b9e89c22e097fb1e297d368e989a6e5ee51",
+        "rev": "5a5ad4c99f6a21c59dff0537679c9c889844dc3f",
         "type": "github"
       }
     },
