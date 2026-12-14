@@ -3,11 +3,11 @@ menu:
     desc: Cycle tiling (tiled, halves, carousel)
     cmd: hypr-scrolling-tiling-cycle
   - key: o
-    desc: Pop out (float+pin) or put back
+    desc: Pop out (float) or put back
     cmd: >-
       hyprctl activewindow -j | jq -e .floating >/dev/null
-      && hyprctl --batch "dispatch pin; dispatch togglefloating"
-      || hyprctl --batch "dispatch togglefloating; dispatch resizeactive exact 50% 50%; dispatch centerwindow; dispatch pin"
+      && hyprctl dispatch togglefloating
+      || hyprctl --batch "dispatch togglefloating; dispatch resizeactive exact 50% 50%; dispatch centerwindow"
   - key: r
     desc: Read it later
     cmd: xdg-open 'obsidian://adv-uri?commandid=obsidian-read-it-later%3Asave-clipboard-to-notice'
