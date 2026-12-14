@@ -1,10 +1,10 @@
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ACTIVATION_SCRIPT_NAME = "deploy-rs-activate"
 UNUSED_CONFIRMATION_TIMEOUT_SECONDS = "0"
-UNUSED_CONFIRMATION_DIRECTORY = "/tmp"
 
 
 def is_activatable(generation):
@@ -30,7 +30,7 @@ def activation_command(activator, action, profile_path, closure):
         "--confirm-timeout",
         UNUSED_CONFIRMATION_TIMEOUT_SECONDS,
         "--temp-path",
-        UNUSED_CONFIRMATION_DIRECTORY,
+        tempfile.gettempdir(),
     ]
     if action == "boot":
         return [*command, "--boot"]
