@@ -1,3 +1,5 @@
+from typing import NamedTuple
+
 from hyprland_ipc import (
     get_active_window,
     get_focused_monitor,
@@ -5,9 +7,15 @@ from hyprland_ipc import (
     run_hyprctl_json,
 )
 
-TILE_EVERY_WINDOW_MESSAGE = "fit all"
-HALVES_MESSAGE = "colresize all 0.5"
-CAROUSEL_MESSAGE = "colresize all 1.0"
+
+class TilingMode(NamedTuple):
+    layout_message: str
+    gap_between_windows: int
+
+
+TILE_EVERY_WINDOW = TilingMode("fit all", 2)
+HALVES = TilingMode("colresize all 0.5", 2)
+CAROUSEL = TilingMode("colresize all 1.0", 0)
 
 VERTICAL_SCROLL_DIRECTIONS = {"down", "up"}
 SMALLEST_CAROUSEL_SHARE = 0.75
@@ -15,12 +23,12 @@ SMALLEST_HALVES_SHARE = 0.4
 LARGEST_HALVES_SHARE = 0.6
 
 
-def next_tiling_message(window_share_of_monitor: float) -> str:
+def next_tiling_mode(window_share_of_monitor: float) -> TilingMode:
     if window_share_of_monitor >= SMALLEST_CAROUSEL_SHARE:
-        return TILE_EVERY_WINDOW_MESSAGE
+        return TILE_EVERY_WINDOW
     if SMALLEST_HALVES_SHARE <= window_share_of_monitor <= LARGEST_HALVES_SHARE:
-        return CAROUSEL_MESSAGE
-    return HALVES_MESSAGE
+        return CAROUSEL
+    return HALVES
 
 
 def scroll_axis_index() -> int:
@@ -30,24 +38,30 @@ def scroll_axis_index() -> int:
     return 0
 
 
-def active_window_share_of_monitor() -> float | None:
-    active_window = get_active_window()
-    focused_monitor = get_focused_monitor()
-    if not active_window or not focused_monitor:
-        return None
-    if active_window.get("floating") or "size" not in active_window:
-        return None
-
+def window_share_of_monitor(window: dict, monitor: dict) -> float:
     axis_index = scroll_axis_index()
-    monitor_length = (focused_monitor["width"], focused_monitor["height"])[axis_index]
-    return active_window["size"][axis_index] * focused_monitor["scale"] / monitor_length
+    monitor_length = (monitor["width"], monitor["height"])[axis_index]
+    return window["size"][axis_index] * monitor["scale"] / monitor_length
 
 
 def cycle_tiling() -> None:
-    window_share_of_monitor = active_window_share_of_monitor()
-    if window_share_of_monitor is None:
+    active_window = get_active_window()
+    focused_monitor = get_focused_monitor()
+    if not active_window or not focused_monitor:
         return
-    run_hyprctl("dispatch", "layoutmsg", next_tiling_message(window_share_of_monitor))
+    if active_window.get("floating") or "size" not in active_window:
+        return
+
+    tiling_mode = next_tiling_mode(
+        window_share_of_monitor(active_window, focused_monitor)
+    )
+    workspace_id = active_window["workspace"]["id"]
+    run_hyprctl(
+        "keyword",
+        "workspace",
+        f"{workspace_id}, gapsin:{tiling_mode.gap_between_windows}",
+    )
+    run_hyprctl("dispatch", "layoutmsg", tiling_mode.layout_message)
 
 
 def main() -> None:
