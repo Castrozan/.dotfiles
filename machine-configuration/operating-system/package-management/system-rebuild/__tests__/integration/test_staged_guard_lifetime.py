@@ -59,10 +59,7 @@ def test_staged_client_death_retains_lock_until_close_fds_descendant_finishes(
         )
         assert contender.returncode == 99, contender.stderr
         assert "LOCKED_BY_CONCURRENT_RUN" in contender.stderr
-        expected = [] if phase == "evaluation" else ["profile"]
-        assert [
-            event["phase"] for event in read_events(tmp_path, "native-events")
-        ] == expected
+        assert not read_events(tmp_path, "native-events")
         (tmp_path / "release-descendant").touch()
         assert holder.wait(timeout=5) == 128 + termination_signal
         deadline = time.monotonic() + 5
@@ -78,16 +75,14 @@ def test_staged_client_death_retains_lock_until_close_fds_descendant_finishes(
                 break
             assert time.monotonic() < deadline
             time.sleep(0.01)
-        completed_phases = (
-            ["profile", "activate"]
+        completed_actions = (
+            ["boot"]
             if phase == "activation" and termination_target == "pipeline"
-            else expected
+            else []
         )
         assert [
-            event["phase"] for event in read_events(tmp_path, "native-events")
-        ] == completed_phases
-        if completed_phases == ["profile", "activate"]:
-            assert read_events(tmp_path, "native-events")[-1]["action"] == "boot"
+            event["action"] for event in read_events(tmp_path, "native-events")
+        ] == completed_actions
         if phase == "evaluation":
             assert not any(
                 any(argument.endswith(".drv") for argument in event["arguments"])

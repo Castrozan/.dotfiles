@@ -20,25 +20,15 @@ def run_staged(environment, action, request):
     )
 
 
-def test_boot_specialisation_is_rejected_before_evaluation(
-    managed_rebuild_environment, tmp_path
+@pytest.mark.parametrize("action", ["switch", "boot"])
+def test_specialisation_is_rejected_before_evaluation(
+    managed_rebuild_environment, tmp_path, action
 ):
     environment = build_staged_environment(managed_rebuild_environment, tmp_path)
-    request = write_prepared_request(tmp_path, "boot", ["--specialisation", "desktop"])
-    completed = run_staged(environment, "boot", request)
+    request = write_prepared_request(tmp_path, action, ["--specialisation", "desktop"])
+    completed = run_staged(environment, action, request)
     assert completed.returncode != 0
     assert not read_events(tmp_path)
-    assert not read_events(tmp_path, "native-events")
-
-
-def test_native_validity_check_prevents_profile_change(
-    managed_rebuild_environment, tmp_path
-):
-    environment = build_staged_environment(managed_rebuild_environment, tmp_path)
-    environment["TEST_INVALID_SYSTEM"] = "1"
-    completed = run_staged(environment, "switch", write_prepared_request(tmp_path))
-    assert completed.returncode != 0
-    assert "native validity check failed" in completed.stderr
     assert not read_events(tmp_path, "native-events")
 
 
@@ -80,27 +70,20 @@ def test_source_manifest_omission_fails_before_any_privileged_client(
     assert not read_events(tmp_path)
 
 
-def test_switch_preserves_native_profile_specialisation_and_bootloader_options(
+def test_switch_activates_the_named_profile_with_the_bootloader_option(
     managed_rebuild_environment, tmp_path
 ):
     environment = build_staged_environment(managed_rebuild_environment, tmp_path)
     request = write_prepared_request(
         tmp_path,
         "switch",
-        [
-            "--profile-name",
-            "custom",
-            "--specialisation",
-            "desktop",
-            "--install-bootloader",
-        ],
+        ["--profile-name", "custom", "--install-bootloader"],
     )
     completed = run_staged(environment, "switch", request)
     assert completed.returncode == 0, completed.stderr
-    native = read_events(tmp_path, "native-events")
-    assert native[0]["profile"] == "custom"
-    assert native[1]["specialisation"] == "desktop"
-    assert native[1]["install_bootloader"] is True
+    (activation,) = read_events(tmp_path, "native-events")
+    assert activation["profile"] == "/nix/var/nix/profiles/system-profiles/custom"
+    assert activation["install_bootloader"] is True
 
 
 @pytest.mark.parametrize("measure", [False, True])
@@ -124,12 +107,11 @@ def test_rebuild_records_phases_and_only_runs_requested_component_evaluations(
     assert completed.returncode == 0, completed.stderr
     recorded = [json.loads(line) for line in records.read_text().splitlines()]
     phases = [record["phase"] for record in recorded if "phase" in record]
-    assert len(phases) == 5 + 5 * measure
+    assert len(phases) == 4 + 5 * measure
     assert [phase for phase in phases if not phase.startswith("component_")] == [
         "source_retention",
         "evaluation",
         "realization",
-        "profile_update",
         "activation",
     ]
     assert (

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from staged_command import command_failure_status, run_command
-from staged_native import parse_native_options
+from staged_native import native_profile_path, parse_native_options
 from staged_orphans import (
     STAGING_DIRECTORY_PREFIX,
     remove_orphaned_staging_directories,
@@ -23,14 +23,6 @@ from staged_sources import (
 def run_staged_rebuild(action, request_path, temporary):
     arguments, sources = read_prepared_request(request_path, action)
     options = parse_native_options(arguments)
-    activation_options = json.dumps(
-        {
-            "action": options.action,
-            "profile_name": options.profile_name,
-            "specialisation": options.specialisation,
-            "install_bootloader": options.install_bootloader,
-        }
-    )
     source_reference = options.flake_reference.split("#", 1)[0]
     if not source_reference.startswith("path:"):
         raise ValueError("privileged evaluation requires an immutable prefetched flake")
@@ -71,21 +63,17 @@ def run_staged_rebuild(action, request_path, temporary):
     if not realization_root.is_symlink():
         raise ValueError("realization did not create its system GC root")
     system_path = validate_store_path(str(realization_root.resolve()))
-    activation_driver = Path(__file__).with_name("staged_activation.py")
-    for phase, operation in (
-        ("profile_update", "profile"),
-        ("activation", "activate"),
-    ):
-        run_command(
-            phase,
-            [
-                sys.executable,
-                activation_driver,
-                operation,
-                activation_options,
-                system_path,
-            ],
-        )
+    run_command(
+        "activation",
+        [
+            "env",
+            f"NIXOS_INSTALL_BOOTLOADER={int(options.install_bootloader)}",
+            os.environ["ROLLBACK_ACTIVATION"],
+            options.action,
+            native_profile_path(options.profile_name),
+            system_path,
+        ],
+    )
     start_background_garbage_collection()
 
 

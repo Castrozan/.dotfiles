@@ -141,16 +141,6 @@ def test_unsupported_remote_mode_rejected_before_prefetch(
     assert not read_events(tmp_path)
 
 
-def test_switch_specialisation_preserved_in_prepared_request(
-    managed_rebuild_environment, tmp_path
-):
-    environment = prefetch_environment(managed_rebuild_environment, tmp_path)
-    command = run_prefetch(environment, tmp_path, "--specialisation", "desktop")
-    assert command.returncode == 0, command.stderr
-    request = json.loads((tmp_path / "request.json").read_text())
-    assert "--specialisation" in request["arguments"]
-
-
 def test_public_sources_stay_gc_rooted_while_private_sources_are_prefetched(
     managed_rebuild_environment, tmp_path
 ):

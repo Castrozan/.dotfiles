@@ -4,7 +4,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from staged_native_library_fixture import write_native_library_fixture
+from staged_native_library_fixture import (
+    write_native_library_fixture,
+    write_rollback_activation_fixture,
+)
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts/nixos-staged-rebuild"
 SOURCE_PATH = "/nix/store/00000000000000000000000000000000-public-source"
@@ -151,6 +154,7 @@ def build_staged_environment(managed_environment, directory):
     )
     systemctl.chmod(0o755)
     library = write_native_library_fixture(directory)
+    activation = write_rollback_activation_fixture(directory)
     timer = write_time_fixture(directory)
     write_timeout_fixture(directory)
     return {
@@ -160,6 +164,7 @@ def build_staged_environment(managed_environment, directory):
         "PYTHONPATH": str(library),
         "PYTHONNOUSERSITE": "true",
         "REBUILD_COMMAND_TIME": str(timer),
+        "ROLLBACK_ACTIVATION": str(activation),
         "NIXOS_STAGED_REBUILD_PYTHON": sys.executable,
         "NIXOS_STAGED_REBUILD_SCRIPTS": str(SCRIPTS),
         "TEST_PHASE_DIRECTORY": str(directory),

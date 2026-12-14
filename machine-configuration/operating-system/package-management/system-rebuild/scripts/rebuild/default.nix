@@ -13,6 +13,11 @@ let
         prefetch = "";
         rebuild = "";
       };
+  darwinRollbackSwitch =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      import ../../darwin-rollback-switch-package.nix { inherit pkgs; }
+    else
+      "";
   memoryReporter = import ../../memory-metrics-package.nix { inherit pkgs; };
 in
 pkgs.runCommand "rebuild" { } ''
@@ -32,6 +37,7 @@ pkgs.runCommand "rebuild" { } ''
     --replace-fail '@exclusiveRunScopePython@' '${pkgs.python3}/bin/python3' \
     --replace-fail '@nixosRebuildPrefetch@' '${stagedRebuild.prefetch}' \
     --replace-fail '@nixosStagedRebuild@' '${stagedRebuild.rebuild}' \
+    --replace-fail '@darwinRollbackSwitch@' '${darwinRollbackSwitch}' \
     --replace-fail '@memoryReporter@' '${memoryReporter}' \
     --replace-fail '@memorySystem@' '${pkgs.stdenv.hostPlatform.system}' \
     --replace-fail '@jobPython@' '${pkgs.python3}/bin/python3' \

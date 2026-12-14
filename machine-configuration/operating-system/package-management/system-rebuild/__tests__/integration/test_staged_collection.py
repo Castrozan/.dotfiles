@@ -44,10 +44,10 @@ def test_staged_clients_exit_before_realization_and_use_native_activation(
     assert all(event["gc"] == ["2147483648", None] for event in events)
     assert "--offline" in events[0]["arguments"]
     assert "allow-import-from-derivation" not in events[0]["arguments"]
-    activation = read_events(tmp_path, "native-events")
-    assert [event["phase"] for event in activation] == ["profile", "activate"]
-    assert activation[1]["action"] == action
-    assert activation[1]["system"] == SYSTEM_PATH
+    (activation,) = read_events(tmp_path, "native-events")
+    assert activation["action"] == action
+    assert activation["profile"] == "/nix/var/nix/profiles/system"
+    assert activation["system"] == SYSTEM_PATH
     assert read_events(tmp_path, "systemctl-events") == [
         ["start", "--no-block", "nix-free-space-garbage-collection.service"]
     ]
@@ -58,7 +58,7 @@ def test_staged_clients_exit_before_realization_and_use_native_activation(
     assert "--store-path" not in completed.stdout + completed.stderr
 
 
-@pytest.mark.parametrize("failed_phase", ["EVAL", "REALISE", "PROFILE", "ACTIVATION"])
+@pytest.mark.parametrize("failed_phase", ["EVAL", "REALISE", "ACTIVATION"])
 def test_failed_phase_preserves_status_and_stops_later_phases(
     managed_rebuild_environment, tmp_path, failed_phase
 ):
@@ -67,9 +67,6 @@ def test_failed_phase_preserves_status_and_stops_later_phases(
     completed = run_staged(environment, "switch", write_prepared_request(tmp_path))
     assert completed.returncode == 42, completed.stderr
     assert not read_events(tmp_path, "systemctl-events")
-    expected = ["profile"] if failed_phase == "ACTIVATION" else []
-    assert [
-        event["phase"] for event in read_events(tmp_path, "native-events")
-    ] == expected
+    assert not read_events(tmp_path, "native-events")
     if failed_phase in ("EVAL", "REALISE"):
         assert len(read_events(tmp_path)) == (2 if failed_phase == "EVAL" else 3)

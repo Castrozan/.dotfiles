@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+readonly SYSTEM_PROFILE="/nix/var/nix/profiles/system"
+readonly ACTIVATABLE_SYSTEM_INSTALLABLE="$1"
+shift
+
+export HOME=~root
+export NIX_REMOTE="${NIX_REMOTE:-daemon}"
+
+echo "building the system configuration..." >&2
+activatable_system="$(nix --extra-experimental-features "nix-command flakes" build \
+	--no-link --print-out-paths "$@" -- "$ACTIVATABLE_SYSTEM_INSTALLABLE")"
+
+exec "$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"

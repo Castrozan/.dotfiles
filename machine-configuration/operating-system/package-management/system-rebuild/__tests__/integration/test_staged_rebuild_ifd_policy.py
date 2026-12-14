@@ -47,7 +47,7 @@ def test_evaluation_inherits_native_ifd_policy_and_preserves_caller_override(
     assert evaluation_policies == ([] if caller_policy is None else [caller_policy])
     activation = read_events(tmp_path, "native-events")
     if effective_policy == "true":
-        assert [event["phase"] for event in activation] == ["profile", "activate"]
+        assert [event["phase"] for event in activation] == ["activate"]
         assert activation[-1]["action"] == action
     else:
         assert not activation
