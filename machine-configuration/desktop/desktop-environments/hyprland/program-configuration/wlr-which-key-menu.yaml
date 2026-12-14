@@ -11,9 +11,6 @@ menu:
   - key: f
     desc: True fullscreen
     cmd: hyprctl dispatch fullscreen 0
-  - key: a
-    desc: Toggle opacity
-    cmd: hyprctl dispatch setprop "address:$(hyprctl activewindow -j | jq -r '.address')" opaque toggle
   - key: r
     desc: Read it later
     cmd: xdg-open 'obsidian://adv-uri?commandid=obsidian-read-it-later%3Asave-clipboard-to-notice'
