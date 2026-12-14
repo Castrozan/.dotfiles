@@ -2,18 +2,12 @@ menu:
   - key: t
     desc: Cycle tiling (tiled, halves, carousel)
     cmd: hypr-scrolling-tiling-cycle
-  - key: m
-    desc: Center the focused window
-    cmd: hyprctl dispatch layoutmsg center
   - key: o
     desc: Pop out (float+pin) or put back
     cmd: >-
       hyprctl activewindow -j | jq -e .floating >/dev/null
       && hyprctl --batch "dispatch pin; dispatch togglefloating"
       || hyprctl --batch "dispatch togglefloating; dispatch resizeactive exact 50% 50%; dispatch centerwindow; dispatch pin"
-  - key: f
-    desc: True fullscreen
-    cmd: hyprctl dispatch fullscreen 0
   - key: r
     desc: Read it later
     cmd: xdg-open 'obsidian://adv-uri?commandid=obsidian-read-it-later%3Asave-clipboard-to-notice'
