@@ -19,6 +19,7 @@ else
   latest.bun.overrideAttrs (
     finalAttributes: previousAttributes: {
       version = patchedVersion;
+      src = finalAttributes.passthru.sources.${latest.stdenvNoCC.hostPlatform.system};
       passthru = previousAttributes.passthru // {
         sources = builtins.mapAttrs (
           _system: release:
