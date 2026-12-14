@@ -118,7 +118,7 @@
     };
 
     neovim = {
-      url = "git+ssh://git@github.com/Castrozan/neovim?rev=1a2b6491bde018afdff52cf31e878d44c791b670";
+      url = "git+ssh://git@github.com/Castrozan/neovim?rev=b8d74a3feed4fe8d905952df2fe4601b087997a1";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
