@@ -35,12 +35,12 @@ in
     enableDefaultConfig = false;
     includes = lib.mkIf sshHostsSecretExists [ "~/.ssh/config.d/*" ];
 
-    matchBlocks = {
+    settings = {
       "*" = { };
       "github.com" = {
-        hostname = "github.com";
-        user = "git";
-        identityFile = [
+        HostName = "github.com";
+        User = "git";
+        IdentityFile = [
           "~/.ssh/id_ed25519"
           "~/.ssh/id_rsa"
         ];
