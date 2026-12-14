@@ -1,10 +1,16 @@
 menu:
-  - key: s
-    desc: Toggle split
-    cmd: hyprctl dispatch togglesplit
-  - key: p
-    desc: Pseudo
-    cmd: hyprctl dispatch pseudo
+  - key: t
+    desc: Tile every window on screen
+    cmd: hyprctl dispatch layoutmsg fit all
+  - key: h
+    desc: Halves
+    cmd: hyprctl dispatch layoutmsg colresize all 0.5
+  - key: c
+    desc: Carousel (every window full size)
+    cmd: hyprctl dispatch layoutmsg colresize all 1.0
+  - key: m
+    desc: Center the focused window
+    cmd: hyprctl dispatch layoutmsg center
   - key: o
     desc: Pop out (float+pin)
     cmd: hyprctl dispatch togglefloating && hyprctl dispatch pin
