@@ -105,6 +105,25 @@ rex.action({
 })
 
 rex.action({
+	name = "route_page_key",
+	title = "Page Through Inline Codex or Send Page Key",
+	category = "Pane",
+	args = { key = "string", scroll_action = "string" },
+	repeats = true,
+	run = function(ctx, args)
+		local process = foreground_process(ctx.block_id)
+		if process and process.name == "codex" then
+			local modes = rex.block.call(terminal, "modes", { block_id = ctx.block_id })
+			if modes and modes.screen == "primary" then
+				rex.client.queue(args.scroll_action)
+				return
+			end
+		end
+		rex.client.queue("pane.send_key", { key = args.key })
+	end,
+})
+
+rex.action({
 	name = "write_key_sequence",
 	title = "Write Key Sequence",
 	category = "Pane",
