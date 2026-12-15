@@ -13,6 +13,24 @@ local function bind_tab_step(key, tab_action)
 	rex.bind(key, "step_tab_unless_nvim", { key = key, tab_action = tab_action })
 end
 
+local function bind_codex_scrollback(key, scroll_action)
+	rex.bind(key, function(context)
+		if not context.block_id then
+			return false
+		end
+		local process = rex.block.call("com.superlogical.terminal", "process", {})
+		if not (process and process.foreground and process.foreground.name == "codex") then
+			return false
+		end
+		local modes = rex.block.call("com.superlogical.terminal", "modes", {})
+		if not modes or modes.screen ~= "primary" then
+			return false
+		end
+		rex.client.queue(scroll_action)
+		return true
+	end)
+end
+
 bind_prefixed("a", "client.config.reload")
 bind_prefixed("d", "client.visibility.toggle")
 bind_prefixed("w", "client.settings")
@@ -26,6 +44,8 @@ rex.bind("cmd+k", "com.superlogical.terminal.clear")
 bind_prefixed("shift+7", "client.tab.close")
 bind_prefixed("pageup", "client.tab.previous")
 bind_prefixed("pagedown", "client.tab.next")
+bind_codex_scrollback("pageup", "client.scroll.page_up")
+bind_codex_scrollback("pagedown", "client.scroll.page_down")
 bind_tab_step("ctrl+pageup", "client.tab.previous")
 bind_tab_step("ctrl+pagedown", "client.tab.next")
 rex.bind("ctrl+shift+pageup", "client.tab.move.backward")
