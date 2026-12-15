@@ -5,21 +5,15 @@
   ...
 }:
 let
-  gibibyte = 1024 * 1024 * 1024;
-  minimumFreeBytes = 187 * gibibyte;
-  targetFreeBytes = minimumFreeBytes + 47 * gibibyte;
-  daemonEmergencyMinimumFreeBytes = 10 * gibibyte;
-  daemonEmergencyTargetFreeBytes = 20 * gibibyte;
-  keptGenerations = 5;
-  checkInterval = "15min";
+  policy = import ./free-space-garbage-collection-policy.nix { inherit pkgs; };
   stateDirectory = "nix-free-space-garbage-collection";
 in
 {
   nix = {
     gc.automatic = false;
     settings = {
-      min-free = daemonEmergencyMinimumFreeBytes;
-      max-free = daemonEmergencyTargetFreeBytes;
+      min-free = policy.daemonEmergencyMinimumFreeBytes;
+      max-free = policy.daemonEmergencyTargetFreeBytes;
     };
   };
 
@@ -31,18 +25,12 @@ in
       StateDirectory = stateDirectory;
       Nice = 19;
       IOSchedulingClass = "idle";
-      ExecStart = lib.escapeShellArgs [
-        "${pkgs.python3}/bin/python3"
-        "${./scripts/free_space_garbage_collection.py}"
-        "--minimum-free-bytes"
-        (toString minimumFreeBytes)
-        "--target-free-bytes"
-        (toString targetFreeBytes)
-        "--kept-generations"
-        (toString keptGenerations)
-        "--state-file"
-        "/var/lib/${stateDirectory}/free-bytes-after-last-collection"
-      ];
+      ExecStart = lib.escapeShellArgs (
+        policy.collectionCommand {
+          stateFile = "/var/lib/${stateDirectory}/free-bytes-after-last-collection";
+          homeRoot = "/home";
+        }
+      );
     };
   };
 
@@ -50,7 +38,7 @@ in
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnBootSec = "5min";
-      OnUnitActiveSec = checkInterval;
+      OnUnitActiveSec = "${toString policy.checkIntervalSeconds}s";
     };
   };
 }
