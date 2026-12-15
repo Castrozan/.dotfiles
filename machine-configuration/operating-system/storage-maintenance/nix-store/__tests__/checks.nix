@@ -1,11 +1,24 @@
 {
   helpers,
   lib,
+  pkgs,
   self,
   ...
 }:
 let
   inherit (helpers) mkEvalCheck;
+
+  darwinFreeSpaceModule = import ../free-space-garbage-collection-nix-darwin.nix {
+    inherit pkgs;
+    config.nix.package = pkgs.nix;
+  };
+  darwinFreeSpaceDaemon = darwinFreeSpaceModule.launchd.daemons.nix-free-space-garbage-collection;
+  darwinFreeSpaceArguments = darwinFreeSpaceDaemon.serviceConfig.ProgramArguments;
+  sharedDarwinSystemImports =
+    (import ../../../../machines/shared-darwin-system-nix-darwin.nix {
+      inherit lib pkgs;
+      username = "test-user";
+    }).imports;
 
   cfg = helpers.homeManagerTestConfiguration [
     ../stale-symlink-cleanup-home-manager.nix
@@ -63,4 +76,16 @@ in
         && freeSpaceTimer.timerConfig ? OnUnitActiveSec
       )
       "the free space check must run periodically so collection also happens when no build runs";
+
+  domain-system-nix-free-space-gc-runs-on-darwin =
+    mkEvalCheck "domain-system-nix-free-space-gc-runs-on-darwin"
+      (
+        builtins.elem ../free-space-garbage-collection-nix-darwin.nix sharedDarwinSystemImports
+        && !darwinFreeSpaceModule.nix.gc.automatic
+        && darwinFreeSpaceDaemon.serviceConfig.StartInterval > 0
+        && lib.hasInfix "--kept-generations 5" (lib.concatStringsSep " " darwinFreeSpaceArguments)
+        && lib.hasInfix "--home-root /Users" (lib.concatStringsSep " " darwinFreeSpaceArguments)
+        && darwinFreeSpaceModule.nix.settings.min-free == daemonMinimumFreeBytes
+      )
+      "every darwin machine must prune old generations and collect store garbage by free space from a periodic launchd daemon, with the same policy as chise, or the store grows until the disk fills";
 }

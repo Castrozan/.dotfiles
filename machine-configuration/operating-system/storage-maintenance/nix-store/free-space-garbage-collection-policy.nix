@@ -1,0 +1,29 @@
+{ pkgs }:
+let
+  gibibyte = 1024 * 1024 * 1024;
+  minimumFreeBytes = 187 * gibibyte;
+  targetFreeBytes = minimumFreeBytes + 47 * gibibyte;
+  keptGenerations = 5;
+in
+{
+  daemonEmergencyMinimumFreeBytes = 10 * gibibyte;
+  daemonEmergencyTargetFreeBytes = 20 * gibibyte;
+  checkIntervalSeconds = 15 * 60;
+
+  collectionCommand =
+    { stateFile, homeRoot }:
+    [
+      "${pkgs.python3}/bin/python3"
+      "${./scripts/free_space_garbage_collection.py}"
+      "--minimum-free-bytes"
+      (toString minimumFreeBytes)
+      "--target-free-bytes"
+      (toString targetFreeBytes)
+      "--kept-generations"
+      (toString keptGenerations)
+      "--state-file"
+      stateFile
+      "--home-root"
+      homeRoot
+    ];
+}

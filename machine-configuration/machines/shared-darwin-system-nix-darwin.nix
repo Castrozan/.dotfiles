@@ -13,6 +13,7 @@
     ../voice/hex-nix-darwin.nix
     ../media/avatar/avatar-call-devices-nix-darwin.nix
     ../operating-system/package-management/homebrew-undeclared-package-cleanup-nix-darwin.nix
+    ../operating-system/storage-maintenance/nix-store/free-space-garbage-collection-nix-darwin.nix
     ../security/certificate-trust/apple-certificate-bundle-distrust-nix-darwin.nix
     ../security/privilege-escalation/sudo-nix-darwin.nix
     ../browsers/brave/brave-update-policy-nix-darwin.nix
