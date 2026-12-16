@@ -83,9 +83,10 @@ in
         builtins.elem ../free-space-garbage-collection-nix-darwin.nix sharedDarwinSystemImports
         && !darwinFreeSpaceModule.nix.gc.automatic
         && darwinFreeSpaceDaemon.serviceConfig.StartInterval > 0
+        && builtins.elem pkgs.lsof darwinFreeSpaceDaemon.path
         && lib.hasInfix "--kept-generations 5" (lib.concatStringsSep " " darwinFreeSpaceArguments)
         && lib.hasInfix "--home-root /Users" (lib.concatStringsSep " " darwinFreeSpaceArguments)
         && darwinFreeSpaceModule.nix.settings.min-free == daemonMinimumFreeBytes
       )
-      "every darwin machine must prune old generations and collect store garbage by free space from a periodic launchd daemon, with the same policy as chise, or the store grows until the disk fills";
+      "every darwin machine must prune old generations and collect store garbage by free space from a periodic launchd daemon, with the same policy as chise, or the store grows until the disk fills; the daemon PATH must carry lsof because darwin Nix finds the runtime roots of running processes only through it";
 }
