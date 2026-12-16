@@ -1,6 +1,7 @@
 {
   xdg.configFile."hypr-host/monitors.conf".text = ''
     monitor = eDP-1, disable
+    monitor = desc:AOC Q27G4 2S6Q8XA000610, 1920x1080@144, auto, 1
     monitor = , highres, auto, 1
   '';
 
