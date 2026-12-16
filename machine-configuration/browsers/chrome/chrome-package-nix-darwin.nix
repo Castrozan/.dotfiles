@@ -5,13 +5,18 @@
   ...
 }:
 let
-  chromePackage = latest.google-chrome.overrideAttrs (finalAttrs: {
-    version = "159.0.8154.108";
-    src = pkgs.fetchurl {
-      url = "https://dl.google.com/release2/chrome/adyw427vpw4om2faimd5t6gauaxq_${finalAttrs.version}/GoogleChrome-${finalAttrs.version}.dmg";
-      hash = "sha256-r/+o0NhztiNrHWDdy7ON+EgLjbvLNsqBCxjXbgLcLvQ=";
-    };
-  });
+  pinnedChromeVersion = "159.0.8154.108";
+  chromePackage =
+    if lib.versionOlder latest.google-chrome.version pinnedChromeVersion then
+      latest.google-chrome.overrideAttrs {
+        version = pinnedChromeVersion;
+        src = pkgs.fetchurl {
+          url = "https://dl.google.com/release2/chrome/adyw427vpw4om2faimd5t6gauaxq_${pinnedChromeVersion}/GoogleChrome-${pinnedChromeVersion}.dmg";
+          hash = "sha256-r/+o0NhztiNrHWDdy7ON+EgLjbvLNsqBCxjXbgLcLvQ=";
+        };
+      }
+    else
+      latest.google-chrome;
 in
 {
   environment.systemPackages = [ chromePackage ];
