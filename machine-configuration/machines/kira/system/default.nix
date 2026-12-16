@@ -12,6 +12,7 @@
 
   homebrew.casks = [
     "claude"
+    "google-chrome"
     "mongodb-compass"
   ];
 }

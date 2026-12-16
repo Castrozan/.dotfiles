@@ -140,7 +140,6 @@
       "brave-browser"
       "dbeaver-community"
       "docker-desktop"
-      "google-chrome"
       "hammerspoon"
       "itsycal"
       "maccy"
