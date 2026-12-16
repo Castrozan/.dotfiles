@@ -20,7 +20,10 @@ in
   };
 
   launchd.daemons.${label} = {
-    path = [ config.nix.package ];
+    path = [
+      config.nix.package
+      pkgs.lsof
+    ];
     serviceConfig = {
       ProgramArguments = policy.collectionCommand {
         stateFile = "/var/db/${label}/free-bytes-after-last-collection";
