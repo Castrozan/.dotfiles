@@ -145,7 +145,7 @@
     agenix.inputs.nixpkgs.follows = "nixpkgs";
 
     hex = {
-      url = "github:anomalyco/hex";
+      url = "github:anomalyco/hex/v3.8.1";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
