@@ -3,11 +3,14 @@
   fonts.fontconfig.enable = true;
 
   home.packages = with pkgs; [
-    nerd-fonts.fira-code
-    nerd-fonts.jetbrains-mono
+    noto-fonts
+    noto-fonts-color-emoji
+    liberation_ttf
     fira-code
     fira-code-symbols
-    noto-fonts-color-emoji
+    nerd-fonts.fira-code
+    nerd-fonts.jetbrains-mono
+    nerd-fonts.symbols-only
     material-symbols
   ];
 }
