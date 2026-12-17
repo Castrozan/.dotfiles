@@ -8,7 +8,6 @@
   environment.systemPackages =
     with pkgs;
     [
-      alejandra
       awscli2
       bash
       bash-completion
@@ -36,28 +35,22 @@
       jq
       just
       ksnip
-      lshw
       mpv
       mpv-handler
-      mpvc
       mpv-shim-default-shaders
-      oath-toolkit
       nix-output-monitor
       (import ../../../operating-system/package-management/system-rebuild/nh-package.nix {
         inherit pkgs;
       })
       nixd
       nix-prefetch-github
-      nixpkgs-fmt
       nodejs_22
       prettier
       obsidian
-      pavucontrol
       p7zip
       playerctl
       pnpm
       poetry
-      pulsemixer
       shellcheck
       shfmt
       sqlite
@@ -71,7 +64,6 @@
       wget
       whisper-cpp
       wiremix
-      wireguard-go
       wireguard-tools
       wl-clipboard
       xclip

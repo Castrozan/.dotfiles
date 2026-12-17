@@ -9,7 +9,6 @@
     with pkgs;
     [
       awscli2
-      alejandra
       bash-completion
       bat
       bats
@@ -73,8 +72,6 @@
         i2pd
         i2pd-tools
         playerctl
-        pavucontrol
-        pulsemixer
         redisinsight
         wiremix
         wl-clipboard
