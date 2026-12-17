@@ -75,7 +75,9 @@ def test_only_the_local_application_receives_the_window(window_opener, monkeypat
         monkeypatch.setattr(
             window_opener,
             "open_window_reporting_its_session",
-            lambda rex, client_id, existing_session_ids: opened.append(client_id),
+            lambda rex, client_id, existing_session_ids, opened=opened: opened.append(
+                client_id
+            ),
         )
         window_opener.open_window_on_focused_session("rex", "session:focused")
         assert opened == ([chosen_client_id] if chosen_client_id else [])
