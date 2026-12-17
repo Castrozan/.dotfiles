@@ -52,6 +52,9 @@ let
     )
   ];
   testAgent = testConfiguration.launchd.agents.example;
+  testLauncher = lib.findFirst (
+    package: package.name == "example-rebuild-safe-launcher"
+  ) null testConfiguration.home.packages;
   testPreservation = testConfiguration.home.activation."preserveRunningLaunchAgent-example";
   testRestart = restartingConfiguration.home.activation."restartLaunchAgentOnNewPackage-example";
   recordingLaunchctl = pkgs.writeShellScriptBin "launchctl" ''
@@ -76,13 +79,14 @@ in
       (
         lib.hasSuffix "/bin/example-rebuild-safe-launcher" (builtins.head testAgent.config.ProgramArguments)
         && !(lib.hasPrefix "/nix/store/" (builtins.head testAgent.config.ProgramArguments))
-        && builtins.elem "--greeting=hello" testAgent.config.ProgramArguments
+        && builtins.length testAgent.config.ProgramArguments == 1
+        && lib.hasInfix "/bin/hello' '--greeting=hello' \"$@\"" testLauncher.text
         && testAgent.config.Label == "com.dotfiles.example"
         && testAgent.config.KeepAlive
         && builtins.elem "writeBoundary" testPreservation.after
         && builtins.elem "setupLaunchAgents" testPreservation.before
       )
-      "the constructor must keep the plist independent from generation-specific store paths and preserve loaded jobs before Home Manager reloads agents";
+      "the constructor must keep the plist independent from generation-specific store paths and program arguments, and preserve loaded jobs before Home Manager reloads agents";
 
   domain-operating-system-rebuild-safe-launch-agent-preserves-loaded-job =
     pkgs.runCommandLocal "check-domain-operating-system-rebuild-safe-launch-agent-preserves-loaded-job"
