@@ -23,8 +23,6 @@ BENCHMARKS_HYPRLAND = [
 
 BENCHMARKS_TERMINAL = [
     ("wezterm-launch", desktop_benchmarks.terminal.bench_wezterm_launch),
-    ("tmux-new-session", desktop_benchmarks.terminal.bench_tmux_new_session),
-    ("tmux-split-window", desktop_benchmarks.terminal.bench_tmux_split),
 ]
 
 

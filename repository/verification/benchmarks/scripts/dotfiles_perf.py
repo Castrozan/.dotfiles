@@ -132,7 +132,7 @@ def print_usage() -> None:
     print()
     print("Examples:")
     print("  dotfiles-perf run              # benchmark all, 5 iterations")
-    print("  dotfiles-perf run 10 tmux      # benchmark tmux only, 10 iterations")
+    print("  dotfiles-perf run 10 wezterm   # benchmark wezterm only, 10 iterations")
     print("  dotfiles-perf check            # regression check against baseline")
     print("  dotfiles-perf validate         # tracked baseline schema and freshness")
     print("  dotfiles-perf test             # pass/fail threshold tests")

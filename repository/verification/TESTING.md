@@ -112,7 +112,7 @@ they report a skip (status 77) wherever `bwrap` is absent, which includes every 
 
 ```bash
 dotfiles-perf run               # benchmark all desktop components
-dotfiles-perf run 10 tmux       # benchmark tmux only, 10 iterations
+dotfiles-perf run 10 wezterm    # benchmark wezterm only, 10 iterations
 dotfiles-perf check             # compare the latest run against the baseline
 dotfiles-perf validate          # validate the tracked desktop baseline
 dotfiles-perf test              # pass/fail threshold tests (bats)

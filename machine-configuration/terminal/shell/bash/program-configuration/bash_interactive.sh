@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-if [ -n "${TMUX:-}" ]; then
-	export TERM=tmux-256color
-fi
-
 export _ZO_FZF_OPTS="--height 40% \
 --layout=reverse --border --preview='command -p ls -ACp \
 --color=always --group-directories-first {2..}' \

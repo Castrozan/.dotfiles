@@ -1,7 +1,7 @@
 from .hyprland_session import (
     dispatch,
     get_focused_address,
-    spawn_kitty,
+    spawn_terminal_window,
     focus_window,
     cleanup_test_workspace,
 )
@@ -11,9 +11,9 @@ from .scenario_results import TestResult
 def test_mru_non_sequential_focus(r: TestResult) -> None:
     print("\n--- Test: Non-sequential focus pattern ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("ns-A")
-    addr_b = spawn_kitty("ns-B")
-    addr_c = spawn_kitty("ns-C")
+    addr_a = spawn_terminal_window("ns-A")
+    addr_b = spawn_terminal_window("ns-B")
+    addr_c = spawn_terminal_window("ns-C")
     focus_window(addr_a)
     focus_window(addr_b)
     focus_window(addr_c)
@@ -31,9 +31,9 @@ def test_mru_non_sequential_focus(r: TestResult) -> None:
 def test_scrolling_layout_mru_vs_spatial(r: TestResult) -> None:
     print("\n--- Test: MRU vs spatial adjacency ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("scroll-A")
-    addr_b = spawn_kitty("scroll-B")
-    addr_c = spawn_kitty("scroll-C")
+    addr_a = spawn_terminal_window("scroll-A")
+    spawn_terminal_window("scroll-B")
+    addr_c = spawn_terminal_window("scroll-C")
     focus_window(addr_a)
     focus_window(addr_c)
     dispatch("killactive")
@@ -48,9 +48,9 @@ def test_scrolling_layout_mru_vs_spatial(r: TestResult) -> None:
 def test_mru_zigzag_focus(r: TestResult) -> None:
     print("\n--- Test: Zigzag focus pattern ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("zz-A")
-    addr_b = spawn_kitty("zz-B")
-    addr_c = spawn_kitty("zz-C")
+    addr_a = spawn_terminal_window("zz-A")
+    addr_b = spawn_terminal_window("zz-B")
+    addr_c = spawn_terminal_window("zz-C")
     focus_window(addr_a)
     focus_window(addr_c)
     focus_window(addr_b)
@@ -68,10 +68,10 @@ def test_mru_zigzag_focus(r: TestResult) -> None:
 def test_mru_reverse_spatial_order(r: TestResult) -> None:
     print("\n--- Test: Reverse spatial focus order ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("rev-A")
-    addr_b = spawn_kitty("rev-B")
-    addr_c = spawn_kitty("rev-C")
-    addr_d = spawn_kitty("rev-D")
+    addr_a = spawn_terminal_window("rev-A")
+    addr_b = spawn_terminal_window("rev-B")
+    addr_c = spawn_terminal_window("rev-C")
+    addr_d = spawn_terminal_window("rev-D")
     focus_window(addr_d)
     focus_window(addr_c)
     focus_window(addr_b)

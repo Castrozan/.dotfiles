@@ -5,7 +5,7 @@ from .hyprland_session import (
     dispatch,
     get_clients_on_workspace,
     get_focused_address,
-    spawn_kitty,
+    spawn_terminal_window,
     focus_window,
     cleanup_test_workspace,
     TEST_WORKSPACE,
@@ -17,7 +17,7 @@ from .scenario_results import TestResult
 def test_auto_opened_windows(r: TestResult) -> None:
     print("\n--- Test: Auto-opened windows ---")
     cleanup_test_workspace()
-    addrs = [spawn_kitty(f"auto-{i}") for i in range(3)]
+    addrs = [spawn_terminal_window(f"auto-{i}") for i in range(3)]
     r.check(
         "Last spawned is focused",
         get_focused_address() == addrs[-1],
@@ -37,9 +37,9 @@ def test_auto_opened_windows(r: TestResult) -> None:
 def test_close_unfocused_window(r: TestResult) -> None:
     print("\n--- Test: Close unfocused window ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("mid-A")
-    addr_b = spawn_kitty("mid-B")
-    addr_c = spawn_kitty("mid-C")
+    addr_a = spawn_terminal_window("mid-A")
+    addr_b = spawn_terminal_window("mid-B")
+    addr_c = spawn_terminal_window("mid-C")
     focus_window(addr_a)
     focus_window(addr_b)
     focus_window(addr_c)
@@ -56,10 +56,10 @@ def test_close_unfocused_window(r: TestResult) -> None:
 def test_close_unfocused_then_mru_chain(r: TestResult) -> None:
     print("\n--- Test: Close middle of chain ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("cm-A")
-    addr_b = spawn_kitty("cm-B")
-    addr_c = spawn_kitty("cm-C")
-    addr_d = spawn_kitty("cm-D")
+    addr_a = spawn_terminal_window("cm-A")
+    addr_b = spawn_terminal_window("cm-B")
+    addr_c = spawn_terminal_window("cm-C")
+    addr_d = spawn_terminal_window("cm-D")
     focus_window(addr_a)
     focus_window(addr_b)
     focus_window(addr_c)
@@ -89,9 +89,9 @@ def test_close_unfocused_then_mru_chain(r: TestResult) -> None:
 def test_auto_opened_close_via_address(r: TestResult) -> None:
     print("\n--- Test: Auto-opened, close via address ---")
     cleanup_test_workspace()
-    addr_a = spawn_kitty("nf-A")
-    addr_b = spawn_kitty("nf-B")
-    addr_c = spawn_kitty("nf-C")
+    addr_a = spawn_terminal_window("nf-A")
+    addr_b = spawn_terminal_window("nf-B")
+    addr_c = spawn_terminal_window("nf-C")
     hyprctl("dispatch", "closewindow", f"address:{addr_a}")
     time.sleep(SETTLE_TIME)
     r.check(

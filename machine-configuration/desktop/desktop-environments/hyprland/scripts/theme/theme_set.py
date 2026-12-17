@@ -99,30 +99,6 @@ def touch_shell_watched_theme_files_if_present() -> None:
             watched_file.touch()
 
 
-def find_catppuccin_plugin_run_shell_path() -> str | None:
-    tmux_config = Path.home() / ".config" / "tmux" / "tmux.conf"
-    if not tmux_config.is_file():
-        return None
-    for line in tmux_config.read_text().splitlines():
-        stripped = line.strip()
-        if "catppuccin" in stripped and stripped.startswith("run-shell "):
-            return stripped.removeprefix("run-shell ").strip()
-    return None
-
-
-def reload_tmux_theme_if_running() -> None:
-    tmux_theme_file = CURRENT_THEME_PATH / "tmux-theme.conf"
-    if not tmux_theme_file.is_file():
-        return
-    catppuccin_plugin_path = find_catppuccin_plugin_run_shell_path()
-    if catppuccin_plugin_path is None:
-        return
-    subprocess.run(
-        ["tmux", "run-shell", catppuccin_plugin_path],
-        capture_output=True,
-    )
-
-
 def update_clipse_custom_theme() -> None:
     generated_clipse_theme = CURRENT_THEME_PATH / "clipse.json"
     clipse_custom_theme = Path.home() / ".config" / "clipse" / "custom_theme.json"
@@ -169,7 +145,6 @@ def apply_theme_to_programs_concurrently() -> None:
     update_btop_theme_in_config()
     update_clipse_custom_theme()
     update_vscode_color_customizations()
-    reload_tmux_theme_if_running()
     for theme_applier_process in theme_applier_processes:
         theme_applier_process.wait()
 

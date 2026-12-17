@@ -46,13 +46,16 @@ def get_focused_workspace_id() -> int:
     return -1
 
 
-def spawn_kitty(title: str) -> str:
+def spawn_terminal_window(window_class: str) -> str:
     dispatch("workspace", str(TEST_WORKSPACE))
-    dispatch("exec", f"kitty --title '{title}' -e sleep 300")
+    dispatch(
+        "exec",
+        f"wezterm start --always-new-process --class '{window_class}' -- sleep 300",
+    )
     time.sleep(SPAWN_SETTLE)
     clients = get_clients_on_workspace(TEST_WORKSPACE)
     for c in clients:
-        if c.get("title") == title:
+        if c.get("class") == window_class:
             return c["address"]
     if clients:
         return sorted(clients, key=lambda c: c.get("focusHistoryID", 9999))[0][

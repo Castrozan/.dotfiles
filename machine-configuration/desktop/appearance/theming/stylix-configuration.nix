@@ -61,14 +61,12 @@
   };
 
   targets = {
-    kitty.enable = true;
     wezterm.enable = true;
     bat.enable = true;
     btop.enable = true;
     yazi.enable = false;
     lazygit.enable = true;
 
-    tmux.enable = false;
     neovim.enable = false;
     vim.enable = false;
     fzf.enable = false;
