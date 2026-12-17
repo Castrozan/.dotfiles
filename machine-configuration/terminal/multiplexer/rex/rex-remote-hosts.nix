@@ -1,15 +1,13 @@
 { lib, hostname }:
 let
   remoteMachines = import ./remote-machines.nix { inherit lib hostname; };
-  herdrexEndpoints = lib.removeAttrs (import ../../workspace-manager/herdrex/herdrex-endpoints.nix) [
-    hostname
-  ];
+  chiseHerdrexSocketPath = import ../../../machines/chise/herdrex-socket-path.nix;
 in
 map (machine: {
   name = machine;
   locator = "ssh://${machine}";
 }) remoteMachines
-++ lib.mapAttrsToList (machine: socketPath: {
-  name = "${machine}-herdr";
-  locator = "ssh://${machine}${socketPath}";
-}) herdrexEndpoints
+++ lib.optional (hostname != "chise") {
+  name = "chise-herdr";
+  locator = "ssh://chise${chiseHerdrexSocketPath}";
+}

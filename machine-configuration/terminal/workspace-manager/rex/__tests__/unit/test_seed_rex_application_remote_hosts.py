@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-HERDREX_LOCATOR = "ssh://chise/home/zanoni/.local/state/herdrex/rex.sock"
+HERDREX_LOCATOR = "ssh://chise/srv/herdrex/rex.sock"
 KIRA_RECORD_IDENTIFIER_BEFORE_NAME_LOCATOR_PAIRS = (
     "CC33FC03-91C2-5272-B63C-289807DA283F"
 )
@@ -53,76 +53,47 @@ def written_records(remote_host_seeder):
     return json.loads(bytes.fromhex(writes[0][-1]))["records"]
 
 
-def test_pair_splits_at_the_first_equals_sign(remote_host_seeder):
+def test_pairs_split_at_the_first_equals_sign_and_malformed_pairs_stop_the_seeding(
+    remote_host_seeder,
+):
     assert remote_host_seeder.parse_remote_host("chise-herdr=ssh://chise/a=b") == (
         "chise-herdr",
         "ssh://chise/a=b",
     )
-
-
-@pytest.mark.parametrize("pair", ["kira", "=ssh://kira", "kira="])
-def test_malformed_pair_stops_the_seeding(remote_host_seeder, pair):
     stub_defaults(remote_host_seeder, [])
 
-    with pytest.raises(SystemExit):
-        remote_host_seeder.seed_remote_hosts([pair])
+    for malformed_pair in ["kira", "=ssh://kira", "kira="]:
+        with pytest.raises(SystemExit):
+            remote_host_seeder.seed_remote_hosts([malformed_pair])
 
     remote_host_seeder.subprocess.run.assert_not_called()
 
 
-def test_new_hosts_are_appended_with_their_given_locators(remote_host_seeder):
-    stub_defaults(remote_host_seeder, [saved_record("rin", ["ssh://rin"])])
+def test_only_hosts_missing_by_name_and_locator_are_appended_with_stable_identifiers(
+    remote_host_seeder,
+):
+    stub_defaults(
+        remote_host_seeder,
+        [
+            saved_record("Chise", ["ssh://elsewhere"]),
+            saved_record("renamed", ["ssh://rin"]),
+        ],
+    )
 
     remote_host_seeder.seed_remote_hosts(
-        ["kira=ssh://kira", f"chise-herdr={HERDREX_LOCATOR}"]
+        [
+            "kira=ssh://kira",
+            "rin=ssh://rin",
+            "chise=ssh://chise",
+            f"chise-herdr={HERDREX_LOCATOR}",
+        ]
     )
 
     records = written_records(remote_host_seeder)
     assert [(record["name"], record["locators"]) for record in records] == [
-        ("rin", ["ssh://rin"]),
+        ("Chise", ["ssh://elsewhere"]),
+        ("renamed", ["ssh://rin"]),
         ("kira", ["ssh://kira"]),
         ("chise-herdr", [HERDREX_LOCATOR]),
     ]
-
-
-def test_plain_host_record_identifier_is_unchanged_from_the_machine_name_scheme(
-    remote_host_seeder,
-):
-    stub_defaults(remote_host_seeder, [])
-
-    remote_host_seeder.seed_remote_hosts(["kira=ssh://kira"])
-
-    assert (
-        written_records(remote_host_seeder)[0]["id"]
-        == KIRA_RECORD_IDENTIFIER_BEFORE_NAME_LOCATOR_PAIRS
-    )
-
-
-@pytest.mark.parametrize(
-    "existing_record",
-    [
-        saved_record("Kira", ["ssh://elsewhere"]),
-        saved_record("renamed", ["ssh://kira"]),
-    ],
-)
-def test_host_already_saved_by_name_or_locator_is_not_duplicated(
-    remote_host_seeder, existing_record
-):
-    stub_defaults(remote_host_seeder, [existing_record])
-
-    remote_host_seeder.seed_remote_hosts(["kira=ssh://kira"])
-
-    remote_host_seeder.subprocess.run.assert_called_once()
-
-
-def test_only_the_missing_hosts_are_written(remote_host_seeder):
-    stub_defaults(remote_host_seeder, [saved_record("kira", ["ssh://kira"])])
-
-    remote_host_seeder.seed_remote_hosts(
-        ["kira=ssh://kira", f"chise-herdr={HERDREX_LOCATOR}"]
-    )
-
-    assert [record["name"] for record in written_records(remote_host_seeder)] == [
-        "kira",
-        "chise-herdr",
-    ]
+    assert records[2]["id"] == KIRA_RECORD_IDENTIFIER_BEFORE_NAME_LOCATOR_PAIRS
