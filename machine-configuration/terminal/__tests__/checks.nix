@@ -59,7 +59,7 @@ in
           pkg: (pkg.outPath or "") == inputs.herdr.packages."x86_64-linux".default.outPath
         ) cfg.home.packages)
       )
-      "herdr must install the compatibility-selecting client wrapper around the herdr flake input instead of exposing the raw package";
+      "herdr must install the compatibility-selecting client wrapper around the fork release package instead of exposing the raw upstream package";
 
   domain-terminal-bash-herdr-autostart-launches-herdr =
     mkEvalCheck "domain-terminal-bash-herdr-autostart-launches-herdr"
