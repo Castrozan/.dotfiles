@@ -930,17 +930,17 @@
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1797472070,
-        "narHash": "sha256-mwg6Ph/i0TNHHYGpOndyDi79auIqGwKGz7aE8QFVrz8=",
+        "lastModified": 1797472355,
+        "narHash": "sha256-a18+/oYhpfVFIE/4HjVjEf/55oIW7kHmz/4NVOUD33M=",
         "owner": "Castrozan",
         "repo": "herdr",
-        "rev": "fa2f3334bd30bdbeb9e502d2bd9fcbfe1d483f33",
+        "rev": "cba884bb580c830b763296633086286e5d858692",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "herdr",
-        "rev": "fa2f3334bd30bdbeb9e502d2bd9fcbfe1d483f33",
+        "rev": "cba884bb580c830b763296633086286e5d858692",
         "type": "github"
       }
     },

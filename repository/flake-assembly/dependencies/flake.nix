@@ -128,7 +128,7 @@
 
     devenv.url = "github:cachix/devenv/v2.2.1";
     hyprland.url = "github:hyprwm/Hyprland/v0.55.2";
-    herdr.url = "github:Castrozan/herdr/fa2f3334bd30bdbeb9e502d2bd9fcbfe1d483f33";
+    herdr.url = "github:Castrozan/herdr/cba884bb580c830b763296633086286e5d858692";
     herdr-pace.url = "github:Castrozan/herdr-pace/ebc5f13ab98a589edff867e75a9cb9181131d1f0";
     herdr-pace.inputs.nixpkgs.follows = "nixpkgs";
     rex.url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
