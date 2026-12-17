@@ -28,7 +28,7 @@ in
     ../../../agent-harness/harnesses/clawde
     ../../../agent-harness/harnesses/codex
     ../../desktop/appearance/toolkits/toolkits-home-manager.nix
-    ../../desktop/desktop-environments/hyprland/hyprland-nixos.nix
+    ../../desktop/desktop-environments/hyprland/hyprland-home-manager.nix
     ../../../agent-harness/harnesses/opencode
     ../../../agent-harness/harnesses/pi
     ../../../agent-harness/harnesses/grok-build
