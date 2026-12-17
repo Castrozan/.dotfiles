@@ -49,7 +49,6 @@ in
     ../../desktop/applications/grok-bot/grok-bot-home-manager.nix
     ../../desktop/screen-capture/screen-capture-command-packages-home-manager.nix
 
-    ../../development/cost-monitoring/ccost-home-manager.nix
     ../../development/cost-monitoring/ccusage-home-manager.nix
     ../../development/development-environments/devenv-home-manager.nix
     ../../development/version-control/lazygit-home-manager.nix
@@ -71,7 +70,6 @@ in
     ../../network/ssh/ssh-private-home-manager.nix
 
     ../../voice/hex-home-manager.nix
-    ../../voice/whisp-away-home-manager.nix
 
     ../../gaming/horizon/horizon-home-manager.nix
     ../../gaming/minecraft/minecraft-home-manager.nix

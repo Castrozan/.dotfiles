@@ -129,13 +129,9 @@
     devenv.url = "github:cachix/devenv/v2.2.1";
     hyprland.url = "github:hyprwm/Hyprland/v0.55.2";
     herdr.url = "github:Castrozan/herdr/cba884bb580c830b763296633086286e5d858692";
-    herdr-pace.url = "github:Castrozan/herdr-pace/ebc5f13ab98a589edff867e75a9cb9181131d1f0";
-    herdr-pace.inputs.nixpkgs.follows = "nixpkgs";
     rex.url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
     rex.inputs.nixpkgs.follows = "nixpkgs";
 
-    tuisvn.url = "github:castrozan/tuisvn";
-    tuisvn.inputs.nixpkgs.follows = "nixpkgs";
     lazygit.url = "github:Castrozan/lazygit";
     lazygit.inputs.nixpkgs.follows = "nixpkgs";
     impasto.url = "github:Castrozan/impasto/deb39a443eb51b7efdc1b85148d03afb60d8bcbc";
@@ -154,7 +150,6 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    whisp-away.url = "github:madjinn/whisp-away";
     google-workspace-cli.url = "github:googleworkspace/cli/a3768d0e82ad83cca2da97724e46bea4ff0e6dbd";
 
     usage-reporting = {

@@ -42,7 +42,6 @@
     ../voice/hex-darwin-home-manager.nix
     inputs.home-assistant.homeManagerModules.remote
 
-    ../development/cost-monitoring/ccost-home-manager.nix
     ../development/cost-monitoring/ccusage-home-manager.nix
     ../development/development-environments/devenv-home-manager.nix
     ../development/version-control/git-home-manager.nix

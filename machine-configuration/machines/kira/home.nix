@@ -20,7 +20,6 @@ in
     ../../../machine-configuration/development/local-language-models/claude-gemma-home-manager.nix
     ../../../machine-configuration/development/kubernetes/kubeconfig-private-home-manager.nix
     ../../../machine-configuration/development/development-environments/ralph-tui-home-manager.nix
-    ../../../machine-configuration/development/version-control/tuisvn-home-manager.nix
   ]
   ++ lib.optionals kiraPrivateConfigExists [
     "${privateConfigRoot}/machines/kira/clawde-agents"
