@@ -80,6 +80,7 @@ def test_a_hidden_local_application_is_brought_forward_with_its_new_window(
 ):
     run_command, executed = fake_commands([LOCAL_APPLICATION_CLIENT])
     monkeypatch.setattr(window_opener, "run_command", run_command)
+    monkeypatch.setattr(window_opener, "session_ids", lambda rex: set())
     monkeypatch.setattr(
         window_opener,
         "open_window_reporting_its_session",
