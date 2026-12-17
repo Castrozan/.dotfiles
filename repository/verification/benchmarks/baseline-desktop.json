@@ -44,14 +44,6 @@
     "wezterm-launch": {
       "avg_ms": 1500.8,
       "max_allowed_ms": 3001.6
-    },
-    "tmux-new-session": {
-      "avg_ms": 533.0,
-      "max_allowed_ms": 1066.1
-    },
-    "tmux-split-window": {
-      "avg_ms": 4.2,
-      "max_allowed_ms": 8.3
     }
   }
 }

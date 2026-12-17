@@ -35,8 +35,6 @@ in
     ../../development/local-language-models/llama-cpp-home-manager.nix
 
     ../../terminal/shell/bash/bash-home-manager.nix
-    ../../terminal/emulators/kitty/kitty-home-manager.nix
-    ../../terminal/multiplexer/tmux/tmux-home-manager.nix
     ../../terminal/multiplexer/rex/rex-home-manager.nix
     ../../terminal/workspace-manager/herdr/herdr-home-manager.nix
     ../../terminal/emulators/wezterm/wezterm-home-manager.nix
@@ -60,8 +58,6 @@ in
     ../../development/version-control/glab-home-manager.nix
     ../../development/model-context-protocol/mcporter-home-manager.nix
 
-    ../../media/anime-streaming/ani-cli-home-manager.nix
-    ../../terminal/visual-effects/bad-apple/bad-apple-chise-home-manager.nix
     ../../media/media-command-packages-home-manager.nix
     ../../media/media-generation/media-generation-home-manager.nix
     ../../media/avatar/avatar-home-manager.nix

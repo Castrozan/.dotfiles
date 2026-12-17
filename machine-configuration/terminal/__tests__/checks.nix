@@ -11,18 +11,15 @@ let
   cfg = helpers.homeManagerTestConfiguration [
     ../shell/bash/bash-home-manager.nix
     ../workspace-manager/herdr/herdr-home-manager.nix
-    ../emulators/kitty/kitty-home-manager.nix
     ../terminal-command-packages-home-manager.nix
-    ../multiplexer/tmux/tmux-home-manager.nix
     ../emulators/wezterm/wezterm-home-manager.nix
     ../file-manager/yazi/yazi-home-manager.nix
   ];
 
   herdrAutostartContent = builtins.readFile ../shell/bash/program-configuration/bash_herdr_autostart.sh;
-  herdrAutostartDefinesStartAndGuardsAgainstNestingAndTmux =
+  herdrAutostartDefinesStartAndGuardsAgainstNesting =
     lib.hasInfix "_start_herdr()" herdrAutostartContent
     && lib.hasInfix "HERDR_ENV" herdrAutostartContent
-    && lib.hasInfix "\${TMUX:-}" herdrAutostartContent
     && lib.hasInfix "command -v herdr" herdrAutostartContent;
   herdrAutostartAttachesDefaultSessionNotCoupledToMacosWorkspace =
     !(lib.hasInfix "workspace-grid-state" herdrAutostartContent)
@@ -65,8 +62,8 @@ in
 
   domain-terminal-bash-herdr-autostart-launches-herdr =
     mkEvalCheck "domain-terminal-bash-herdr-autostart-launches-herdr"
-      herdrAutostartDefinesStartAndGuardsAgainstNestingAndTmux
-      "bash_herdr_autostart.sh must define _start_herdr and guard against relaunching inside HERDR_ENV or an existing TMUX session before launching herdr";
+      herdrAutostartDefinesStartAndGuardsAgainstNesting
+      "bash_herdr_autostart.sh must define _start_herdr and guard against relaunching inside HERDR_ENV before launching herdr";
 
   domain-terminal-bash-herdr-autostart-attaches-default-session-not-coupled-to-macos-workspace =
     mkEvalCheck
@@ -83,22 +80,11 @@ in
     mkEvalCheck "domain-terminal-herdr-config-binds-tab-reordering" herdrConfigBindsTabReordering
       "herdr config.toml must bind ctrl+shift+pageup to move_tab_previous and ctrl+shift+pagedown to move_tab_next so focused tabs can move between adjacent indexes without changing identity or title";
 
-  domain-terminal-kitty-catppuccin =
-    mkEvalCheck "domain-terminal-kitty-catppuccin"
-      (cfg.programs.kitty.enable && cfg.programs.kitty.themeFile == "Catppuccin-Mocha")
-      "kitty should be enabled with Catppuccin-Mocha theme, got ${
-        cfg.programs.kitty.themeFile or "null"
-      }";
-
-  domain-terminal-tmux-config = mkEvalCheck "domain-terminal-tmux-config" (
-    cfg.programs.tmux.enable && cfg.programs.tmux.baseIndex == 1
-  ) "tmux should be enabled with baseIndex 1";
-
   domain-terminal-wezterm-enabled =
     mkEvalCheck "domain-terminal-wezterm-enabled" cfg.programs.wezterm.enable
       "wezterm should be enabled";
 
-  domain-terminal-wezterm-ctrl-click-in-tmux =
+  domain-terminal-wezterm-ctrl-click-under-mouse-reporting =
     let
       weztermConfig = cfg.programs.wezterm.extraConfig;
       hasBypassMouseReporting = lib.hasInfix "bypass_mouse_reporting_modifiers" weztermConfig;
@@ -106,9 +92,9 @@ in
       hasNopDownEvent = lib.hasInfix "action = wezterm.action.Nop" weztermConfig;
       hasMouseReportingBindings = lib.hasInfix "mouse_reporting = true" weztermConfig;
     in
-    mkEvalCheck "domain-terminal-wezterm-ctrl-click-in-tmux"
+    mkEvalCheck "domain-terminal-wezterm-ctrl-click-under-mouse-reporting"
       (hasBypassMouseReporting && hasOpenLinkAction && hasNopDownEvent && hasMouseReportingBindings)
-      "wezterm must have bypass_mouse_reporting_modifiers, OpenLinkAtMouseCursor, Nop down-event, and mouse_reporting=true bindings for ctrl+click to work inside tmux";
+      "wezterm must have bypass_mouse_reporting_modifiers, OpenLinkAtMouseCursor, Nop down-event, and mouse_reporting=true bindings for ctrl+click to work inside herdr";
 
   domain-terminal-wezterm-ctrl-click-opens-configured-default-browser =
     let

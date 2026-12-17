@@ -5,10 +5,6 @@ _start_herdr() {
 		return
 	fi
 
-	if [ -n "${TMUX:-}" ]; then
-		return
-	fi
-
 	if [ -n "${REX_BLOCK:-}" ]; then
 		return
 	fi

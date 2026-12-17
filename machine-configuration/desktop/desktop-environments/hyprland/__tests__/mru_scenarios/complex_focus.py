@@ -1,7 +1,7 @@
 from .hyprland_session import (
     dispatch,
     get_focused_address,
-    spawn_kitty,
+    spawn_terminal_window,
     focus_window,
     cleanup_test_workspace,
 )
@@ -11,7 +11,7 @@ from .scenario_results import TestResult
 def test_mru_interleaved_six_windows(r: TestResult) -> None:
     print("\n--- Test: Interleaved 6-window focus ---")
     cleanup_test_workspace()
-    addrs = [spawn_kitty(f"il-{i}") for i in range(6)]
+    addrs = [spawn_terminal_window(f"il-{i}") for i in range(6)]
     for idx in [0, 2, 4, 1, 3, 5]:
         focus_window(addrs[idx])
     dispatch("killactive")
@@ -38,7 +38,7 @@ def test_mru_interleaved_six_windows(r: TestResult) -> None:
 def test_eight_windows_complex_pattern(r: TestResult) -> None:
     print("\n--- Test: 8 windows complex focus pattern ---")
     cleanup_test_workspace()
-    addrs = [spawn_kitty(f"many-{i}") for i in range(8)]
+    addrs = [spawn_terminal_window(f"many-{i}") for i in range(8)]
     for idx in [0, 3, 7, 2, 5, 1, 6, 4]:
         focus_window(addrs[idx])
     dispatch("killactive")

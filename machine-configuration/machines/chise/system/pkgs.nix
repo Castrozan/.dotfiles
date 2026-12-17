@@ -9,7 +9,6 @@
     with pkgs;
     [
       alejandra
-      ani-cli
       awscli2
       bash
       bash-completion
@@ -24,7 +23,6 @@
       duf
       dust
       eza
-      fastfetch
       fd
       ffmpeg
 
@@ -37,9 +35,7 @@
       imv
       jq
       just
-      k6
       ksnip
-      lazydocker
       lshw
       mpv
       mpv-handler
@@ -58,7 +54,6 @@
       obsidian
       pavucontrol
       p7zip
-      pipes
       playerctl
       pnpm
       poetry
@@ -66,9 +61,7 @@
       shellcheck
       shfmt
       sqlite
-      tig
       tealdeer
-      tmux
       tree
       unzip
       usbutils
@@ -97,7 +90,6 @@
       SDL2
       alsa-lib.dev
       pkg-config
-      supabase-cli
       terraform
     ])
     ++ (with latest; [

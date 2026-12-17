@@ -19,11 +19,9 @@
       delta
       docker-compose
       dua
-      duckdb
       duf
       dust
       eza
-      fastfetch
       fd
       fzf
       gdrive3
@@ -35,7 +33,6 @@
       insomnia
       jq
       kubectl
-      micronaut
       mongosh
       nix-output-monitor
       (import ../operating-system/package-management/system-rebuild/nh-package.nix { inherit pkgs; })
@@ -44,10 +41,7 @@
       nodejs_22
       prettier
       obsidian
-      pipes
-      postman
       postgresql
-      ripgrep-all
       ruff
       rustc
       shellcheck
@@ -88,9 +82,5 @@
         xclip
         ydotool
       ]
-    )
-    ++ (with latest; [
-      lazydocker
-      suwayomi-server
-    ]);
+    );
 }
