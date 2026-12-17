@@ -1,0 +1,111 @@
+import argparse
+import json
+import subprocess
+import sys
+
+
+BETTERDISPLAY = "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
+DISPLAY_SELECTORS = ("-vendor=1507", "-model=46083", "-objectType=display")
+DESIRED_MODE = {
+    "resolution": {"width": 1920, "height": 1080},
+    "hiDPI": True,
+    "refreshRate": "144Hz",
+}
+DESIRED_PROTECTION = {"protectResolution": True, "protectRefreshRate": True}
+
+
+def request(operation, selectors, *parameters, allow_absent=False):
+    completed = subprocess.run(
+        [BETTERDISPLAY, operation, *selectors, *parameters, "-json"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    response = json.loads(completed.stdout)
+    results = response["results"]
+    if (
+        allow_absent
+        and results
+        and all(
+            result.get("issue", {}).get("code") == "noMatchingTarget"
+            for result in results
+        )
+    ):
+        return []
+    if response.get("summary", {}).get("outcome") != "allSucceeded" or not results:
+        raise RuntimeError(f"BetterDisplay rejected {operation}: {response}")
+    return results
+
+
+def read_values(selectors, features):
+    results = request("get", selectors, *(f"-{feature}" for feature in features))
+    values = {result["feature"]: result.get("value") for result in results}
+    if set(values) != set(features) or len(results) != len(features):
+        raise RuntimeError(f"Incomplete BetterDisplay state: {results}")
+    return values
+
+
+def configure_display(display_uuid, reinitialize):
+    selectors = (f"-UUID={display_uuid}", "-objectType=display")
+    if reinitialize:
+        request("perform", selectors, "-reinitialize")
+    if read_values(selectors, DESIRED_MODE) != DESIRED_MODE:
+        request(
+            "set", selectors, "-resolution=1920x1080", "-hiDPI=on", "-refreshRate=144Hz"
+        )
+    if read_values(selectors, DESIRED_MODE) != DESIRED_MODE:
+        raise RuntimeError(
+            "AOC did not enter 1920x1080 HiDPI at 144Hz; protection was not changed"
+        )
+    request("set", selectors, "-protectResolution=on", "-protectRefreshRate=on")
+    if read_values(selectors, DESIRED_PROTECTION) != DESIRED_PROTECTION:
+        raise RuntimeError(
+            "BetterDisplay did not enable AOC protection; check the Pro license"
+        )
+    print(
+        f"AOC {display_uuid}: 1920x1080 HiDPI at 144Hz; resolution and refresh rate protected"
+    )
+
+
+def configure(reinitialize=False):
+    subprocess.run(
+        ["/usr/bin/open", "-g", "-a", "/Applications/BetterDisplay.app"],
+        check=True,
+        timeout=15,
+    )
+    connections = request("get", DISPLAY_SELECTORS, "-connected", allow_absent=True)
+    connected_displays = {
+        result["target"]["UUID"]
+        for result in connections
+        if result.get("value") is True
+    }
+    if not connected_displays:
+        print("No connected AOC Q27G4; saved profile is unchanged")
+        return
+    for display_uuid in sorted(connected_displays):
+        configure_display(display_uuid, reinitialize)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Apply the managed AOC Q27G4 HiDPI profile"
+    )
+    parser.add_argument("--reinitialize", action="store_true")
+    arguments = parser.parse_args()
+    try:
+        configure(arguments.reinitialize)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        RuntimeError,
+        subprocess.SubprocessError,
+    ) as error:
+        print(f"AOC profile failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
