@@ -52,5 +52,7 @@ in
   xdg.configFile."hypr-host/input.conf".text = lib.mkAfter ''
     bindd = CTRL ALT, SPACE, HEX dictation, global, anomaly.hex:dictation-CTRL-ALT-space
     bindd = CTRL ALT, V, Paste last HEX dictation, global, anomaly.hex:paste-last-CTRL-ALT-v
+    bindd = ALT, A, HEX push-to-talk start, exec, ${config.programs.hex.package}/bin/hex dictation start
+    bindrd = ALT, A, HEX push-to-talk stop, exec, ${config.programs.hex.package}/bin/hex dictation stop
   '';
 }

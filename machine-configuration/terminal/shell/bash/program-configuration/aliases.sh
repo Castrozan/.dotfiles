@@ -45,15 +45,12 @@ alias o='opencode'
 alias obsidian='obsidian >/dev/null 2>&1 & disown'
 alias oo='cd $OBSIDIAN_HOME'
 alias repo='cd $HOME/repo'
-alias run-endpoint-monitor='nix-shell $HOME/repo/notifications/shell.nix --run "python $HOME/repo/notifications/app.py"'
 alias satc='cd $HOME/repo/satc'
-alias scripts='cd $HOME/repo/scripts'
 alias source-shell='source ~/.bashrc'
 alias todo='cd $HOME/vault'
 alias vial='Vial'
 alias workbench='cd $HOME/workbench || $EDITOR $HOME/workbench'
 alias y='yazi'
-alias vivaldi="flatpak run com.vivaldi.Vivaldi"
 
 PRIVATE_SHELL_ALIASES="$HOME/.dotfiles/private-configuration/shell/aliases.sh"
 # shellcheck disable=SC1090

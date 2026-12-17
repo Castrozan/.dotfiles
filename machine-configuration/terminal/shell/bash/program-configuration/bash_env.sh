@@ -25,10 +25,6 @@ case ":$PATH:" in
 *) export PATH="$PYENV_ROOT/bin:$PATH" ;;
 esac
 
-if [ -d /var/lib/flatpak ]; then
-	export XDG_DATA_DIRS="/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-}"
-fi
-
 export PNPM_HOME="$HOME/.local/share/pnpm"
 case ":$PATH:" in
 *":$PNPM_HOME:"*) ;;

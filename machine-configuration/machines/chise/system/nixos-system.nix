@@ -119,7 +119,6 @@ in
         "'${lib.getExe config.programs.uwsm.package} start -F -- ${config.programs.hyprland.package}/bin/start-hyprland'"
       ];
     };
-    flatpak.enable = true;
     hypridle.enable = lib.mkForce false;
     tailscale = {
       useRoutingFeatures = "server";
