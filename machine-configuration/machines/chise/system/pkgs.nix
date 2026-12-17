@@ -34,16 +34,13 @@
       imv
       jq
       just
-      ksnip
       mpv
-      mpv-handler
       mpv-shim-default-shaders
       nix-output-monitor
       (import ../../../operating-system/package-management/system-rebuild/nh-package.nix {
         inherit pkgs;
       })
       nixd
-      nix-prefetch-github
       nodejs_22
       prettier
       obsidian
@@ -63,7 +60,6 @@
       vlc
       wget
       whisper-cpp
-      wiremix
       wireguard-tools
       wl-clipboard
       yazi

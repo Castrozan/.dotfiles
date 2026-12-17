@@ -22,7 +22,6 @@ in
         wl-clipboard
         awww
         libnotify
-        pamixer
         hyprshot-fixed
         grim
         slurp

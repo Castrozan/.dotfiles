@@ -1,4 +1,4 @@
-{ username, pkgs, ... }:
+{ username, ... }:
 {
   services.udev.extraRules = ''
     KERNEL=="hidraw*", ATTRS{idVendor}=="373b", ATTRS{idProduct}=="103f", MODE="0660", GROUP="input"
@@ -7,5 +7,4 @@
 
   users.users.${username}.extraGroups = [ "input" ];
 
-  environment.systemPackages = [ pkgs.evtest ];
 }
