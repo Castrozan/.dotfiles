@@ -14,6 +14,12 @@ DESIRED_MODE = {
 DESIRED_PROTECTION = {"protectResolution": True, "protectRefreshRate": True}
 
 
+def targets_are_absent(results):
+    return bool(results) and all(
+        result.get("issue", {}).get("code") == "noMatchingTarget" for result in results
+    )
+
+
 def request(operation, selectors, *parameters, allow_absent=False):
     completed = subprocess.run(
         [BETTERDISPLAY, operation, *selectors, *parameters, "-json"],
@@ -24,14 +30,7 @@ def request(operation, selectors, *parameters, allow_absent=False):
     )
     response = json.loads(completed.stdout)
     results = response["results"]
-    if (
-        allow_absent
-        and results
-        and all(
-            result.get("issue", {}).get("code") == "noMatchingTarget"
-            for result in results
-        )
-    ):
+    if allow_absent and targets_are_absent(results):
         return []
     if response.get("summary", {}).get("outcome") != "allSucceeded" or not results:
         raise RuntimeError(f"BetterDisplay rejected {operation}: {response}")
