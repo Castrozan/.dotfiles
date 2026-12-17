@@ -56,8 +56,6 @@
 
     ../devices/mice/corsair-mouse/corsair-mouse-home-manager.nix
 
-    ../terminal/visual-effects/cbonsai/cbonsai-home-manager.nix
-    ../terminal/visual-effects/cmatrix/cmatrix-home-manager.nix
 
     ../security/secrets/agenix-home-manager.nix
     ../security/password-manager/bitwarden-home-manager.nix

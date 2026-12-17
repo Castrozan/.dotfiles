@@ -39,10 +39,8 @@ in
     ../../terminal/workspace-manager/herdr/herdr-home-manager.nix
     ../../terminal/emulators/wezterm/wezterm-home-manager.nix
     ../../terminal/terminal-command-packages-home-manager.nix
-    ../../terminal/visual-effects/cmatrix/cmatrix-home-manager.nix
 
     ../../editors/neovim-home-manager.nix
-    ../../editors/editor-command-packages-home-manager.nix
 
     ../../browsers/chrome/chrome-global-linux-home-manager.nix
 
@@ -75,13 +73,10 @@ in
     ../../voice/hex-home-manager.nix
     ../../voice/whisp-away-home-manager.nix
 
-    ../../terminal/visual-effects/cbonsai/cbonsai-chise-home-manager.nix
     ../../gaming/horizon/horizon-home-manager.nix
-    ../../gaming/install-nothing/install-nothing-home-manager.nix
     ../../gaming/minecraft/minecraft-home-manager.nix
     ../../gaming/vesktop/vesktop-home-manager.nix
 
-    ../../operating-system/service-management/systemd-manager-tui-home-manager.nix
     ../../development/development-environments/ralph-tui-home-manager.nix
     ../../desktop/input/vial/vial-home-manager.nix
     ../../media/obsidian/obsidian-home-manager.nix

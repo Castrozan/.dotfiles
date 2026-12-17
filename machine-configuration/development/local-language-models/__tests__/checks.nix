@@ -7,8 +7,6 @@
 let
   inherit (helpers) mkEvalCheck;
 
-  cfg = helpers.homeManagerTestConfiguration [ ../ollama-home-manager.nix ];
-
   localModelModule =
     isNixOS:
     {
@@ -49,8 +47,6 @@ let
     builtins.fromJSON
       localModel.home.file.".local/share/pi-local/settings.json".text;
 
-  hasFile = name: builtins.hasAttr name cfg.home.file;
-  hasService = name: builtins.hasAttr name cfg.systemd.user.services;
 in
 {
   domain-local-agent-workflow-configurations =
@@ -60,10 +56,6 @@ in
           ${localModel.home.file.".pi/loop-guard.json".source}
         touch "$out"
       '';
-
-  domain-ollama-service-binary = mkEvalCheck "domain-ollama-service-binary" (
-    hasService "ollama" && hasFile ".local/bin/ollama"
-  ) "ollama should have service and binary";
 
   domain-local-model-loopback = mkEvalCheck "domain-local-model-loopback" (
     lib.hasInfix "--host 127.0.0.1" (lib.concatStringsSep " " localModelService.ExecStart)

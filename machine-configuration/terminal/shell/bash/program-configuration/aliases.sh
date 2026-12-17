@@ -24,7 +24,6 @@ alias catt='bat'
 alias cd.='cd ..'
 alias cd..='cd ..'
 alias code='codex'
-. "$HOME/.dotfiles/machine-configuration/terminal/shell/bash/program-configuration/cursor.sh"
 alias disk='dust --limit-filesystem --depth 2'
 alias disk-browse='dua interactive'
 alias disks='duf'

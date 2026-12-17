@@ -126,8 +126,6 @@
     orchestrator.url = "git+ssh://git@github.com/Castrozan/orchestrator?rev=377cf0edb12f707ed52d87042664275ccc6c9ef7";
     orchestrator.inputs.nixpkgs.follows = "nixpkgs";
 
-    systemd-manager-tui.url = "github:matheus-git/systemd-manager-tui";
-    systemd-manager-tui.inputs.nixpkgs.follows = "nixpkgs";
     devenv.url = "github:cachix/devenv/v2.2.1";
     hyprland.url = "github:hyprwm/Hyprland/v0.55.2";
     herdr.url = "github:Castrozan/herdr/8a1d2dd9a31f9c6382602e0b22d3e326ac570738";
@@ -136,14 +134,8 @@
     rex.url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
     rex.inputs.nixpkgs.follows = "nixpkgs";
 
-    cbonsai.url = "github:castrozan/cbonsai";
-    cbonsai.inputs.nixpkgs.follows = "nixpkgs";
-    cmatrix.url = "github:castrozan/cmatrix";
-    cmatrix.inputs.nixpkgs.follows = "nixpkgs";
     tuisvn.url = "github:castrozan/tuisvn";
     tuisvn.inputs.nixpkgs.follows = "nixpkgs";
-    install-nothing.url = "github:castrozan/install-nothing";
-    install-nothing.inputs.nixpkgs.follows = "nixpkgs";
     lazygit.url = "github:Castrozan/lazygit";
     lazygit.inputs.nixpkgs.follows = "nixpkgs";
     impasto.url = "github:Castrozan/impasto/deb39a443eb51b7efdc1b85148d03afb60d8bcbc";

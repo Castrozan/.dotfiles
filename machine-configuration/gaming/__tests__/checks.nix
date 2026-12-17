@@ -9,8 +9,6 @@ let
 
   cfg = helpers.homeManagerTestConfiguration [
     ../vesktop/vesktop-home-manager.nix
-    ../../terminal/visual-effects/cbonsai/cbonsai-chise-home-manager.nix
-    ../install-nothing/install-nothing-home-manager.nix
     ../minecraft/minecraft-home-manager.nix
     ../horizon/horizon-home-manager.nix
   ];

@@ -13,7 +13,6 @@ in
     ../../../machine-configuration/browsers/firefox/firefox-home-manager.nix
 
     ../../../machine-configuration/editors/jetbrains-idea/jetbrains-idea-home-manager.nix
-    ../../../machine-configuration/editors/editor-command-packages-home-manager.nix
 
     ../../../machine-configuration/development/cloud-services/aws-home-manager.nix
     ../../../machine-configuration/development/cloud-services/bitwarden-cli-home-manager.nix
