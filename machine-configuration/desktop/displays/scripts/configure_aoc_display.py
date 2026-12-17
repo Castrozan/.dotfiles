@@ -22,17 +22,22 @@ def targets_are_absent(results):
 
 
 def request(operation, selectors, *parameters, allow_absent=False, timeout=15):
+    command = [BETTERDISPLAY, operation, *selectors, *parameters, "-json"]
     completed = subprocess.run(
-        [BETTERDISPLAY, operation, *selectors, *parameters, "-json"],
-        check=True,
+        command,
         capture_output=True,
         text=True,
         timeout=timeout,
     )
-    response = json.loads(completed.stdout)
+    try:
+        response = json.loads(completed.stdout)
+    except ValueError:
+        completed.check_returncode()
+        raise
     results = response["results"]
     if allow_absent and targets_are_absent(results):
         return []
+    completed.check_returncode()
     if response.get("summary", {}).get("outcome") != "allSucceeded" or not results:
         raise RuntimeError(f"BetterDisplay rejected {operation}: {response}")
     return results
