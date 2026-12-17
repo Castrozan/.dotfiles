@@ -18,7 +18,6 @@ in
     ./pkgs.nix
     ../../../development/virtualization/virtualization-nixos.nix
     ../../../../repository/verification/tooling/python-interpreter-nixos.nix
-    ../../../desktop/appearance/fonts/fonts-nixos.nix
     ../../../gaming/horizon/horizon-nixos.nix
     ../../../gaming/steam/steam-nixos.nix
     ./media/stremio.nix
