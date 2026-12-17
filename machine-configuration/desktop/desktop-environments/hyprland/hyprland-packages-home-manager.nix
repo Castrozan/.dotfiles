@@ -22,7 +22,6 @@ in
         cliphist
         hyprpicker
         hyprsunset
-        jq
         yq-go
         wlogout
         polkit_gnome

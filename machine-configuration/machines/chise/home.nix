@@ -19,6 +19,7 @@ in
     ./home/max-map.nix
 
     ../shared-home-manager-core.nix
+    ../user-packages-lucas-zanoni-home-manager.nix
 
     ../../../agent-harness/agent-instructions/agent-instructions-home-manager.nix
     ../../security/security-home-manager.nix
@@ -38,6 +39,7 @@ in
     ../../terminal/multiplexer/rex/rex-home-manager.nix
     ../../terminal/workspace-manager/herdr/herdr-home-manager.nix
     ../../terminal/emulators/wezterm/wezterm-home-manager.nix
+    ../../terminal/file-manager/yazi/yazi-home-manager.nix
     ../../terminal/terminal-command-packages-home-manager.nix
 
     ../../editors/neovim-home-manager.nix
