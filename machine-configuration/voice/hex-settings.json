@@ -4,7 +4,6 @@
   "recording_audio_behavior": "do_nothing",
   "release_microphone_while_idle": true,
   "capture.enabled": false,
-  "labs.new_settings_window": true,
   "labs.live_text": true,
   "labs.faster_live_text": true,
   "labs.cancel_any_mode": true,

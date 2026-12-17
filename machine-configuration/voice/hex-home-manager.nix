@@ -2,7 +2,6 @@
   config,
   inputs,
   pkgs,
-  latest,
   lib,
   ...
 }:
@@ -14,10 +13,9 @@ in
 
   programs.hex = {
     enable = true;
-    package = inputs.hex.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      rustPlatform = pkgs.makeRustPlatform {
-        inherit (latest) cargo rustc;
-      };
+    package = import ./hex-release-package.nix {
+      inherit pkgs lib;
+      hexSource = inputs.hex;
     };
     autostart = true;
     shortcut = "control+option+space";
