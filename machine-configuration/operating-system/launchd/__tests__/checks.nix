@@ -80,7 +80,7 @@ in
         lib.hasSuffix "/bin/example-rebuild-safe-launcher" (builtins.head testAgent.config.ProgramArguments)
         && !(lib.hasPrefix "/nix/store/" (builtins.head testAgent.config.ProgramArguments))
         && builtins.length testAgent.config.ProgramArguments == 1
-        && lib.hasInfix "/bin/hello' '--greeting=hello' \"$@\"" testLauncher.text
+        && lib.hasInfix "/bin/hello '--greeting=hello' \"$@\"" testLauncher.text
         && testAgent.config.Label == "com.dotfiles.example"
         && testAgent.config.KeepAlive
         && builtins.elem "writeBoundary" testPreservation.after
