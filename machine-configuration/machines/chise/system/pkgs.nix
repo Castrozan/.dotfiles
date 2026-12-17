@@ -29,7 +29,6 @@
     ]
     ++ (with unstable; [
       cargo
-      gcc
       rustc
       rustPlatform.rustcSrc
       openssl.dev
