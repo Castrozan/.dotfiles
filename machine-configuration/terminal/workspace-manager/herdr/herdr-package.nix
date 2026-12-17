@@ -10,6 +10,7 @@ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (
     ./patches/process-written-tab-titles.patch
     ./patches/focused-tab-accent-contrast.patch
     ./patches/inline-single-row-scroll.patch
+    ./patches/page-key-bindings.patch
   ];
   doCheck = true;
   dontUseCargoParallelTests = true;
