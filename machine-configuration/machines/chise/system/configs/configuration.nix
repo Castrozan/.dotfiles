@@ -133,13 +133,10 @@
 
   environment.systemPackages = with pkgs; [
     lm_sensors
-    i2c-tools
-    powertop
     mesa-demos
     vulkan-tools
     pciutils
     usbutils
-    v4l-utils
     ffmpeg-full
   ];
 }

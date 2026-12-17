@@ -14,7 +14,6 @@
     ../quickshell/window-switcher/quickshell-window-switcher-home-manager.nix
     ../quickshell/overview/quickshell-overview-home-manager.nix
     ../../screen-capture/satty-home-manager.nix
-    ../../../audio/wiremix-home-manager.nix
     ./session/xdg-desktop-portal-hyprland-service.nix
     ./session/focus-daemon-service.nix
   ];
