@@ -134,15 +134,16 @@ def show_focused_session_instead(rex, client_id, focused_session_id, new_session
 
 def open_window_on_focused_session(rex, focused_session_id):
     client_id = local_application_client_id(rex)
-    if client_id is None:
-        open_rex_application()
-        return
-    existing_session_ids = session_ids(rex)
-    new_session_id = open_window_reporting_its_session(
-        rex, client_id, existing_session_ids
-    )
-    if new_session_id and focused_session_id in existing_session_ids:
-        show_focused_session_instead(rex, client_id, focused_session_id, new_session_id)
+    if client_id is not None:
+        existing_session_ids = session_ids(rex)
+        new_session_id = open_window_reporting_its_session(
+            rex, client_id, existing_session_ids
+        )
+        if new_session_id and focused_session_id in existing_session_ids:
+            show_focused_session_instead(
+                rex, client_id, focused_session_id, new_session_id
+            )
+    open_rex_application()
 
 
 if __name__ == "__main__":

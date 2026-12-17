@@ -73,3 +73,17 @@ def test_only_the_local_application_receives_the_window(window_opener, monkeypat
     monkeypatch.setattr(window_opener, "run_command", run_command)
     window_opener.open_window_on_focused_session("rex", "session:focused")
     assert ["/usr/bin/open", "/Applications/Rex.app"] in executed
+
+
+def test_a_hidden_local_application_is_brought_forward_with_its_new_window(
+    window_opener, monkeypatch
+):
+    run_command, executed = fake_commands([LOCAL_APPLICATION_CLIENT])
+    monkeypatch.setattr(window_opener, "run_command", run_command)
+    monkeypatch.setattr(
+        window_opener,
+        "open_window_reporting_its_session",
+        lambda rex, client_id, existing_session_ids: None,
+    )
+    window_opener.open_window_on_focused_session("rex", "session:focused")
+    assert executed[-1] == ["/usr/bin/open", "/Applications/Rex.app"]
