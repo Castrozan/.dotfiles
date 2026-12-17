@@ -17,9 +17,10 @@ let
   ];
 
   herdrAutostartContent = builtins.readFile ../shell/bash/program-configuration/bash_herdr_autostart.sh;
-  herdrAutostartDefinesStartAndGuardsAgainstNesting =
+  herdrAutostartDefinesStartAndGuardsAgainstNestingAndTmux =
     lib.hasInfix "_start_herdr()" herdrAutostartContent
     && lib.hasInfix "HERDR_ENV" herdrAutostartContent
+    && lib.hasInfix "\${TMUX:-}" herdrAutostartContent
     && lib.hasInfix "command -v herdr" herdrAutostartContent;
   herdrAutostartAttachesDefaultSessionNotCoupledToMacosWorkspace =
     !(lib.hasInfix "workspace-grid-state" herdrAutostartContent)
@@ -62,8 +63,8 @@ in
 
   domain-terminal-bash-herdr-autostart-launches-herdr =
     mkEvalCheck "domain-terminal-bash-herdr-autostart-launches-herdr"
-      herdrAutostartDefinesStartAndGuardsAgainstNesting
-      "bash_herdr_autostart.sh must define _start_herdr and guard against relaunching inside HERDR_ENV before launching herdr";
+      herdrAutostartDefinesStartAndGuardsAgainstNestingAndTmux
+      "bash_herdr_autostart.sh must define _start_herdr and guard against relaunching inside HERDR_ENV or a cockpit-session-bridge TMUX session before launching herdr";
 
   domain-terminal-bash-herdr-autostart-attaches-default-session-not-coupled-to-macos-workspace =
     mkEvalCheck
