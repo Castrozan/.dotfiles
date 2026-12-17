@@ -25,5 +25,7 @@ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (
     "label_precedence"
     "accent_contrast"
     "page_keys"
+    "keyboard_transparency_conformance"
+    "advertised_client_shell_method_shapes"
   ];
 })
