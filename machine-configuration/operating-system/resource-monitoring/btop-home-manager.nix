@@ -5,6 +5,8 @@
   ...
 }:
 {
+  home.packages = [ (import ./btop-package.nix { inherit pkgs; }) ];
+
   home.activation.configureBtopMemoryPercent = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     ${pkgs.python312}/bin/python3 - ${lib.escapeShellArg "${config.xdg.configHome}/btop/btop.conf"} <<'PY'
     import re

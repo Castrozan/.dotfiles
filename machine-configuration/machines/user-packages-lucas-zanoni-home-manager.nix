@@ -10,53 +10,43 @@
     [
       awscli2
       bash-completion
-      bat
-      bats
       (import ../development/development-environments/bun-package.nix { inherit latest; })
-      cargo
       curl
-      delta
-      docker-compose
       dua
       duf
       dust
       eza
       fd
       fzf
-      gh
-      git
-      gnutar
-      go
-
       jq
-      kubectl
-      mongosh
       nix-output-monitor
       (import ../operating-system/package-management/system-rebuild/nh-package.nix { inherit pkgs; })
       nixd
-      nixfmt
       nodejs_22
       prettier
       obsidian
-      postgresql
-      ruff
-      rustc
       shellcheck
       shfmt
-      latest.tailscale
       tree
       unzip
       uv
-      vim
       whisper-cpp
-      yamllint
       zip
-      zoxide
     ]
-    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin (
-      with pkgs;
-      [
-        (import ../operating-system/resource-monitoring/btop-package.nix { inherit pkgs; })
-      ]
-    );
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+      bat
+      cargo
+      delta
+      docker-compose
+      gnutar
+      go
+      kubectl
+      mongosh
+      postgresql
+      ruff
+      rustc
+      latest.tailscale
+      vim
+      yamllint
+    ];
 }
