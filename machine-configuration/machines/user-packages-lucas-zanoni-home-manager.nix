@@ -30,7 +30,7 @@
       tree
       unzip
       uv
-      whisper-cpp
+      (lib.lowPrio whisper-cpp)
       zip
     ]
     ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
