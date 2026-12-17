@@ -42,7 +42,11 @@ if ! /usr/bin/cmp -s "$AOC_OVERRIDE_SOURCE" "$aocOverridePath"; then
 fi
 
 aocProfileUserId=$(/usr/bin/id -u "$USERNAME")
-if /bin/launchctl print "gui/$aocProfileUserId" >/dev/null 2>&1; then
+macosVersion=$(/usr/bin/sw_vers -productVersion)
+if minimumMacos=$(/usr/bin/plutil -extract LSMinimumSystemVersion raw /Applications/BetterDisplay.app/Contents/Info.plist) &&
+	/bin/zsh -fc 'autoload -Uz +X is-at-least && ! is-at-least "$1" "$2"' -- "$minimumMacos" "$macosVersion"; then
+	echo "AOC profile unchanged. BetterDisplay requires macOS $minimumMacos, installed $macosVersion." >&2
+elif /bin/launchctl print "gui/$aocProfileUserId" >/dev/null 2>&1; then
 	/bin/launchctl asuser "$aocProfileUserId" /usr/bin/sudo -H -u "$USERNAME" \
 		"$AOC_PROFILE_COMMAND" "${aocProfileArguments[@]}"
 else
