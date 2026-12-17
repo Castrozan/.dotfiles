@@ -11,7 +11,6 @@
       awscli2
       bash-completion
       (import ../development/development-environments/bun-package.nix { inherit latest; })
-      curl
       dua
       duf
       dust
@@ -36,6 +35,7 @@
     ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
       bat
       cargo
+      curl
       delta
       docker-compose
       gnutar
