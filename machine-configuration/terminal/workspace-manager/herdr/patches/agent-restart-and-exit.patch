@@ -1069,19 +1069,3 @@ index 00000000..1a57e1d1
 +    assert!(stdout.contains("restart"), "agent help: {stdout}");
 +    assert!(stdout.contains("exit"), "agent help: {stdout}");
 +}
-diff --git a/tests/fixtures/endpoint-method-shapes-v1.json b/tests/fixtures/endpoint-method-shapes-v1.json
-index f8ea6444..aa9ab9f0 100644
---- a/tests/fixtures/endpoint-method-shapes-v1.json
-+++ b/tests/fixtures/endpoint-method-shapes-v1.json
-@@ -10,10 +10,11 @@
-   "pane.edit_scrollback": "c9b4722bb38e280f97915264205ba19171d76027002e7eeefae19141a44a91de",
-   "pane.focus": "680c1dffa1466d7725550f91cb58af6e1d45dcbde2bf5d4765e5dc5fc9c982d5",
-   "pane.focus_direction": "4e34a76f69213378d51b397927edc43e098c9cd24660fdcbf8b5001b6e226e05",
-   "pane.input.set": "4eb8914f4cd40417ba5631d4e9058a04cde11191c58c08e66553f43e4ca0ffd8",
-   "pane.link.activate": "42bf791ae426cb56f3fdad63e861bfe01432cb8e81e046960a9245d89dc442ff",
-+  "pane.process_info": "edb54d31ddde3f9b95d090f900cb500d57cc95b4c790628baa3b213b9fbfa10e",
-   "pane.rename": "cc3df3226f618ec4b9a175eca3450a66a9f2bea9fa39843e1a5900a1b45918c3",
-   "pane.resize": "9fbcc70b8908c43f47b0ff85d0a9040ce18c9179a029ed7d8f2616a05d8c301d",
-   "pane.scroll": "3229d55230b89730e5231a43d87cefa98cfda24acaaf6365f7c6a3548cc42db1",
-   "pane.selection.read": "2f7b0fdf4f0fc1f1fe9ab4d962c833dd39a1e9bd866d77bbf0031f8b2c485534",
-   "pane.split": "5d740322cac5287070194fb522c8135795a6f877b44652ea4959c63b4c67cefd",
