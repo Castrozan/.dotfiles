@@ -137,6 +137,7 @@
     enable = true;
     onActivation.cleanup = "none";
     casks = [
+      "betterdisplay"
       "brave-browser"
       "dbeaver-community"
       "docker-desktop"
