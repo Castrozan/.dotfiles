@@ -5,11 +5,11 @@ let
   releaseAssets = {
     x86_64-linux = {
       name = "herdr-linux-x86_64";
-      hash = "sha256-";
+      hash = "sha256-w/QfSfHXa3m52m+nEi6Inn/EH83LA1lO03KURZK4RO4=";
     };
     aarch64-darwin = {
       name = "herdr-macos-aarch64";
-      hash = "sha256-";
+      hash = "sha256-qUKJcs4g5b2wgkCGsnADsvfJgtf9akejFpGvsaz16yA=";
     };
   };
   releaseAsset = releaseAssets.${pkgs.stdenv.hostPlatform.system};
