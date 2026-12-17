@@ -21,7 +21,7 @@ Fresh desktop captures and animated architecture, with English narration and an 
 
 ## The desktop
 
-**NixOS / Hyprland** and **macOS / Hammerspoon**, with WezTerm, [Herdr](https://github.com/Castrozan/herdr), Neovim and Yazi at the center of the workflow. Herdr keeps terminal workspaces and agent sessions together; the shared appearance modules carry the theme across applications.
+**NixOS / Hyprland** and **macOS / Hammerspoon**, with WezTerm, [Herdr](https://github.com/herdrdev/herdr), Neovim and Yazi at the center of the workflow. Herdr keeps terminal workspaces and agent sessions together; the shared appearance modules carry the theme across applications.
 
 <p>
   <a href="repository/showcase/linux.png"><img src="repository/showcase/linux.png" alt="NixOS capture: Hyprland sidebar, WezTerm, Herdr, Neovim and Yazi browsing the flake's host declarations" width="49%" /></a>
