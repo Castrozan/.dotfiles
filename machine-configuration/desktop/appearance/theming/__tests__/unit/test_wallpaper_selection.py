@@ -2,7 +2,7 @@ import regenerate_wallpaper_derived_colors as orchestrator
 
 
 def test_find_returns_only_themes_carrying_the_marker(tmp_path, create_theme_directory):
-    themes_directory = tmp_path / "static" / "themes"
+    themes_directory = tmp_path / orchestrator.THEMES_RELATIVE_PATH
     create_theme_directory(
         themes_directory,
         "derived",

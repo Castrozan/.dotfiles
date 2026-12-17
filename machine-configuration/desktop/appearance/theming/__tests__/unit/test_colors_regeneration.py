@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 
 import regenerate_wallpaper_derived_colors as orchestrator
 
@@ -6,7 +7,7 @@ import regenerate_wallpaper_derived_colors as orchestrator
 def test_regenerate_writes_and_stages_wallpaper_and_colors_when_palette_differs(
     tmp_path, monkeypatch, create_theme_directory, record_staged_paths
 ):
-    themes_directory = tmp_path / "static" / "themes"
+    themes_directory = tmp_path / orchestrator.THEMES_RELATIVE_PATH
     theme_directory = create_theme_directory(
         themes_directory,
         "derived",
@@ -31,7 +32,7 @@ def test_regenerate_writes_and_stages_wallpaper_and_colors_when_palette_differs(
 def test_main_isolates_a_failing_theme_from_the_rest(
     tmp_path, monkeypatch, create_theme_directory, record_staged_paths
 ):
-    themes_directory = tmp_path / "static" / "themes"
+    themes_directory = tmp_path / orchestrator.THEMES_RELATIVE_PATH
     create_theme_directory(
         themes_directory,
         "broken",
@@ -61,3 +62,16 @@ def test_main_isolates_a_failing_theme_from_the_rest(
 
     assert (healthy_theme_directory / "colors.toml").is_file()
     assert not (themes_directory / "broken" / "colors.toml").is_file()
+
+
+def test_main_scans_the_repository_themes_directory():
+    theming_directory = Path(__file__).resolve().parents[2]
+    dotfiles_directory = theming_directory.parents[3]
+
+    assert (
+        dotfiles_directory / orchestrator.THEMES_RELATIVE_PATH
+        == theming_directory / "themes"
+    )
+    assert orchestrator.find_wallpaper_derived_theme_directories(
+        dotfiles_directory / orchestrator.THEMES_RELATIVE_PATH
+    )

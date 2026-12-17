@@ -5,6 +5,7 @@ from pathlib import Path
 from theme_generate_from_wallpaper import generate_colors_toml_for_image_path
 
 WALLPAPER_DERIVED_MARKER_FILENAME = "wallpaper-derived.mode"
+THEMES_RELATIVE_PATH = Path("machine-configuration/desktop/appearance/theming/themes")
 
 SUPPORTED_WALLPAPER_IMAGE_SUFFIXES = frozenset(
     {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -70,7 +71,7 @@ def main() -> None:
     dotfiles_directory = Path(
         sys.argv[1] if len(sys.argv) > 1 else Path.home() / ".dotfiles"
     )
-    themes_directory = dotfiles_directory / "static" / "themes"
+    themes_directory = dotfiles_directory / THEMES_RELATIVE_PATH
 
     for theme_directory in find_wallpaper_derived_theme_directories(themes_directory):
         try:
