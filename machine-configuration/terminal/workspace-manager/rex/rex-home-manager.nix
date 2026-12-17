@@ -5,7 +5,8 @@
   ...
 }:
 let
-  remoteMachines = import ../../multiplexer/rex/remote-machines.nix { inherit lib hostname; };
+  remoteHosts = import ../../multiplexer/rex/rex-remote-hosts.nix { inherit lib hostname; };
+  remoteHostPairs = map (remoteHost: "${remoteHost.name}=${remoteHost.locator}") remoteHosts;
   rexBundledCommandLine = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
   rexCommandLine = pkgs.writeShellScriptBin "rex" ''
     exec "${rexBundledCommandLine}" "$@"
@@ -57,7 +58,7 @@ in
     '';
 
     activation.seedRexApplicationRemoteHosts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${pkgs.python312}/bin/python3 ${./scripts/seed_rex_application_remote_hosts.py} ${lib.escapeShellArgs remoteMachines} \
+      run ${pkgs.python312}/bin/python3 ${./scripts/seed_rex_application_remote_hosts.py} ${lib.escapeShellArgs remoteHostPairs} \
         || echo "warning: could not seed the Rex app's remote hosts" >&2
     '';
   };
