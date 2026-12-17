@@ -98,12 +98,6 @@ def test_status_file_round_trips_and_goes_stale(tmp_path):
     assert status_file.read_agents(str(tmp_path / "missing.json")) is None
 
 
-def test_mirror_names_are_stable_valid_hc_names():
-    name = bridge.mirror_name({"terminal_id": "term_6619287b316ac1"})
-    assert name == "tui-6619287b316ac1"
-    assert len(bridge.mirror_name({"terminal_id": "term_" + "A" * 80})) == 32
-
-
 class Arguments:
     hc = "hc"
     herdr = "herdr"
@@ -120,7 +114,7 @@ def test_reconcile_starts_missing_mirrors_removes_finished_and_kills_orphans(
     agents = [
         {"terminal_id": "term_aaa", "pane_id": "w1:p1", "agent": "claude"},
         {"terminal_id": "term_bbb", "pane_id": "w1:p2", "agent": "codex"},
-        {"terminal_id": "term_ccc", "pane_id": "w1:p3", "agent": "claude"},
+        {"terminal_id": "term_" + "C" * 80, "pane_id": "w1:p3", "agent": "claude"},
     ]
     mirrors = {
         "tui-aaa": {"state": "live"},
@@ -129,7 +123,7 @@ def test_reconcile_starts_missing_mirrors_removes_finished_and_kills_orphans(
     }
     bridge.reconcile(Arguments, agents, mirrors)
     started = [call[call.index("--name") + 1] for call in calls if call[0] == "run"]
-    assert started == ["tui-bbb", "tui-ccc"]
+    assert started == ["tui-bbb", "tui-" + "c" * 28]
     assert ["rm", "tui-bbb"] in calls
     assert ["kill", "tui-zzz"] in calls
     assert ["kill", "tui-aaa"] not in calls
