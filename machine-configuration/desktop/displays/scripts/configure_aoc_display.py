@@ -21,19 +21,22 @@ def targets_are_absent(results):
     )
 
 
+def parsed_response(completed):
+    try:
+        return json.loads(completed.stdout)
+    except ValueError:
+        completed.check_returncode()
+        raise
+
+
 def request(operation, selectors, *parameters, allow_absent=False, timeout=15):
-    command = [BETTERDISPLAY, operation, *selectors, *parameters, "-json"]
     completed = subprocess.run(
-        command,
+        [BETTERDISPLAY, operation, *selectors, *parameters, "-json"],
         capture_output=True,
         text=True,
         timeout=timeout,
     )
-    try:
-        response = json.loads(completed.stdout)
-    except ValueError:
-        completed.check_returncode()
-        raise
+    response = parsed_response(completed)
     results = response["results"]
     if allow_absent and targets_are_absent(results):
         return []
