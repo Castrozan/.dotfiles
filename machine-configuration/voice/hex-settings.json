@@ -7,8 +7,6 @@
   "labs.new_settings_window": true,
   "labs.live_text": true,
   "labs.faster_live_text": true,
-  "labs.keep_microphone_open": true,
-  "labs.keep_microphone_open_seconds": 60,
   "labs.cancel_any_mode": true,
   "labs.stop_phrase": true,
   "labs.spoken_formatting": true,
