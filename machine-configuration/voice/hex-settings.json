@@ -13,8 +13,6 @@
   "labs.spoken_symbols": true,
   "labs.filler_words": true,
   "labs.tech_words": true,
-  "labs.sound_alike_vocabulary": true,
-  "labs.vocabulary_spellings": true,
   "labs.vocabulary_files": true,
   "labs.drop_transcribe": true,
   "labs.output_fixes": true,
