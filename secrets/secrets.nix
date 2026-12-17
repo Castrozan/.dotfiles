@@ -57,7 +57,6 @@ in
   "credentials/gardas/gardas-a2a-webhook-secret.age".publicKeys = all_keys;
   "infrastructure/home-router-admin-credentials.age".publicKeys = all_keys;
   "infrastructure/tailscale-chise-share-link.age".publicKeys = all_keys;
-  "credentials/media/samaritano-tracker.age".publicKeys = all_keys;
   "credentials/google-totp-secret.age".publicKeys = all_keys;
   "credentials/usage-reporting/gcp-usage-uploader-key.age".publicKeys = all_keys;
   "credentials/usage-reporting/ingest-producer-secret.age".publicKeys = all_keys;
