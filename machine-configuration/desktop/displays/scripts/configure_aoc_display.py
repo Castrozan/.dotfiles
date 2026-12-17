@@ -2,6 +2,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 
 
 BETTERDISPLAY = "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
@@ -37,12 +38,25 @@ def request(operation, selectors, *parameters, allow_absent=False, timeout=15):
     return results
 
 
-def read_values(selectors, features):
-    results = request("get", selectors, *(f"-{feature}" for feature in features))
+def read_values(selectors, features, timeout=15):
+    results = request(
+        "get", selectors, *(f"-{feature}" for feature in features), timeout=timeout
+    )
     values = {result["feature"]: result.get("value") for result in results}
     if set(values) != set(features) or len(results) != len(features):
         raise RuntimeError(f"Incomplete BetterDisplay state: {results}")
     return values
+
+
+def verify_display_mode(selectors):
+    for _ in range(20):
+        observed_mode = read_values(selectors, DESIRED_MODE, timeout=1)
+        if observed_mode == DESIRED_MODE:
+            return
+        time.sleep(0.25)
+    raise RuntimeError(
+        f"AOC did not enter 1920x1080 HiDPI at 144Hz: {observed_mode}; protection was not changed"
+    )
 
 
 def configure_display(display_uuid, reinitialize):
@@ -53,10 +67,7 @@ def configure_display(display_uuid, reinitialize):
         request(
             "set", selectors, "-resolution=1920x1080", "-hiDPI=on", "-refreshRate=144Hz"
         )
-    if read_values(selectors, DESIRED_MODE) != DESIRED_MODE:
-        raise RuntimeError(
-            "AOC did not enter 1920x1080 HiDPI at 144Hz; protection was not changed"
-        )
+    verify_display_mode(selectors)
     request("set", selectors, "-protectResolution=on", "-protectRefreshRate=on")
     if read_values(selectors, DESIRED_PROTECTION) != DESIRED_PROTECTION:
         raise RuntimeError(
