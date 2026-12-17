@@ -31,3 +31,20 @@ USER_UUID=$("$TIMEOUT_BINARY_PATH" 5 /usr/bin/dscl . -read "/Users/$USERNAME" Ge
 	"Keyboard Dim Time" -int 0
 
 /usr/bin/killall cfprefsd 2>/dev/null || true
+
+aocOverrideDirectory=/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-5e3
+aocOverridePath="$aocOverrideDirectory/DisplayProductID-b403"
+aocProfileArguments=()
+if ! /usr/bin/cmp -s "$AOC_OVERRIDE_SOURCE" "$aocOverridePath"; then
+	/usr/bin/install -d -m 755 "$aocOverrideDirectory"
+	/usr/bin/install -m 644 "$AOC_OVERRIDE_SOURCE" "$aocOverridePath"
+	aocProfileArguments+=(--reinitialize)
+fi
+
+aocProfileUserId=$(/usr/bin/id -u "$USERNAME")
+if /bin/launchctl print "gui/$aocProfileUserId" >/dev/null 2>&1; then
+	/bin/launchctl asuser "$aocProfileUserId" /usr/bin/sudo -H -u "$USERNAME" \
+		"$AOC_PROFILE_COMMAND" "${aocProfileArguments[@]}"
+else
+	echo "AOC profile will be configured at user login." >&2
+fi
