@@ -1,0 +1,1087 @@
+diff --git a/docs/next/api/herdr-api.schema.json b/docs/next/api/herdr-api.schema.json
+index e2553f75..8a5c33de 100644
+--- a/docs/next/api/herdr-api.schema.json
++++ b/docs/next/api/herdr-api.schema.json
+@@ -1318,10 +1318,27 @@
+           "required": [
+             "target"
+           ],
+           "type": "object"
+         },
++        "AgentRestartParams": {
++          "properties": {
++            "prompt": {
++              "type": [
++                "string",
++                "null"
++              ]
++            },
++            "target": {
++              "type": "string"
++            }
++          },
++          "required": [
++            "target"
++          ],
++          "type": "object"
++        },
+         "AgentSendKeysParams": {
+           "properties": {
+             "keys": {
+               "items": {
+                 "type": "string"
+@@ -5399,10 +5416,42 @@
+             "method",
+             "params"
+           ],
+           "type": "object"
+         },
++        {
++          "properties": {
++            "method": {
++              "const": "agent.restart",
++              "type": "string"
++            },
++            "params": {
++              "$ref": "#/schemas/request/$defs/AgentRestartParams"
++            }
++          },
++          "required": [
++            "method",
++            "params"
++          ],
++          "type": "object"
++        },
++        {
++          "properties": {
++            "method": {
++              "const": "agent.exit",
++              "type": "string"
++            },
++            "params": {
++              "$ref": "#/schemas/request/$defs/AgentTarget"
++            }
++          },
++          "required": [
++            "method",
++            "params"
++          ],
++          "type": "object"
++        },
+         {
+           "properties": {
+             "method": {
+               "const": "agent.prompt",
+               "type": "string"
+diff --git a/src/api/schema.rs b/src/api/schema.rs
+index 439ed331..1d2218fb 100644
+--- a/src/api/schema.rs
++++ b/src/api/schema.rs
+@@ -133,10 +133,14 @@ pub enum Method {
+     AgentViewClear(AgentViewClearParams),
+     #[serde(rename = "agent.focus")]
+     AgentFocus(AgentTarget),
+     #[serde(rename = "agent.start")]
+     AgentStart(AgentStartParams),
++    #[serde(rename = "agent.restart")]
++    AgentRestart(AgentRestartParams),
++    #[serde(rename = "agent.exit")]
++    AgentExit(AgentTarget),
+     #[serde(rename = "agent.prompt")]
+     AgentPrompt(AgentPromptParams),
+     #[serde(rename = "agent.wait")]
+     AgentWait(AgentWaitParams),
+     #[serde(rename = "pane.split")]
+diff --git a/src/api/schema/agents.rs b/src/api/schema/agents.rs
+index 48450c30..e20fe24a 100644
+--- a/src/api/schema/agents.rs
++++ b/src/api/schema/agents.rs
+@@ -1,5 +1,8 @@
++mod lifecycle;
++pub use lifecycle::*;
++
+ use std::collections::HashMap;
+ 
+ use serde::{Deserialize, Serialize};
+ 
+ use super::common::{AgentStatus, ReadFormat, ReadSource};
+diff --git a/src/api/schema/agents/lifecycle.rs b/src/api/schema/agents/lifecycle.rs
+new file mode 100644
+index 00000000..e31e58ba
+--- /dev/null
++++ b/src/api/schema/agents/lifecycle.rs
+@@ -0,0 +1,8 @@
++use serde::{Deserialize, Serialize};
++
++#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
++pub struct AgentRestartParams {
++    pub target: String,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub prompt: Option<String>,
++}
+diff --git a/src/api/schema/tests.rs b/src/api/schema/tests.rs
+index 3b43133b..62fc377d 100644
+--- a/src/api/schema/tests.rs
++++ b/src/api/schema/tests.rs
+@@ -1,8 +1,9 @@
+ use std::collections::HashMap;
+ 
+ use super::*;
++mod lifecycle;
+ 
+ fn protocol_schema_entry<T: schemars::JsonSchema>(name: &str) -> serde_json::Value {
+     let mut schema = serde_json::to_value(schemars::schema_for!(T)).unwrap();
+     rewrite_schema_refs(&mut schema, name);
+     schema
+diff --git a/src/api/schema/tests/lifecycle.rs b/src/api/schema/tests/lifecycle.rs
+new file mode 100644
+index 00000000..a83e4cd9
+--- /dev/null
++++ b/src/api/schema/tests/lifecycle.rs
+@@ -0,0 +1,18 @@
++use super::*;
++
++#[test]
++fn agent_lifecycle_requests_deserialize() {
++    let restart = serde_json::json!({
++        "id": "restart",
++        "method": "agent.restart",
++        "params": {"target": "w1:p1", "prompt": "continue"}
++    });
++    let exit = serde_json::json!({
++        "id": "exit",
++        "method": "agent.exit",
++        "params": {"target": "w1:p1"}
++    });
++
++    assert!(serde_json::from_value::<Request>(restart).is_ok());
++    assert!(serde_json::from_value::<Request>(exit).is_ok());
++}
+diff --git a/src/api/server.rs b/src/api/server.rs
+index 0a4cfa66..2bc50844 100644
+--- a/src/api/server.rs
++++ b/src/api/server.rs
+@@ -646,10 +646,12 @@ pub(crate) fn api_method_name(method: &Method) -> &'static str {
+         Method::AgentRename(_) => "agent.rename",
+         Method::AgentViewSet(_) => "agent.view.set",
+         Method::AgentViewClear(_) => "agent.view.clear",
+         Method::AgentFocus(_) => "agent.focus",
+         Method::AgentStart(_) => "agent.start",
++        Method::AgentRestart(_) => "agent.restart",
++        Method::AgentExit(_) => "agent.exit",
+         Method::AgentPrompt(_) => "agent.prompt",
+         Method::AgentWait(_) => "agent.wait",
+         Method::PaneSplit(_) => "pane.split",
+         Method::PaneSwap(_) => "pane.swap",
+         Method::PaneMove(_) => "pane.move",
+diff --git a/src/app/agent_lifecycle.rs b/src/app/agent_lifecycle.rs
+new file mode 100644
+index 00000000..7f57f3b8
+--- /dev/null
++++ b/src/app/agent_lifecycle.rs
+@@ -0,0 +1,94 @@
++use std::time::{Duration, Instant};
++
++use bytes::Bytes;
++
++use super::App;
++
++const CHECK_INTERVAL: Duration = Duration::from_millis(100);
++const SUBMIT_DELAY: Duration = Duration::from_millis(300);
++const TIMEOUT: Duration = Duration::from_secs(60);
++
++pub(crate) struct PendingAgentContinuation {
++    agent: crate::detect::Agent,
++    prompt: String,
++    expires_at: Instant,
++}
++
++impl App {
++    pub(crate) fn queue_agent_continuation(
++        &mut self,
++        terminal_id: crate::terminal::TerminalId,
++        agent: crate::detect::Agent,
++        prompt: String,
++    ) {
++        let now = Instant::now();
++        self.pending_agent_continuations.insert(
++            terminal_id,
++            PendingAgentContinuation {
++                agent,
++                prompt,
++                expires_at: now + TIMEOUT,
++            },
++        );
++        self.pending_agent_continuation_deadline = Some(now);
++    }
++
++    pub(crate) fn deliver_pending_agent_continuations(&mut self, now: Instant) -> bool {
++        let terminal_ids = self
++            .pending_agent_continuations
++            .keys()
++            .cloned()
++            .collect::<Vec<_>>();
++        let mut completed = Vec::new();
++        let mut changed = false;
++
++        for terminal_id in terminal_ids {
++            let Some(pending) = self.pending_agent_continuations.get(&terminal_id) else {
++                continue;
++            };
++            if now >= pending.expires_at {
++                tracing::warn!(terminal = %terminal_id, agent = ?pending.agent, "agent continuation prompt timed out");
++                completed.push(terminal_id);
++                continue;
++            }
++            let ready = self
++                .state
++                .terminals
++                .get(&terminal_id)
++                .is_some_and(|terminal| {
++                    terminal.state == crate::detect::AgentState::Idle
++                        && terminal.effective_known_agent() == Some(pending.agent)
++                });
++            let Some(runtime) = self.terminal_runtimes.get(&terminal_id).filter(|runtime| {
++                ready && super::agents::runtime_hosts_agent(runtime, pending.agent)
++            }) else {
++                continue;
++            };
++            if runtime
++                .queue_user_input_submission(
++                    Bytes::from(pending.prompt.clone()),
++                    Bytes::from_static(b"\r"),
++                    SUBMIT_DELAY,
++                    None,
++                )
++                .is_ok()
++            {
++                completed.push(terminal_id);
++                changed = true;
++            }
++        }
++
++        for terminal_id in completed {
++            self.pending_agent_continuations.remove(&terminal_id);
++        }
++        self.pending_agent_continuation_deadline = self
++            .pending_agent_continuations
++            .values()
++            .map(|pending| pending.expires_at.min(now + CHECK_INTERVAL))
++            .min();
++        changed
++    }
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/src/app/agent_lifecycle/tests.rs b/src/app/agent_lifecycle/tests.rs
+new file mode 100644
+index 00000000..b22d0321
+--- /dev/null
++++ b/src/app/agent_lifecycle/tests.rs
+@@ -0,0 +1,55 @@
++use super::*;
++
++#[tokio::test]
++async fn continuation_is_submitted_once_after_the_resumed_agent_is_idle() {
++    let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
++    let mut app = App::new(
++        &crate::config::Config::default(),
++        crate::app::AppPolicy::TEST,
++        None,
++        api_rx,
++        crate::api::EventHub::default(),
++    );
++    let workspace = crate::workspace::Workspace::test_new("continuation");
++    let pane_id = workspace.tabs[0].root_pane;
++    let terminal_id = workspace.terminal_id(pane_id).cloned().unwrap();
++    app.state.workspaces = vec![workspace];
++    app.state.ensure_test_terminals();
++    let (runtime, mut receiver) = crate::terminal::TerminalRuntime::test_with_channel(80, 24);
++    app.terminal_runtimes.insert(terminal_id.clone(), runtime);
++    app.queue_agent_continuation(
++        terminal_id.clone(),
++        crate::detect::Agent::Codex,
++        "continue".into(),
++    );
++
++    let delivery_time = Instant::now();
++    assert!(!app.deliver_pending_agent_continuations(delivery_time));
++    assert!(receiver.try_recv().is_err());
++    app.state
++        .terminals
++        .get_mut(&terminal_id)
++        .unwrap()
++        .set_detected_state(
++            Some(crate::detect::Agent::Codex),
++            crate::detect::AgentState::Idle,
++        );
++
++    assert!(app.deliver_pending_agent_continuations(delivery_time));
++    assert_eq!(
++        receiver
++            .recv()
++            .await
++            .expect("continuation text should be queued"),
++        Bytes::from_static(b"continue")
++    );
++    assert_eq!(
++        receiver
++            .recv()
++            .await
++            .expect("continuation submit should be queued"),
++        Bytes::from_static(b"\r")
++    );
++    assert!(!app.deliver_pending_agent_continuations(delivery_time + TIMEOUT));
++    assert!(receiver.try_recv().is_err());
++}
+diff --git a/src/app/api.rs b/src/app/api.rs
+index dd87c508..c3c2b5dd 100644
+--- a/src/app/api.rs
++++ b/src/app/api.rs
+@@ -1,7 +1,8 @@
+ use std::time::{Duration, Instant};
+ 
++mod agent_lifecycle;
+ mod agent_view;
+ mod agents;
+ mod env;
+ mod integrations;
+ mod layouts;
+@@ -20,10 +21,11 @@ const API_NOTIFICATION_RATE_LIMIT: Duration = Duration::from_secs(1);
+ #[cfg(windows)]
+ const WINDOWS_POWERSHELL_AGENT_EXIT_RESPAWN_GRACE: Duration = Duration::from_secs(2);
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ enum RuntimeExitAction {
++    ResumeAgent,
+     RespawnShell,
+     ClosePane,
+ }
+ 
+ impl App {
+@@ -254,17 +256,26 @@ impl App {
+                 {
+                     self.sync_full_lifecycle_authority_detection_pauses();
+                     self.refresh_new_herdr_toast_context_for_update(&update, &previous_toast);
+                     self.emit_pane_state_update(&update);
+                 }
+-                if self.runtime_exit_action(*pane_id) == RuntimeExitAction::RespawnShell
+-                    && self.respawn_shell_for_launch_pane(*pane_id, true)
+-                {
+-                    self.overlay_panes.remove(pane_id);
+-                    self.render_dirty.request_generic();
+-                    self.render_notify.notify_one();
+-                    return worktree_restore_updates;
++                match self.runtime_exit_action(*pane_id) {
++                    RuntimeExitAction::ResumeAgent => {
++                        self.overlay_panes.remove(pane_id);
++                        self.render_dirty.request_generic();
++                        self.render_notify.notify_one();
++                        return worktree_restore_updates;
++                    }
++                    RuntimeExitAction::RespawnShell
++                        if self.respawn_shell_for_launch_pane(*pane_id, true) =>
++                    {
++                        self.overlay_panes.remove(pane_id);
++                        self.render_dirty.request_generic();
++                        self.render_notify.notify_one();
++                        return worktree_restore_updates;
++                    }
++                    RuntimeExitAction::RespawnShell | RuntimeExitAction::ClosePane => {}
+                 }
+             }
+         }
+ 
+         let checkpointed_pane_exit = matches!(
+@@ -541,11 +552,15 @@ impl App {
+         };
+         let Some(terminal) = self.state.terminals.get(&pane_state.attached_terminal_id) else {
+             return RuntimeExitAction::ClosePane;
+         };
+ 
+-        if terminal.respawn_shell_on_exit || self.should_respawn_shell_after_agent_exit(terminal) {
++        if terminal.pending_agent_resume_plan.is_some() {
++            RuntimeExitAction::ResumeAgent
++        } else if terminal.respawn_shell_on_exit
++            || self.should_respawn_shell_after_agent_exit(terminal)
++        {
+             RuntimeExitAction::RespawnShell
+         } else {
+             RuntimeExitAction::ClosePane
+         }
+     }
+@@ -1119,10 +1134,12 @@ impl App {
+             Method::AgentViewSet(params) => return self.handle_agent_view_set(request.id, params),
+             Method::AgentViewClear(params) => {
+                 return self.handle_agent_view_clear(request.id, params);
+             }
+             Method::AgentStart(params) => return self.handle_agent_start(request.id, params),
++            Method::AgentRestart(params) => return self.handle_agent_restart(request.id, params),
++            Method::AgentExit(target) => return self.handle_agent_exit(request.id, target),
+             Method::AgentPrompt(_) => {
+                 return responses::encode_error(
+                     request.id,
+                     "invalid_request",
+                     "agent.prompt is handled asynchronously by the app runtime",
+@@ -1403,10 +1420,11 @@ pub(super) mod test_support {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::detect::{Agent, AgentState};
+ 
++    mod lifecycle;
+     #[cfg(unix)]
+     fn init_repo(path: &std::path::Path) {
+         let status = std::process::Command::new("git")
+             .args(["init", "-q"])
+             .current_dir(path)
+diff --git a/src/app/api/agent_lifecycle.rs b/src/app/api/agent_lifecycle.rs
+new file mode 100644
+index 00000000..9c531e7d
+--- /dev/null
++++ b/src/app/api/agent_lifecycle.rs
+@@ -0,0 +1,148 @@
++use crate::api::schema::{AgentRestartParams, AgentTarget, PaneTarget, ResponseResult};
++use crate::app::App;
++
++use super::responses::{encode_error, encode_error_body, encode_success};
++
++impl App {
++    pub(super) fn handle_agent_restart(
++        &mut self,
++        id: String,
++        params: AgentRestartParams,
++    ) -> String {
++        let resolved = match self.resolve_terminal_target(&params.target) {
++            Ok(resolved) => resolved,
++            Err(error) => return encode_error_body(id, self.agent_target_error_body(error)),
++        };
++        let Some(terminal_id) = self
++            .state
++            .workspaces
++            .get(resolved.ws_idx)
++            .and_then(|workspace| workspace.terminal_id(resolved.pane_id))
++            .cloned()
++        else {
++            return agent_not_found(id, &params.target);
++        };
++        let Some(terminal) = self.state.terminals.get(&terminal_id) else {
++            return agent_not_found(id, &params.target);
++        };
++        if self.terminal_runtimes.get(&terminal_id).is_none() {
++            return agent_not_found(id, &params.target);
++        }
++        if self.state.terminal_runtime_shutdowns.contains(&terminal_id) {
++            return lifecycle_in_progress(id);
++        }
++        let Some(session) = resumable_agent_session(terminal) else {
++            return encode_error(
++                id,
++                "agent_restart_unavailable",
++                "the agent does not have an exact recorded session",
++            );
++        };
++        let Some(plan) =
++            crate::agent_resume::plan(&session.source, &session.agent, &session.session_ref)
++        else {
++            return encode_error(
++                id,
++                "agent_restart_unavailable",
++                "the recorded agent session cannot be resumed",
++            );
++        };
++        let Some(agent) = crate::detect::parse_agent_label(&plan.agent) else {
++            return encode_error(
++                id,
++                "agent_restart_unavailable",
++                "the recorded agent is not recognized",
++            );
++        };
++
++        let Some(terminal) = self.state.terminals.get_mut(&terminal_id) else {
++            return agent_not_found(id, &params.target);
++        };
++        terminal.clear_agent_runtime_identity_after_respawn();
++        terminal.pending_agent_resume_plan = Some(plan);
++        if let Some(prompt) = params.prompt.filter(|prompt| !prompt.is_empty()) {
++            self.queue_agent_continuation(terminal_id.clone(), agent, prompt);
++        }
++        self.state.terminal_runtime_shutdowns.push(terminal_id);
++        self.schedule_session_save();
++
++        encode_success(id, ResponseResult::Ok {})
++    }
++
++    pub(super) fn handle_agent_exit(&mut self, id: String, target: AgentTarget) -> String {
++        let resolved = match self.resolve_terminal_target(&target.target) {
++            Ok(resolved) => resolved,
++            Err(error) => return encode_error_body(id, self.agent_target_error_body(error)),
++        };
++        let Some(terminal_id) = self
++            .state
++            .workspaces
++            .get(resolved.ws_idx)
++            .and_then(|workspace| workspace.terminal_id(resolved.pane_id))
++            .cloned()
++        else {
++            return agent_not_found(id, &target.target);
++        };
++        let Some(terminal) = self.state.terminals.get(&terminal_id) else {
++            return agent_not_found(id, &target.target);
++        };
++        if self.terminal_runtimes.get(&terminal_id).is_none() {
++            return agent_not_found(id, &target.target);
++        }
++        if self.state.terminal_runtime_shutdowns.contains(&terminal_id) {
++            return lifecycle_in_progress(id);
++        }
++        if terminal.effective_known_agent().is_none() && terminal.detected_agent.is_none() {
++            return encode_error(
++                id,
++                "agent_exit_unavailable",
++                "the target pane does not contain a recognized agent",
++            );
++        }
++
++        let Some(pane_id) = self.public_pane_id(resolved.ws_idx, resolved.pane_id) else {
++            return agent_not_found(id, &target.target);
++        };
++        if let Err(response) = self.close_pane(id.clone(), &PaneTarget { pane_id }) {
++            return response;
++        }
++        self.pending_agent_continuations.remove(&terminal_id);
++
++        encode_success(id, ResponseResult::Ok {})
++    }
++}
++
++fn lifecycle_in_progress(id: String) -> String {
++    encode_error(
++        id,
++        "agent_lifecycle_in_progress",
++        "an agent lifecycle operation is already pending",
++    )
++}
++
++fn agent_not_found(id: String, target: &str) -> String {
++    encode_error(
++        id,
++        "agent_not_found",
++        format!("agent target {target} not found"),
++    )
++}
++
++fn resumable_agent_session(
++    terminal: &crate::terminal::TerminalState,
++) -> Option<crate::agent_resume::PersistedAgentSession> {
++    terminal
++        .hook_authority
++        .as_ref()
++        .and_then(|authority| {
++            Some(crate::agent_resume::PersistedAgentSession {
++                source: authority.source.clone(),
++                agent: authority.agent_label.clone(),
++                session_ref: authority.session_ref.clone()?,
++            })
++        })
++        .or_else(|| terminal.persisted_agent_session.clone())
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/src/app/api/agent_lifecycle/tests.rs b/src/app/api/agent_lifecycle/tests.rs
+new file mode 100644
+index 00000000..6a15b8d6
+--- /dev/null
++++ b/src/app/api/agent_lifecycle/tests.rs
+@@ -0,0 +1,196 @@
++use super::*;
++use crate::api::schema::{ErrorResponse, SuccessResponse};
++use crate::detect::{Agent, AgentState};
++
++fn app_with_codex(record_session: bool) -> (App, crate::terminal::TerminalId) {
++    let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
++    let mut app = App::new(
++        &crate::config::Config::default(),
++        crate::app::AppPolicy::TEST,
++        None,
++        api_rx,
++        crate::api::EventHub::default(),
++    );
++    app.state.workspaces = vec![crate::workspace::Workspace::test_new("agent")];
++    app.state.ensure_test_terminals();
++    let pane_id = app.state.workspaces[0].tabs[0].root_pane;
++    let terminal_id = app.state.workspaces[0]
++        .terminal_id(pane_id)
++        .cloned()
++        .unwrap();
++    let terminal = app.state.terminals.get_mut(&terminal_id).unwrap();
++    terminal.set_detected_state(Some(Agent::Codex), AgentState::Idle);
++    if record_session {
++        terminal.set_persisted_agent_session(crate::agent_resume::PersistedAgentSession {
++            source: "herdr:codex".into(),
++            agent: "codex".into(),
++            session_ref: crate::agent_resume::AgentSessionRef::id("session-123").unwrap(),
++        });
++    }
++    let (runtime, _receiver) = crate::terminal::TerminalRuntime::test_with_channel(80, 24);
++    app.terminal_runtimes.insert(terminal_id.clone(), runtime);
++    (app, terminal_id)
++}
++
++#[tokio::test]
++async fn restart_queues_native_resume_for_the_exact_session() {
++    let (mut app, terminal_id) = app_with_codex(true);
++
++    let response = app.handle_agent_restart(
++        "req".into(),
++        AgentRestartParams {
++            target: "codex".into(),
++            prompt: Some("continue".into()),
++        },
++    );
++
++    let success: SuccessResponse = serde_json::from_str(&response).unwrap();
++    assert!(matches!(success.result, ResponseResult::Ok {}));
++    let terminal = app.state.terminals.get(&terminal_id).unwrap();
++    assert_eq!(
++        terminal.pending_agent_resume_plan.as_ref().unwrap().argv,
++        ["codex", "resume", "session-123"]
++    );
++    assert_eq!(terminal.state, AgentState::Unknown);
++    assert_eq!(
++        app.state.terminal_runtime_shutdowns.as_slice(),
++        std::slice::from_ref(&terminal_id)
++    );
++    assert!(app.pending_agent_continuations.contains_key(&terminal_id));
++}
++
++#[tokio::test]
++async fn restart_refuses_without_an_exact_session() {
++    let (mut app, _terminal_id) = app_with_codex(false);
++
++    let response = app.handle_agent_restart(
++        "req".into(),
++        AgentRestartParams {
++            target: "codex".into(),
++            prompt: None,
++        },
++    );
++    let error: ErrorResponse = serde_json::from_str(&response).unwrap();
++
++    assert_eq!(error.error.code, "agent_restart_unavailable");
++    assert!(app.state.terminal_runtime_shutdowns.is_empty());
++}
++
++#[tokio::test]
++async fn exit_removes_its_pane_and_preserves_peer_runtimes() {
++    let (mut app, terminal_id) = app_with_codex(true);
++    let pane_id = app.state.workspaces[0].tabs[0].root_pane;
++    let peer_workspace = crate::workspace::Workspace::test_new("peer");
++    let peer_pane_id = peer_workspace.tabs[0].root_pane;
++    let peer_terminal_id = peer_workspace.terminal_id(peer_pane_id).cloned().unwrap();
++    app.state.workspaces.push(peer_workspace);
++    app.state.ensure_test_terminals();
++    let (runtime, _receiver) = crate::terminal::TerminalRuntime::test_with_channel(80, 24);
++    app.terminal_runtimes
++        .insert(peer_terminal_id.clone(), runtime);
++    app.queue_agent_continuation(terminal_id.clone(), Agent::Codex, "continue".into());
++
++    let response = app.handle_agent_exit(
++        "req".into(),
++        AgentTarget {
++            target: "codex".into(),
++        },
++    );
++
++    let success: SuccessResponse = serde_json::from_str(&response).unwrap();
++    assert!(matches!(success.result, ResponseResult::Ok {}));
++    assert!(app.find_pane(pane_id).is_none());
++    assert!(!app.state.terminals.contains_key(&terminal_id));
++    assert!(app.terminal_runtimes.get(&terminal_id).is_none());
++    assert!(!app.pending_agent_continuations.contains_key(&terminal_id));
++    assert!(app.find_pane(peer_pane_id).is_some());
++    assert!(app.state.terminals.contains_key(&peer_terminal_id));
++    assert!(app.terminal_runtimes.get(&peer_terminal_id).is_some());
++    assert_eq!(app.state.workspaces.len(), 1);
++}
++
++#[tokio::test]
++async fn exit_refuses_a_pending_lifecycle_without_removing_the_pane() {
++    let (mut app, terminal_id) = app_with_codex(true);
++    let pane_id = app.state.workspaces[0].tabs[0].root_pane;
++    app.state
++        .terminal_runtime_shutdowns
++        .push(terminal_id.clone());
++
++    let response = app.handle_agent_exit(
++        "req".into(),
++        AgentTarget {
++            target: "codex".into(),
++        },
++    );
++    let error: ErrorResponse = serde_json::from_str(&response).unwrap();
++
++    assert_eq!(error.error.code, "agent_lifecycle_in_progress");
++    assert!(app.find_pane(pane_id).is_some());
++    assert!(app.terminal_runtimes.get(&terminal_id).is_some());
++}
++
++fn app_with_managed_codex() -> (App, crate::terminal::TerminalId) {
++    let (mut app, terminal_id) = app_with_codex(true);
++    app.state
++        .terminals
++        .get_mut(&terminal_id)
++        .unwrap()
++        .begin_managed_agent(
++            "managed".into(),
++            Agent::Codex,
++            std::time::Instant::now(),
++            std::time::Duration::ZERO,
++            std::time::Duration::from_secs(10),
++        );
++    (app, terminal_id)
++}
++
++#[tokio::test]
++async fn restart_resumes_a_managed_agent_like_any_native_agent() {
++    let (mut app, terminal_id) = app_with_managed_codex();
++
++    let response = app.handle_agent_restart(
++        "req".into(),
++        AgentRestartParams {
++            target: "managed".into(),
++            prompt: None,
++        },
++    );
++
++    let success: SuccessResponse = serde_json::from_str(&response).unwrap();
++    assert!(matches!(success.result, ResponseResult::Ok {}));
++    let terminal = app.state.terminals.get(&terminal_id).unwrap();
++    assert_eq!(terminal.managed_agent_kind(), None);
++    assert_eq!(
++        terminal.pending_agent_resume_plan.as_ref().unwrap().argv,
++        ["codex", "resume", "session-123"]
++    );
++    assert_eq!(
++        app.state.terminal_runtime_shutdowns.as_slice(),
++        std::slice::from_ref(&terminal_id)
++    );
++}
++
++#[tokio::test]
++async fn exit_removes_a_managed_agent_pane() {
++    let (mut app, terminal_id) = app_with_managed_codex();
++    let pane_id = app.state.workspaces[0].tabs[0].root_pane;
++    app.state
++        .workspaces
++        .push(crate::workspace::Workspace::test_new("peer"));
++    app.state.ensure_test_terminals();
++
++    let response = app.handle_agent_exit(
++        "req".into(),
++        AgentTarget {
++            target: "managed".into(),
++        },
++    );
++
++    let success: SuccessResponse = serde_json::from_str(&response).unwrap();
++    assert!(matches!(success.result, ResponseResult::Ok {}));
++    assert!(app.find_pane(pane_id).is_none());
++    assert!(!app.state.terminals.contains_key(&terminal_id));
++    assert!(app.state.terminal_runtime_shutdowns.is_empty());
++}
+diff --git a/src/app/api/tests/lifecycle.rs b/src/app/api/tests/lifecycle.rs
+new file mode 100644
+index 00000000..7c20d3e8
+--- /dev/null
++++ b/src/app/api/tests/lifecycle.rs
+@@ -0,0 +1,37 @@
++use super::*;
++
++#[test]
++fn pane_exit_preserves_a_pane_awaiting_native_agent_resume() {
++    let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
++    let mut app = App::new(
++        &crate::config::Config::default(),
++        crate::app::AppPolicy::TEST,
++        None,
++        api_rx,
++        crate::api::EventHub::default(),
++    );
++    let workspace = crate::workspace::Workspace::test_new("restart");
++    let pane_id = workspace.tabs[0].root_pane;
++    let terminal_id = workspace.terminal_id(pane_id).cloned().unwrap();
++    app.state.workspaces = vec![workspace];
++    app.state.ensure_test_terminals();
++    app.state
++        .terminals
++        .get_mut(&terminal_id)
++        .unwrap()
++        .pending_agent_resume_plan = Some(crate::agent_resume::AgentResumePlan {
++        agent: "codex".into(),
++        argv: vec!["codex".into(), "resume".into(), "session-123".into()],
++        dedupe_key: "session-123".into(),
++    });
++
++    app.handle_internal_event(AppEvent::PaneDied {
++        pane_id,
++        exit_reason: crate::platform::ChildExitReason::Exited,
++    });
++
++    assert!(app.find_pane(pane_id).is_some());
++    assert!(app.state.terminals[&terminal_id]
++        .pending_agent_resume_plan
++        .is_some());
++}
+diff --git a/src/app/mod.rs b/src/app/mod.rs
+index 6effa3a5..08662f03 100644
+--- a/src/app/mod.rs
++++ b/src/app/mod.rs
+@@ -2,10 +2,11 @@
+ //!
+ //! - `state.rs` — AppState, Mode, and pure data structs
+ //! - `actions.rs` — state mutations (testable without PTYs/async)
+ 
+ pub(crate) mod actions;
++mod agent_lifecycle;
+ mod agent_resume;
+ #[cfg(test)]
+ mod agent_suspend_tests;
+ pub(crate) mod agent_view;
+ mod agents;
+@@ -137,10 +138,13 @@ pub struct App {
+     pub(crate) next_agent_manifest_update_check: Option<Instant>,
+     pub(crate) update_version_check_enabled: bool,
+     pub(crate) update_manifest_check_enabled: bool,
+     pub(crate) loaded_host_cursor: crate::config::HostCursorModeConfig,
+     pub(crate) agent_metadata_deadline: Option<Instant>,
++    pub(crate) pending_agent_continuation_deadline: Option<Instant>,
++    pub(crate) pending_agent_continuations:
++        HashMap<crate::terminal::TerminalId, agent_lifecycle::PendingAgentContinuation>,
+     pub(crate) pending_agent_resume_deadline: Option<Instant>,
+     startup_per_agent_delay: Duration,
+     next_agent_resume_at: Option<Instant>,
+     pub(crate) session_save_deadline: Option<Instant>,
+     pub(crate) session_save_thread: Option<std::thread::JoinHandle<()>>,
+@@ -648,10 +652,12 @@ impl App {
+                 .then_some(Instant::now() + AUTO_UPDATE_CHECK_INTERVAL),
+             update_version_check_enabled: config.update.version_check,
+             update_manifest_check_enabled: config.update.manifest_check,
+             loaded_host_cursor: config.ui.host_cursor,
+             agent_metadata_deadline: None,
++            pending_agent_continuation_deadline: None,
++            pending_agent_continuations: HashMap::new(),
+             pending_agent_resume_deadline: None,
+             startup_per_agent_delay: Duration::from_millis(
+                 config.session.startup_per_agent_delay_ms.into(),
+             ),
+             next_agent_resume_at: None,
+diff --git a/src/app/runtime.rs b/src/app/runtime.rs
+index c668087a..911b53b1 100644
+--- a/src/app/runtime.rs
++++ b/src/app/runtime.rs
+@@ -164,10 +164,11 @@ impl App {
+                 .flatten(),
+             self.restored_worktree_validation_retry_at,
+             self.next_auto_update_check,
+             self.next_agent_manifest_update_check,
+             self.agent_metadata_deadline,
++            self.pending_agent_continuation_deadline,
+             self.pending_agent_resume_deadline,
+             self.session_save_deadline,
+             self.next_tab_bar_status_deadline(),
+             render_deadline,
+         ]
+diff --git a/src/cli/agent.rs b/src/cli/agent.rs
+index 09043460..c5d0f07a 100644
+--- a/src/cli/agent.rs
++++ b/src/cli/agent.rs
+@@ -3,10 +3,11 @@ use std::time::{Duration, Instant};
+ use crate::api::schema::{
+     AgentPromptParams, AgentPromptWaitOptions, AgentReadParams, AgentRenameParams,
+     AgentSendKeysParams, AgentStartParams, AgentTarget, AgentWaitParams, EmptyParams, ErrorBody,
+     ErrorResponse, Method, PaneProcessInfoParams, PaneTarget, ReadFormat, ReadSource, Request,
+ };
++mod lifecycle;
+ 
+ const AGENT_START_POLL_INTERVAL: Duration = Duration::from_millis(100);
+ const PANE_SHELL_READINESS_RETRY_TIMEOUT: Duration = Duration::from_secs(2);
+ 
+ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
+@@ -24,10 +25,12 @@ pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
+         "rename" => agent_rename(&args[1..]),
+         "focus" => agent_focus(&args[1..]),
+         "wait" => agent_wait(&args[1..]),
+         "attach" => agent_attach(&args[1..]),
+         "start" => agent_start(&args[1..]),
++        "restart" => lifecycle::restart(&args[1..]),
++        "exit" => lifecycle::exit(&args[1..]),
+         "explain" => agent_explain(&args[1..]),
+         "help" | "--help" | "-h" => {
+             print_agent_help();
+             Ok(0)
+         }
+@@ -941,10 +944,12 @@ fn print_agent_help() {
+     eprintln!("  herdr agent wait <target> [--until STATUS]... [--timeout MS]");
+     eprintln!("  herdr agent attach <target> [--takeover]");
+     eprintln!(
+         "  herdr agent start <name> --kind KIND --pane ID [--timeout MS] [-- <agent-args...>]"
+     );
++    eprintln!("  herdr agent restart [--prompt TEXT]");
++    eprintln!("  herdr agent exit");
+     eprintln!("  herdr agent explain <target> [--json|--format text|json] [--verbose]");
+     eprintln!(
+         "  herdr agent explain --file PATH --agent LABEL [--json|--format text|json] [--verbose]"
+     );
+     eprintln!("  targets accept unique agent names and pane ids that currently host agents");
+diff --git a/src/cli/agent/lifecycle.rs b/src/cli/agent/lifecycle.rs
+new file mode 100644
+index 00000000..62820dfb
+--- /dev/null
++++ b/src/cli/agent/lifecycle.rs
+@@ -0,0 +1,59 @@
++use crate::api::schema::{AgentRestartParams, AgentTarget, Method, Request};
++
++pub(super) fn restart(args: &[String]) -> std::io::Result<i32> {
++    let mut prompt = None;
++    let mut index = 0;
++    while index < args.len() {
++        match args[index].as_str() {
++            "--prompt" => {
++                let Some(value) = args.get(index + 1) else {
++                    eprintln!("missing value for --prompt");
++                    return Ok(2);
++                };
++                prompt = Some(value.clone());
++                index += 2;
++            }
++            "help" | "--help" | "-h" => {
++                eprintln!("usage: herdr agent restart [--prompt TEXT]");
++                return Ok(0);
++            }
++            value => {
++                eprintln!("unknown option: {value}");
++                return Ok(2);
++            }
++        }
++    }
++    let Some(target) = current_agent_target() else {
++        return Ok(1);
++    };
++
++    super::super::print_response(&super::super::send_request(&Request {
++        id: "cli:agent:restart".into(),
++        method: Method::AgentRestart(AgentRestartParams { target, prompt }),
++    })?)
++}
++
++pub(super) fn exit(args: &[String]) -> std::io::Result<i32> {
++    if !args.is_empty() {
++        eprintln!("usage: herdr agent exit");
++        return Ok(2);
++    }
++    let Some(target) = current_agent_target() else {
++        return Ok(1);
++    };
++
++    super::super::print_response(&super::super::send_request(&Request {
++        id: "cli:agent:exit".into(),
++        method: Method::AgentExit(AgentTarget { target }),
++    })?)
++}
++
++fn current_agent_target() -> Option<String> {
++    std::env::var("HERDR_PANE_ID")
++        .ok()
++        .filter(|target| !target.trim().is_empty())
++        .or_else(|| {
++            eprintln!("agent lifecycle commands require the caller's HERDR_PANE_ID");
++            None
++        })
++}
+diff --git a/src/cli/spec.rs b/src/cli/spec.rs
+index 9a503a18..38dbde66 100644
+--- a/src/cli/spec.rs
++++ b/src/cli/spec.rs
+@@ -435,10 +435,16 @@ fn agent_command() -> Command {
+                 )
+                 .after_help(
+                     "The pane must be at its interactive shell prompt. Success means the expected agent was detected in the same terminal and is ready for input.\n\nnext: herdr agent prompt <TARGET> <TEXT> --wait",
+                 ),
+         )
++        .subcommand(
++            Command::new("restart")
++                .about("Restart the current native agent")
++                .arg(option("prompt", "TEXT")),
++        )
++        .subcommand(Command::new("exit").about("Exit the current native agent"))
+         .subcommand(
+             Command::new("explain")
+                 .about("Explain agent detection state")
+                 .arg(Arg::new("target").value_name("TARGET"))
+                 .arg(path_option("file", "PATH"))
+diff --git a/src/server/headless.rs b/src/server/headless.rs
+index cb2c6196..791ec085 100644
+--- a/src/server/headless.rs
++++ b/src/server/headless.rs
+@@ -3121,10 +3121,11 @@ impl HeadlessServer {
+                     return changed;
+                 }
+             }
+         }
+         let _ = msg.respond_to.send(response);
++        self.app.shutdown_detached_terminal_runtimes();
+ 
+         // Forward new toast state only when a client-local delivery mode is selected.
+         // Herdr delivery renders the toast in-frame and must not ask clients to
+         // show a terminal or system notification.
+         let toast_after = self.app.state.toast.clone();
+@@ -3373,10 +3374,11 @@ impl HeadlessServer {
+             self.app.sync_pending_agent_resume_deadline(now);
+             changed |= self
+                 .app
+                 .start_pending_agent_resumes(now, self.app.pending_agent_resume_due(now));
+         }
++        changed |= self.app.deliver_pending_agent_continuations(now);
+         changed
+     }
+ }
+ 
+ fn client_pane_input_releases_press(event: &protocol::ClientPaneInputEvent) -> bool {
+diff --git a/tests/agent_lifecycle_help.rs b/tests/agent_lifecycle_help.rs
+new file mode 100644
+index 00000000..1a57e1d1
+--- /dev/null
++++ b/tests/agent_lifecycle_help.rs
+@@ -0,0 +1,13 @@
++use std::process::Command;
++
++#[test]
++fn agent_help_lists_native_lifecycle_commands() {
++    let output = Command::new(env!("CARGO_BIN_EXE_herdr"))
++        .args(["agent", "--help"])
++        .output()
++        .unwrap();
++    assert!(output.status.success());
++    let stdout = String::from_utf8_lossy(&output.stdout);
++    assert!(stdout.contains("restart"), "agent help: {stdout}");
++    assert!(stdout.contains("exit"), "agent help: {stdout}");
++}
+diff --git a/tests/fixtures/endpoint-method-shapes-v1.json b/tests/fixtures/endpoint-method-shapes-v1.json
+index f8ea6444..aa9ab9f0 100644
+--- a/tests/fixtures/endpoint-method-shapes-v1.json
++++ b/tests/fixtures/endpoint-method-shapes-v1.json
+@@ -10,10 +10,11 @@
+   "pane.edit_scrollback": "c9b4722bb38e280f97915264205ba19171d76027002e7eeefae19141a44a91de",
+   "pane.focus": "680c1dffa1466d7725550f91cb58af6e1d45dcbde2bf5d4765e5dc5fc9c982d5",
+   "pane.focus_direction": "4e34a76f69213378d51b397927edc43e098c9cd24660fdcbf8b5001b6e226e05",
+   "pane.input.set": "4eb8914f4cd40417ba5631d4e9058a04cde11191c58c08e66553f43e4ca0ffd8",
+   "pane.link.activate": "42bf791ae426cb56f3fdad63e861bfe01432cb8e81e046960a9245d89dc442ff",
++  "pane.process_info": "edb54d31ddde3f9b95d090f900cb500d57cc95b4c790628baa3b213b9fbfa10e",
+   "pane.rename": "cc3df3226f618ec4b9a175eca3450a66a9f2bea9fa39843e1a5900a1b45918c3",
+   "pane.resize": "9fbcc70b8908c43f47b0ff85d0a9040ce18c9179a029ed7d8f2616a05d8c301d",
+   "pane.scroll": "3229d55230b89730e5231a43d87cefa98cfda24acaaf6365f7c6a3548cc42db1",
+   "pane.selection.read": "2f7b0fdf4f0fc1f1fe9ab4d962c833dd39a1e9bd866d77bbf0031f8b2c485534",
+   "pane.split": "5d740322cac5287070194fb522c8135795a6f877b44652ea4959c63b4c67cefd",
