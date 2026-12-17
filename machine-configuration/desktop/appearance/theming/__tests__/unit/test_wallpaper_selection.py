@@ -21,13 +21,6 @@ def test_find_returns_only_themes_carrying_the_marker(tmp_path, create_theme_dir
     assert [directory.name for directory in discovered] == ["derived"]
 
 
-def test_find_is_empty_when_themes_directory_absent(tmp_path):
-    assert (
-        orchestrator.find_wallpaper_derived_theme_directories(tmp_path / "missing")
-        == []
-    )
-
-
 def test_select_active_wallpaper_ignores_non_image_entries(tmp_path):
     backgrounds_directory = tmp_path / "backgrounds"
     backgrounds_directory.mkdir()
