@@ -1,0 +1,44 @@
+diff --git a/src/config/keybinds.rs b/src/config/keybinds.rs
+index 276764a6..2a0cbf8f 100644
+--- a/src/config/keybinds.rs
++++ b/src/config/keybinds.rs
+@@ -1321,10 +1321,12 @@ pub(crate) fn parse_key_combo(s: &str) -> Option<KeyCombo> {
+         "backspace" | "bs" => KeyCode::Backspace,
+         "left" => KeyCode::Left,
+         "right" => KeyCode::Right,
+         "up" => KeyCode::Up,
+         "down" => KeyCode::Down,
++        "pageup" | "page_up" => KeyCode::PageUp,
++        "pagedown" | "page_down" => KeyCode::PageDown,
+         "minus" => KeyCode::Char('-'),
+         "comma" => KeyCode::Char(','),
+         "period" => KeyCode::Char('.'),
+         "slash" => KeyCode::Char('/'),
+         "backslash" => KeyCode::Char('\\'),
+@@ -1923,10 +1925,26 @@ close_tab = "X"
+             parse_key_combo("ctrl + alt ++"),
+             parse_key_combo("ctrl+alt+plus")
+         );
+     }
+ 
++    #[test]
++    fn page_keys_parse_with_modifiers() {
++        assert_eq!(
++            parse_key_combo("ctrl+pageup"),
++            Some((KeyCode::PageUp, KeyModifiers::CONTROL))
++        );
++        assert_eq!(
++            parse_key_combo("ctrl+shift+page_down"),
++            Some((
++                KeyCode::PageDown,
++                KeyModifiers::CONTROL | KeyModifiers::SHIFT
++            ))
++        );
++        assert!(parse_binding_string("prefix+pagedown").is_some());
++    }
++
+     #[test]
+     fn shifted_punctuation_matches_enhanced_input() {
+         let help = ActionKeybinds::prefix("?");
+         assert!(help.matches_prefix_key(&TerminalKey::new(KeyCode::Char('?'), KeyModifiers::SHIFT)));
+         assert!(help.matches_prefix_key(
