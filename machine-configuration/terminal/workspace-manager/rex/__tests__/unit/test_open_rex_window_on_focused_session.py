@@ -69,22 +69,19 @@ def test_only_the_local_application_receives_the_window(window_opener, monkeypat
         monkeypatch.setattr(window_opener, "run_command", run_command)
         assert window_opener.local_application_client_id("rex") == chosen_client_id
 
-    run_command, executed = fake_commands([REMOTE_APPLICATION_CLIENT])
-    monkeypatch.setattr(window_opener, "run_command", run_command)
-    window_opener.open_window_on_focused_session("rex", "session:focused")
-    assert ["/usr/bin/open", "/Applications/Rex.app"] in executed
-
-
-def test_a_hidden_local_application_is_brought_forward_with_its_new_window(
-    window_opener, monkeypatch
-):
-    run_command, executed = fake_commands([LOCAL_APPLICATION_CLIENT])
-    monkeypatch.setattr(window_opener, "run_command", run_command)
+    opened_clients = []
     monkeypatch.setattr(window_opener, "session_ids", lambda rex: set())
     monkeypatch.setattr(
         window_opener,
         "open_window_reporting_its_session",
-        lambda rex, client_id, existing_session_ids: None,
+        lambda rex, client_id, existing_session_ids: opened_clients.append(client_id),
     )
-    window_opener.open_window_on_focused_session("rex", "session:focused")
-    assert executed[-1] == ["/usr/bin/open", "/Applications/Rex.app"]
+    for clients, expected_clients in (
+        ([REMOTE_APPLICATION_CLIENT], []),
+        ([LOCAL_APPLICATION_CLIENT], ["client:local"]),
+    ):
+        run_command, executed = fake_commands(clients)
+        monkeypatch.setattr(window_opener, "run_command", run_command)
+        window_opener.open_window_on_focused_session("rex", "session:focused")
+        assert opened_clients == expected_clients
+        assert executed[-1] == ["/usr/bin/open", "/Applications/Rex.app"]
