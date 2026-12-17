@@ -10,10 +10,8 @@ new_cwd = "follow"
 
 [ui]
 mouse_capture = true
-annotation_command = "prefix+n"
 accent = "@herdr_accent@"
 sidebar_start_collapsed = true
-navigator_collapse_workspaces = true
 confirm_close = false
 prompt_new_tab_name = false
 
@@ -159,12 +157,6 @@ command = "$HERDR_BIN_PATH pane move $HERDR_ACTIVE_PANE_ID --new-workspace"
 key = "ctrl+g"
 type = "shell"
 command = "$HERDR_BIN_PATH pane send-keys $HERDR_ACTIVE_PANE_ID ctrl+b"
-
-# nvim keeps ctrl+page while it owns the focused pane; every other pane switches
-# tabs on it. prefix+pageup and prefix+pagedown switch tabs from inside nvim too.
-[[keys.passthrough]]
-key = ["ctrl+pageup", "ctrl+pagedown"]
-processes = ["nvim"]
 
 [experimental]
 allow_nested = true

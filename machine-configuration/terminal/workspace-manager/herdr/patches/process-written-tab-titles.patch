@@ -1,0 +1,394 @@
+diff --git a/src/app/api.rs b/src/app/api.rs
+index c3c2b5dd..c3afe484 100644
+--- a/src/app/api.rs
++++ b/src/app/api.rs
+@@ -1421,10 +1421,11 @@ pub(super) mod test_support {
+ mod tests {
+     use super::*;
+     use crate::detect::{Agent, AgentState};
+ 
+     mod lifecycle;
++    mod tab_labels;
+     #[cfg(unix)]
+     fn init_repo(path: &std::path::Path) {
+         let status = std::process::Command::new("git")
+             .args(["init", "-q"])
+             .current_dir(path)
+diff --git a/src/app/api/plugins/context.rs b/src/app/api/plugins/context.rs
+index 8aee1c31..25554cc2 100644
+--- a/src/app/api/plugins/context.rs
++++ b/src/app/api/plugins/context.rs
+@@ -243,11 +243,11 @@ impl App {
+         let focused_pane = self.pane_info(ws_idx, pane_id);
+         Some(self.plugin_context_from_parts(
+             ws_idx,
+             workspace,
+             self.public_tab_id(ws_idx, tab_idx),
+-            ws.tab_display_name(tab_idx),
++            ws.tab_display_name_from(tab_idx, &self.state.terminals),
+             focused_pane,
+             correlation_id,
+         ))
+     }
+ 
+@@ -304,11 +304,11 @@ impl App {
+             return empty_plugin_context(correlation_id);
+         };
+         let workspace = self.workspace_info(ws_idx);
+         let tab_idx = ws.active_tab_index();
+         let tab_id = self.public_tab_id(ws_idx, tab_idx);
+-        let tab_label = ws.tab_display_name(tab_idx);
++        let tab_label = ws.tab_display_name_from(tab_idx, &self.state.terminals);
+         let focused_pane = ws
+             .focused_pane_id()
+             .and_then(|pane_id| self.pane_info(ws_idx, pane_id));
+         self.plugin_context_from_parts(
+             ws_idx,
+@@ -330,11 +330,11 @@ impl App {
+         let workspace = self.workspace_info(ws_idx);
+         let tab_idx = ws
+             .find_tab_index_for_pane(pane_id)
+             .unwrap_or_else(|| ws.active_tab_index());
+         let tab_id = self.public_tab_id(ws_idx, tab_idx);
+-        let tab_label = ws.tab_display_name(tab_idx);
++        let tab_label = ws.tab_display_name_from(tab_idx, &self.state.terminals);
+         let focused_pane = self.pane_info(ws_idx, pane_id);
+         self.plugin_context_from_parts(
+             ws_idx,
+             workspace,
+             tab_id,
+diff --git a/src/app/api/tabs.rs b/src/app/api/tabs.rs
+index b0085859..51a89136 100644
+--- a/src/app/api/tabs.rs
++++ b/src/app/api/tabs.rs
+@@ -156,16 +156,17 @@ impl App {
+             return tab_not_found(id, &params.tab_id);
+         };
+         tab.set_custom_name(params.label.clone());
+         crate::logging::tab_renamed(&workspace_id, &tab_id);
+         self.schedule_session_save();
++        let resolved_label = self.tab_info(ws_idx, tab_idx).unwrap().label;
+         self.emit_event(EventEnvelope {
+             event: EventKind::TabRenamed,
+             data: EventData::TabRenamed {
+                 tab_id: self.public_tab_id(ws_idx, tab_idx).unwrap(),
+                 workspace_id: self.public_workspace_id(ws_idx),
+-                label: params.label,
++                label: resolved_label,
+             },
+         });
+         let tab = self.tab_info(ws_idx, tab_idx).unwrap();
+ 
+         encode_success(id, ResponseResult::TabInfo { tab })
+diff --git a/src/app/api/tests/tab_labels.rs b/src/app/api/tests/tab_labels.rs
+new file mode 100644
+index 00000000..725b6f74
+--- /dev/null
++++ b/src/app/api/tests/tab_labels.rs
+@@ -0,0 +1,64 @@
++use super::*;
++use crate::api::schema::{EventData, ResponseResult, SuccessResponse, TabRenameParams};
++use crate::config::Config;
++use crate::workspace::Workspace;
++
++#[test]
++fn clearing_tab_name_restores_the_single_pane_terminal_title() {
++    let event_hub = crate::api::EventHub::default();
++    let (_api_tx, api_rx) = tokio::sync::mpsc::unbounded_channel();
++    let mut app = App::new(
++        &Config::default(),
++        crate::app::AppPolicy::TEST,
++        None,
++        api_rx,
++        event_hub.clone(),
++    );
++    app.state.workspaces = vec![Workspace::test_new("tabs")];
++    app.state.ensure_test_terminals();
++    app.configure_window_title("{tab}");
++    let tab_id = app.public_tab_id(0, 0).unwrap();
++    let pane_id = app.state.workspaces[0].tabs[0].root_pane;
++    let terminal_id = app.state.workspaces[0]
++        .terminal_id(pane_id)
++        .cloned()
++        .unwrap();
++    app.state
++        .terminals
++        .get_mut(&terminal_id)
++        .unwrap()
++        .set_terminal_title(Some("⠋ terminal task".into()));
++    app.handle_tab_rename(
++        "name".into(),
++        TabRenameParams {
++            tab_id: tab_id.clone(),
++            label: "mine".into(),
++        },
++    );
++    assert_eq!(app.window_title_for(0, 0).as_deref(), Some("mine"));
++
++    let response = app.handle_tab_rename(
++        "clear".into(),
++        TabRenameParams {
++            tab_id,
++            label: String::new(),
++        },
++    );
++
++    let success: SuccessResponse = serde_json::from_str(&response).unwrap();
++    let ResponseResult::TabInfo { tab } = success.result else {
++        panic!("expected tab info");
++    };
++    assert_eq!(tab.label, "terminal task");
++    assert!(app.state.workspaces[0].tabs[0].is_auto_named());
++    assert_eq!(app.window_title_for(0, 0).as_deref(), Some("terminal task"));
++    app.state.workspaces.push(Workspace::test_new("other"));
++    app.state.active = Some(1);
++    app.state.ensure_test_terminals();
++    assert_eq!(app.window_title_for(0, 0).as_deref(), Some("terminal task"));
++    assert_eq!(app.window_title().as_deref(), Some("1"));
++    assert!(event_hub.events_after(0).iter().any(|(_, event)| matches!(
++        &event.data,
++        EventData::TabRenamed { label, .. } if label == "terminal task"
++    )));
++}
+diff --git a/src/app/creation.rs b/src/app/creation.rs
+index 21e976ce..d19f8d49 100644
+--- a/src/app/creation.rs
++++ b/src/app/creation.rs
+@@ -219,11 +219,11 @@ impl App {
+             .unwrap_or((crate::detect::AgentState::Unknown, true));
+         Some(crate::api::schema::TabInfo {
+             tab_id: self.public_tab_id(ws_idx, tab_idx)?,
+             workspace_id: self.public_workspace_id(ws_idx),
+             number: tab.number,
+-            label: ws.tab_display_name(tab_idx)?,
++            label: ws.tab_display_name_from(tab_idx, &self.state.terminals)?,
+             focused: self.state.active == Some(ws_idx) && ws.active_tab == tab_idx,
+             pane_count: tab.panes.len(),
+             agent_status: pane_agent_status(agg_state, seen),
+         })
+     }
+diff --git a/src/app/window_title.rs b/src/app/window_title.rs
+index 41ddce6f..ff8dcd0b 100644
+--- a/src/app/window_title.rs
++++ b/src/app/window_title.rs
+@@ -93,11 +93,11 @@ impl App {
+                 WindowTitlePart::Token(WindowTitleToken::Tab) => {
+                     if let Some(name) = target.and_then(|(workspace_index, tab_index)| {
+                         self.state
+                             .workspaces
+                             .get(workspace_index)?
+-                            .tab_display_name(tab_index)
++                            .tab_display_name_from(tab_index, &self.state.terminals)
+                     }) {
+                         title.push_str(&name);
+                     }
+                 }
+                 WindowTitlePart::Token(WindowTitleToken::Pane) => {
+diff --git a/src/terminal/state.rs b/src/terminal/state.rs
+index 11d540b1..f0a188fc 100644
+--- a/src/terminal/state.rs
++++ b/src/terminal/state.rs
+@@ -12,10 +12,13 @@ use crate::terminal::TerminalId;
+ 
+ #[path = "metadata.rs"]
+ mod metadata;
+ pub use metadata::{AgentMetadata, AgentMetadataReport, EffectivePresentation};
+ 
++#[cfg(test)]
++mod label_precedence;
++
+ #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+ pub struct HookAuthority {
+     pub source: String,
+     pub agent_label: String,
+     pub state: AgentState,
+@@ -2389,16 +2392,18 @@ impl TerminalState {
+     }
+ 
+     pub fn border_label(&self, show_agent_labels: bool) -> Option<String> {
+         self.effective_title().or_else(|| {
+             self.manual_label.clone().or_else(|| {
+-                show_agent_labels
+-                    .then(|| {
+-                        self.effective_display_agent()
+-                            .or_else(|| self.effective_agent_label().map(str::to_string))
+-                    })
+-                    .flatten()
++                self.terminal_title_stripped().or_else(|| {
++                    show_agent_labels
++                        .then(|| {
++                            self.effective_display_agent()
++                                .or_else(|| self.effective_agent_label().map(str::to_string))
++                        })
++                        .flatten()
++                })
+             })
+         })
+     }
+ 
+     fn recompute_effective_state(
+diff --git a/src/terminal/state/label_precedence.rs b/src/terminal/state/label_precedence.rs
+new file mode 100644
+index 00000000..e9d346fd
+--- /dev/null
++++ b/src/terminal/state/label_precedence.rs
+@@ -0,0 +1,37 @@
++use super::*;
++
++#[test]
++fn terminal_title_falls_between_manual_and_agent_labels() {
++    let mut terminal = TerminalState::new(TerminalId::alloc(), "/tmp".into());
++    terminal.set_detected_state(Some(Agent::Claude), AgentState::Idle);
++    terminal.set_terminal_title(Some("⠋ terminal task".into()));
++
++    assert_eq!(
++        terminal.border_label(false).as_deref(),
++        Some("terminal task")
++    );
++    assert_eq!(
++        terminal.border_label(true).as_deref(),
++        Some("terminal task")
++    );
++
++    terminal.set_manual_label(" reviewer ".into());
++    assert_eq!(terminal.border_label(false).as_deref(), Some("reviewer"));
++    assert_eq!(terminal.border_label(true).as_deref(), Some("reviewer"));
++
++    terminal.set_manual_label("   ".into());
++    assert_eq!(
++        terminal.border_label(true).as_deref(),
++        Some("terminal task")
++    );
++
++    terminal.set_manual_label("reviewer".into());
++    terminal.clear_manual_label();
++    assert_eq!(
++        terminal.border_label(true).as_deref(),
++        Some("terminal task")
++    );
++
++    terminal.set_terminal_title(None);
++    assert_eq!(terminal.border_label(true).as_deref(), Some("claude"));
++}
+diff --git a/src/workspace.rs b/src/workspace.rs
+index 8944b884..2d554db3 100644
+--- a/src/workspace.rs
++++ b/src/workspace.rs
+@@ -16,10 +16,11 @@ use crate::render_signal::RenderSignal;
+ use crate::terminal::{TerminalId, TerminalRuntime, TerminalRuntimeRegistry, TerminalState};
+ 
+ mod aggregate;
+ mod git;
+ mod tab;
++mod tab_labels;
+ 
+ use self::git::git_status_cache_key_for_space;
+ pub(crate) use self::{git::git_status_snapshot_for_cwd_with_demand, tab::MovedPane};
+ pub use self::{
+     git::{
+diff --git a/src/workspace/tab.rs b/src/workspace/tab.rs
+index 79d7f94d..951ecf48 100644
+--- a/src/workspace/tab.rs
++++ b/src/workspace/tab.rs
+@@ -200,11 +200,11 @@ impl Tab {
+     pub fn is_auto_named(&self) -> bool {
+         self.custom_name.is_none()
+     }
+ 
+     pub fn set_custom_name(&mut self, name: String) {
+-        self.custom_name = Some(name);
++        self.custom_name = (!name.is_empty()).then_some(name);
+     }
+ 
+     pub fn split_focused_command(
+         &mut self,
+         direction: Direction,
+diff --git a/src/workspace/tab_labels.rs b/src/workspace/tab_labels.rs
+new file mode 100644
+index 00000000..df073b68
+--- /dev/null
++++ b/src/workspace/tab_labels.rs
+@@ -0,0 +1,63 @@
++use super::*;
++
++impl Workspace {
++    pub fn tab_display_name_from(
++        &self,
++        tab_idx: usize,
++        terminals: &HashMap<TerminalId, TerminalState>,
++    ) -> Option<String> {
++        let tab = self.tabs.get(tab_idx)?;
++        if let Some(name) = &tab.custom_name {
++            return Some(name.clone());
++        }
++        let mut panes = tab.panes.values();
++        let terminal_title = panes.next().and_then(|pane| {
++            panes
++                .next()
++                .is_none()
++                .then(|| {
++                    terminals
++                        .get(&pane.attached_terminal_id)?
++                        .border_label(false)
++                })
++                .flatten()
++        });
++        Some(terminal_title.unwrap_or_else(|| (tab_idx + 1).to_string()))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn single_pane_tab_uses_terminal_title_until_manually_named() {
++        let mut workspace = Workspace::test_new("test");
++        let pane_id = workspace.tabs[0].root_pane;
++        let terminal_id = workspace.terminal_id(pane_id).cloned().unwrap();
++        let mut terminal = TerminalState::new(terminal_id.clone(), PathBuf::from("/tmp"));
++        terminal.set_terminal_title(Some("⠋ terminal task".into()));
++        let terminals = HashMap::from([(terminal_id, terminal)]);
++
++        assert_eq!(
++            workspace.tab_display_name_from(0, &terminals).as_deref(),
++            Some("terminal task")
++        );
++        workspace.tabs[0].set_custom_name("mine".into());
++        assert_eq!(
++            workspace.tab_display_name_from(0, &terminals).as_deref(),
++            Some("mine")
++        );
++        workspace.tabs[0].set_custom_name(String::new());
++        assert!(workspace.tabs[0].is_auto_named());
++        assert_eq!(
++            workspace.tab_display_name_from(0, &terminals).as_deref(),
++            Some("terminal task")
++        );
++        workspace.test_split(Direction::Vertical);
++        assert_eq!(
++            workspace.tab_display_name_from(0, &terminals).as_deref(),
++            Some("1")
++        );
++    }
++}
+diff --git a/tests/client_mode.rs b/tests/client_mode.rs
+index 8843edcf..7cbdc1ca 100644
+--- a/tests/client_mode.rs
++++ b/tests/client_mode.rs
+@@ -1547,11 +1547,14 @@ fn configured_window_title_tracks_all_tokens_and_focused_osc_only() {
+     send_pane_shell_command(
+         &api_socket,
+         &second_pane_id,
+         r"printf '\033]0;foreground marker\007'",
+     );
+-    wait_for_window_title(&output, "|W=space-a|T=2|P=|O=foreground marker");
++    wait_for_window_title(
++        &output,
++        "|W=space-a|T=foreground marker|P=|O=foreground marker",
++    );
+     assert!(
+         captured_window_titles(&output)[titles_before_hidden_update..]
+             .iter()
+             .all(|title| !title.ends_with("|O=hidden update")),
+         "a hidden pane title reached the outer terminal"
