@@ -107,7 +107,7 @@
       flake = false;
     };
 
-    agent-evals.url = "github:Castrozan/agent-evals/264ae608f6d19076ee4a7163f31dea5a5c0c9557";
+    agent-evals.url = "github:Castrozan/agent-evals/e1b2b49eb7c0c228f3b4b5875a3af114a309d965";
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
 
     qmd.url = "github:tobi/qmd/v2.9.0";
