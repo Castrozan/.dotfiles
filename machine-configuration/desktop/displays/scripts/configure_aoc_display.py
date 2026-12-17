@@ -20,13 +20,13 @@ def targets_are_absent(results):
     )
 
 
-def request(operation, selectors, *parameters, allow_absent=False):
+def request(operation, selectors, *parameters, allow_absent=False, timeout=15):
     completed = subprocess.run(
         [BETTERDISPLAY, operation, *selectors, *parameters, "-json"],
         check=True,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=timeout,
     )
     response = json.loads(completed.stdout)
     results = response["results"]
@@ -67,13 +67,24 @@ def configure_display(display_uuid, reinitialize):
     )
 
 
+def connected_display_records():
+    for attempt in range(15):
+        try:
+            return request(
+                "get", DISPLAY_SELECTORS, "-connected", allow_absent=True, timeout=1
+            )
+        except subprocess.TimeoutExpired:
+            if attempt == 14:
+                raise
+
+
 def configure(reinitialize=False):
     subprocess.run(
         ["/usr/bin/open", "-g", "-a", "/Applications/BetterDisplay.app"],
         check=True,
         timeout=15,
     )
-    connections = request("get", DISPLAY_SELECTORS, "-connected", allow_absent=True)
+    connections = connected_display_records()
     connected_displays = {
         result["target"]["UUID"]
         for result in connections
