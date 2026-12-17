@@ -52,7 +52,7 @@ in
           mkdir -p "$runtime_root_directory"
           nix-store --realise ${lib.escapeShellArg (toString package)} --add-root "$runtime_root_path" --indirect >/dev/null
           find "$runtime_root_directory" -type l ! -name ${lib.escapeShellArg packageStoreDirectoryName} -delete
-          exec ${lib.escapeShellArg "${package}/bin/${executableName}"} "$@"
+          exec ${lib.escapeShellArgs ([ "${package}/bin/${executableName}" ] ++ programArguments)} "$@"
         '';
       };
       stableLauncherPath = "${config.home.profileDirectory}/bin/${launcherName}";
@@ -83,7 +83,7 @@ in
         enable = true;
         config = serviceConfig // {
           Label = label;
-          ProgramArguments = [ stableLauncherPath ] ++ programArguments;
+          ProgramArguments = [ stableLauncherPath ];
         };
       };
     };
