@@ -19,7 +19,6 @@ in
     ../../../machine-configuration/development/model-context-protocol/mcporter-home-manager.nix
     ../../../machine-configuration/development/local-language-models/claude-gemma-home-manager.nix
     ../../../machine-configuration/development/kubernetes/kubeconfig-private-home-manager.nix
-    ../../../machine-configuration/development/development-environments/ralph-tui-home-manager.nix
   ]
   ++ lib.optionals kiraPrivateConfigExists [
     "${privateConfigRoot}/machines/kira/clawde-agents"

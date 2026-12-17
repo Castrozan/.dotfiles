@@ -75,7 +75,6 @@ in
     ../../gaming/minecraft/minecraft-home-manager.nix
     ../../gaming/vesktop/vesktop-home-manager.nix
 
-    ../../development/development-environments/ralph-tui-home-manager.nix
     ../../desktop/input/vial/vial-home-manager.nix
     ../../media/obsidian/obsidian-home-manager.nix
     ../../media/content-summarization/summarize-home-manager.nix

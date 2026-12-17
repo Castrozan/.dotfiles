@@ -91,6 +91,7 @@
   programs = {
     dconf.enable = true;
     command-not-found.enable = false;
+    nano.enable = false;
     ssh.enableAskPassword = false;
   };
 
