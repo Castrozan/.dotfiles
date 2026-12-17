@@ -58,6 +58,7 @@ def fake_commands(clients):
 
 
 def test_only_the_local_application_receives_the_window(window_opener, monkeypatch):
+    opened = []
     for clients, chosen_client_id in (
         ([REMOTE_APPLICATION_CLIENT], None),
         ([LOCAL_APPLICATION_CLIENT], "client:local"),
@@ -68,7 +69,7 @@ def test_only_the_local_application_receives_the_window(window_opener, monkeypat
         ),
     ):
         run_command, executed = fake_commands(clients)
-        opened = []
+        opened.clear()
         monkeypatch.setattr(window_opener, "run_command", run_command)
         assert window_opener.local_application_client_id("rex") == chosen_client_id
         monkeypatch.setattr(window_opener, "session_ids", lambda rex: set())
