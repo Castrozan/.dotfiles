@@ -13,9 +13,14 @@ BENCHMARKS_HYPRLAND = [
     ("hyprctl-clients", desktop_benchmarks.hyprland.bench_hyprctl_clients),
     ("workspace-switch", desktop_benchmarks.hyprland.bench_workspace_switch),
     ("window-switcher", desktop_benchmarks.hyprland.bench_window_switcher),
-    ("launcher-qs", desktop_benchmarks.hyprland.bench_launcher_qs),
-    ("dashboard", desktop_benchmarks.hyprland.bench_dashboard),
-    ("sidebar", desktop_benchmarks.hyprland.bench_sidebar),
+    (
+        "impasto-launcher",
+        lambda: desktop_benchmarks.hyprland.bench_impasto_panel("launcher"),
+    ),
+    (
+        "impasto-controls",
+        lambda: desktop_benchmarks.hyprland.bench_impasto_panel("controls"),
+    ),
     ("workspace-overview", desktop_benchmarks.hyprland.bench_workspace_overview),
     ("volume-control", desktop_benchmarks.hyprland.bench_volume_control),
 ]
