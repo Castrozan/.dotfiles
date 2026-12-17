@@ -8,7 +8,6 @@
     fira-code-symbols
     nerd-fonts.jetbrains-mono
     nerd-fonts.fira-code
-    nerd-fonts.monaspace
     nerd-fonts.symbols-only
   ];
 }
