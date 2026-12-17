@@ -1,6 +1,5 @@
 import json
 import subprocess
-from pathlib import Path
 
 import benchmark_core
 import desktop_benchmarks.measurement
@@ -9,13 +8,6 @@ QUICKSHELL_SETTLE_SECONDS = 0.15
 
 
 WINDOW_SWITCHER_SETTLE_SECONDS = 0.1
-
-
-QS_BAR_PATH = str(Path.home() / ".config" / "quickshell" / "bar")
-
-
-def quickshell_bar_call(target: str, action: str) -> list[str]:
-    return ["qs", "-p", QS_BAR_PATH, "ipc", "call", target, action]
 
 
 def quickshell_config_call(
@@ -70,26 +62,10 @@ def bench_window_switcher() -> benchmark_core.CommandMeasurement:
     )
 
 
-def bench_launcher_qs() -> benchmark_core.CommandMeasurement:
+def bench_impasto_panel(name: str) -> benchmark_core.CommandMeasurement:
     return desktop_benchmarks.measurement.measure_quickshell_toggle(
-        quickshell_bar_call("launcher", "toggle"),
-        quickshell_bar_call("launcher", "toggle"),
-        QUICKSHELL_SETTLE_SECONDS,
-    )
-
-
-def bench_dashboard() -> benchmark_core.CommandMeasurement:
-    return desktop_benchmarks.measurement.measure_quickshell_toggle(
-        quickshell_bar_call("dashboard", "toggle"),
-        quickshell_bar_call("dashboard", "toggle"),
-        QUICKSHELL_SETTLE_SECONDS,
-    )
-
-
-def bench_sidebar() -> benchmark_core.CommandMeasurement:
-    return desktop_benchmarks.measurement.measure_quickshell_toggle(
-        quickshell_bar_call("sidebar", "toggle"),
-        quickshell_bar_call("sidebar", "toggle"),
+        ["impasto-shell", "ipc", "--any-display", "call", "panel", "open", name],
+        ["impasto-shell", "ipc", "--any-display", "call", "panel", "close"],
         QUICKSHELL_SETTLE_SECONDS,
     )
 

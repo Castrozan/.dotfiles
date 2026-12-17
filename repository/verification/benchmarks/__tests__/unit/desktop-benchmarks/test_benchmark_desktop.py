@@ -1,5 +1,4 @@
 import subprocess
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import desktop_benchmarks.catalog
@@ -60,7 +59,7 @@ class TestBenchmarkedCommands:
             patch("desktop_benchmarks.measurement.run_cleanup_command"),
             patch("time.sleep"),
         ):
-            measurement = desktop_benchmarks.hyprland.bench_dashboard()
+            measurement = desktop_benchmarks.hyprland.bench_impasto_panel("controls")
         assert measurement.succeeded is False
 
     def test_workspace_switch_reports_no_measurement_when_the_query_fails(self):
@@ -102,10 +101,3 @@ class TestFormatMs:
 
     def test_seconds(self):
         assert desktop_benchmarks.results.format_ms(1500.0) == "1.50s"
-
-
-class TestQuickshellBarConfiguration:
-    def test_the_bar_path_targets_the_live_home_manager_configuration(self):
-        assert Path(desktop_benchmarks.hyprland.QS_BAR_PATH) == (
-            Path.home() / ".config" / "quickshell" / "bar"
-        )
