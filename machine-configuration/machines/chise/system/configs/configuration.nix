@@ -69,6 +69,7 @@
   networking = {
     hostName = "nixos";
     networkmanager.enable = true;
+    modemmanager.enable = false;
   };
 
   time.timeZone = "America/Sao_Paulo";
