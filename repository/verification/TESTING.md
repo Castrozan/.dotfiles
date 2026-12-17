@@ -95,7 +95,7 @@ While editing, run the exact file instead of a tier — the loop is faster and t
 failure stays local to what you changed:
 
 ```bash
-bats machine-configuration/development/development-utilities/__tests__/integration/killport.bats
+bats machine-configuration/audio/__tests__/unit/move-all-streams-to-default-sink.bats
 pytest repository/verification/benchmarks/__tests__/unit/test_dotfiles_perf.py
 ```
 
