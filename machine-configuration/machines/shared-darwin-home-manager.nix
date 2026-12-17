@@ -56,7 +56,6 @@
 
     ../devices/mice/corsair-mouse/corsair-mouse-home-manager.nix
 
-
     ../security/secrets/agenix-home-manager.nix
     ../security/password-manager/bitwarden-home-manager.nix
 
