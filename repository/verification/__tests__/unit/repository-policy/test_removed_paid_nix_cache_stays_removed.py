@@ -40,13 +40,10 @@ def tracked_active_configuration_files():
     ]
 
 
-def test_the_paid_nix_cache_files_stay_removed():
+def test_the_paid_nix_cache_stays_removed():
     assert [
         relative for relative in REMOVED_CACHE_FILES if (REPOSITORY / relative).exists()
     ] == []
-
-
-def test_no_active_configuration_points_at_the_paid_nix_cache():
     references = [
         str(path.relative_to(REPOSITORY))
         for path in tracked_active_configuration_files()
