@@ -22,7 +22,6 @@ HEARTBEAT.md
 /AGENTS.md.*
 /.opencode/
 .cursor/
-machine-configuration/editors/cursor/cursor-global-user-rules.md
 
 # Nix build output
 result

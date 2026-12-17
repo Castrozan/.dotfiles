@@ -8,11 +8,8 @@ let
   inherit (helpers) mkEvalCheck;
 
   cfg = helpers.homeManagerTestConfiguration [
-    ../network-optimization/network-optimization-home-manager.nix
     ../tailscale/tailscale-daemon-home-manager.nix
   ];
-
-  hasActivation = name: builtins.hasAttr name cfg.home.activation;
 
   wifiIpv6LinkLocalDarwinActivation =
     (import ../ipv6/ipv6-link-local-nix-darwin.nix { inherit lib pkgs; })
@@ -27,10 +24,6 @@ let
   ];
 in
 {
-  domain-system-network-optimization =
-    mkEvalCheck "domain-system-network-optimization" (hasActivation "setupNetworkOptimization")
-      "network optimization activation should exist";
-
   domain-network-tailscale-daemon-probes-every-install-location =
     mkEvalCheck "domain-network-tailscale-daemon-probes-every-install-location"
       (builtins.all (
