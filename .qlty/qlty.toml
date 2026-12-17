@@ -13,6 +13,7 @@ file_patterns = [
   "agent-harness/agent-instructions/core-rules/supervised-session.md",
   "agent-harness/agent-instructions/skills/agent-workflows/process-design/references/**/*.md",
   "agent-harness/agent-instructions/skills/agent-workflows/orchestrate/references/*.md",
+  "agent-harness/agent-instructions/skills/agent-workflows/deliver/references/*.md",
   "agent-harness/harnesses/clawde/agents/steward/cycle/*.md",
   "agent-harness/harnesses/clawde/agents/steward/identity-instructions.md",
   "agent-harness/harnesses/clawde/references/steward-activation.md",
