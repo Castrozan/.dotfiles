@@ -28,7 +28,6 @@
       gnutar
       go
 
-      insomnia
       jq
       kubectl
       mongosh
@@ -45,7 +44,6 @@
       shellcheck
       shfmt
       latest.tailscale
-      tealdeer
       tree
       unzip
       uv

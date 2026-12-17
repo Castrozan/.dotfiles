@@ -35,7 +35,6 @@
       jq
       just
       mpv
-      mpv-shim-default-shaders
       nix-output-monitor
       (import ../../../operating-system/package-management/system-rebuild/nh-package.nix {
         inherit pkgs;
@@ -47,17 +46,14 @@
       p7zip
       playerctl
       pnpm
-      poetry
       shellcheck
       shfmt
       sqlite
-      tealdeer
       tree
       unzip
       usbutils
       uv
       vesktop
-      vlc
       wget
       whisper-cpp
       wireguard-tools
@@ -74,7 +70,6 @@
       rustPlatform.rustcSrc
       openssl.dev
       openssl
-      SDL2
       alsa-lib.dev
       pkg-config
       terraform

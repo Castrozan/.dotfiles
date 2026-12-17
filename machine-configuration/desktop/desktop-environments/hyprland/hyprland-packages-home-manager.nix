@@ -2,12 +2,6 @@
 let
   hyprlandPkgs = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system};
   inherit (hyprlandPkgs) xdg-desktop-portal-hyprland;
-
-  patchedHyprland = import ./build/patched-hyprland.nix { inherit pkgs inputs; };
-
-  hyprshot-fixed = pkgs.hyprshot.override {
-    hyprland = patchedHyprland;
-  };
 in
 {
   imports = [ ./session/xwayland-with-auth.nix ];
@@ -22,7 +16,6 @@ in
         wl-clipboard
         awww
         libnotify
-        hyprshot-fixed
         grim
         slurp
         wf-recorder
