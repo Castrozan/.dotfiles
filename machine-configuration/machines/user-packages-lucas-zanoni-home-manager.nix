@@ -23,7 +23,6 @@
       eza
       fd
       fzf
-      gdrive3
       gh
       git
       gnutar
@@ -72,7 +71,6 @@
         i2pd
         i2pd-tools
         playerctl
-        redisinsight
         wiremix
         wl-clipboard
         wtype

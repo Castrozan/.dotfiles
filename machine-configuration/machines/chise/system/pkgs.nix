@@ -66,7 +66,6 @@
       wiremix
       wireguard-tools
       wl-clipboard
-      xclip
       yazi
       yarn
       zip
