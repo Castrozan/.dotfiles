@@ -60,22 +60,5 @@
       [
         (import ../operating-system/resource-monitoring/btop-package.nix { inherit pkgs; })
       ]
-    )
-    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux (
-      with pkgs;
-      [
-        brave
-        cava
-        imv
-        i2p
-        i2pd
-        i2pd-tools
-        playerctl
-        wiremix
-        wl-clipboard
-        wtype
-        xclip
-        ydotool
-      ]
     );
 }
