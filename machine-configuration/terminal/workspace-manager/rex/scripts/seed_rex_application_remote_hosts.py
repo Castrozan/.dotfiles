@@ -31,24 +31,27 @@ def read_saved_remote_hosts():
     return json.loads(stored)
 
 
-def secure_shell_locator(machine):
-    return f"ssh://{machine}"
+def parse_remote_host(pair):
+    name, separator, locator = pair.partition("=")
+    if not separator or not name or not locator:
+        sys.exit(f"expected NAME=LOCATOR, got: {pair}")
+    return name, locator
 
 
-def remote_host_record(machine):
+def remote_host_record(name, locator):
     return {
         "acceptsAnonymousClients": False,
         "icon": "globe",
-        "id": str(uuid.uuid5(REMOTE_HOST_IDENTIFIER_NAMESPACE, machine)).upper(),
-        "locators": [secure_shell_locator(machine)],
-        "name": machine,
+        "id": str(uuid.uuid5(REMOTE_HOST_IDENTIFIER_NAMESPACE, name)).upper(),
+        "locators": [locator],
+        "name": name,
     }
 
 
-def is_already_saved(machine, records):
+def is_already_saved(name, locator, records):
     return any(
-        record.get("name", "").lower() == machine.lower()
-        or secure_shell_locator(machine) in record.get("locators", [])
+        record.get("name", "").lower() == name.lower()
+        or locator in record.get("locators", [])
         for record in records
     )
 
@@ -68,15 +71,20 @@ def write_saved_remote_hosts(saved_remote_hosts):
         sys.exit(written.stderr.decode().strip())
 
 
-def seed_remote_hosts(machines):
+def seed_remote_hosts(pairs):
+    remote_hosts = [parse_remote_host(pair) for pair in pairs]
     saved_remote_hosts = read_saved_remote_hosts()
     records = saved_remote_hosts.setdefault("records", [])
-    missing_machines = [
-        machine for machine in machines if not is_already_saved(machine, records)
+    missing_remote_hosts = [
+        (name, locator)
+        for name, locator in remote_hosts
+        if not is_already_saved(name, locator, records)
     ]
-    if not missing_machines:
+    if not missing_remote_hosts:
         return
-    records.extend(remote_host_record(machine) for machine in missing_machines)
+    records.extend(
+        remote_host_record(name, locator) for name, locator in missing_remote_hosts
+    )
     write_saved_remote_hosts(saved_remote_hosts)
 
 

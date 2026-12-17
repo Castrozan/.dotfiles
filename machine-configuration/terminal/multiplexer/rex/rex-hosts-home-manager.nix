@@ -1,9 +1,10 @@
 { lib, hostname, ... }:
 let
-  remoteMachines = import ./remote-machines.nix { inherit lib hostname; };
-  rexHostDeclaration = machine: ''rex.host({ label = "${machine}", endpoint = "ssh://${machine}" })'';
+  remoteHosts = import ./rex-remote-hosts.nix { inherit lib hostname; };
+  rexHostDeclaration =
+    remoteHost: ''rex.host({ label = "${remoteHost.name}", endpoint = "${remoteHost.locator}" })'';
 in
 {
   xdg.configFile."rex/hosts.lua".text =
-    lib.concatMapStringsSep "\n" rexHostDeclaration remoteMachines + "\n";
+    lib.concatMapStringsSep "\n" rexHostDeclaration remoteHosts + "\n";
 }
