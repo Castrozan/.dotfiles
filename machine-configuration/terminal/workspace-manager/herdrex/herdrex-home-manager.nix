@@ -1,17 +1,16 @@
+{ socketPath }:
 {
   config,
   lib,
   pkgs,
   latest,
-  hostname,
   ...
 }:
 let
-  socketPath = (import ./herdrex-endpoints.nix).${hostname} or null;
   herdrexPackage = import ./herdrex-package.nix { inherit latest; };
 in
 {
-  config = lib.mkIf (socketPath != null && pkgs.stdenv.hostPlatform.isLinux) {
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home.packages = [ herdrexPackage ];
 
     systemd.user.services.herdrex = {
