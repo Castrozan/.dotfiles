@@ -49,7 +49,6 @@ end)
 
 local config = {
 	font = wezterm.font_with_fallback({
-		"MonaspiceNe Nerd Font Mono",
 		"FiraCode Nerd Font Mono",
 		"Noto Color Emoji",
 	}),
