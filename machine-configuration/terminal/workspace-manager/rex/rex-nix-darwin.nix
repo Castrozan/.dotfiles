@@ -37,10 +37,14 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.experiments.terminalGridAnchor" = "top";
       "Workspace.inactivePaneFadeMode" = "both";
       "Workspace.usesStandardInactiveWindowPaneStyles" = true;
-      "Workspace.tabStyle" = "vertical";
-      "Workspace.tabBarEdge" = "bottom";
+      "Workspace.tabStyle" = "horizontal";
+      "Workspace.tabBarEdge" = "top";
+      "Workspace.tabsFillAvailableSpace" = true;
+      "Workspace.tabIconCount" = 5;
+      "Workspace.tabIconColorMode" = "always";
       "Workspace.tabIconTintMode" = "off";
-      "Workspace.toolbarBehavior" = "onHover";
+      "Workspace.shellIconTheme" = "themed";
+      "Workspace.toolbarBehavior" = "alwaysShow";
       "Workspace.sidebarPosition" = "left";
       "Workspace.sidebarShowsActivity" = false;
       "Workspace.activityGrouping" = "priority";
