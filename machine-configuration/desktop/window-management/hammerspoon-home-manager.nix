@@ -30,7 +30,7 @@ let
       Docker = false;
       FortiTray = false;
       "Grok Bot" = false;
-      Hammerspoon = false;
+      Hammerspoon = true;
       Hex = false;
       Itsycal = true;
       Karabiner-Console-User-Server = false;
