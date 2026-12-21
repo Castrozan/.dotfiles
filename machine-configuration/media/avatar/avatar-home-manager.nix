@@ -27,7 +27,14 @@ in
       machines = import ../../machines/fleet-machines.nix;
     };
     servantRoster = agentHarness + "/servants/roster.txt";
-    herdrPackage = inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    focusProvider = if pkgs.stdenv.hostPlatform.isDarwin then "rex" else "herdr";
+    focusPackage =
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        pkgs.writeShellScriptBin "rex-focused-session" ''
+          exec ${pkgs.python312}/bin/python3 ${../../terminal/workspace-manager/rex/scripts/open_rex_window_on_focused_session.py} --print-focused-session
+        ''
+      else
+        inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
     a2aPackage = import (agentToAgentClient + "/a2a-client-package.nix") { inherit pkgs inputs; };
     speechPackage = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
     meeting.browserDirectory = "${config.home.homeDirectory}/${chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome}";

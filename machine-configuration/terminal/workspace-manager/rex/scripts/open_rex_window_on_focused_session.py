@@ -73,8 +73,23 @@ def last_focused_session_id():
     )
     if exported.returncode != 0:
         return None
-    stored = plistlib.loads(exported.stdout).get(LAST_FOCUSED_SESSION_KEY)
-    return json.loads(stored).get("sessionID") if stored else None
+    return session_id_from_preferences(exported.stdout)
+
+
+def session_id_from_preferences(preferences):
+    try:
+        stored = plistlib.loads(preferences).get(LAST_FOCUSED_SESSION_KEY)
+        record = json.loads(stored)
+    except (ValueError, TypeError, plistlib.InvalidFileException):
+        return None
+    if not isinstance(record, dict):
+        return None
+    session_id = record.get("sessionID")
+    return (
+        session_id
+        if isinstance(session_id, str) and session_id.startswith("session:")
+        else None
+    )
 
 
 def events_until(event_lines, deadline):
@@ -147,6 +162,12 @@ def open_window_on_focused_session(rex, focused_session_id):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--print-focused-session"]:
+        focused_session = last_focused_session_id()
+        if not focused_session:
+            sys.exit(1)
+        print(focused_session)
+        sys.exit(0)
     rex_command_line = sys.argv[1]
     requested_session_id = sys.argv[2] if len(sys.argv) > 2 else None
     open_window_on_focused_session(
