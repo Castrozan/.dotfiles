@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 _start_herdr() {
-	if [ -n "${HERDR_ENV:-}" ]; then
+	if [[ "$OSTYPE" == darwin* || -n "${HERDR_ENV:-}" ]]; then
 		return
 	fi
 
