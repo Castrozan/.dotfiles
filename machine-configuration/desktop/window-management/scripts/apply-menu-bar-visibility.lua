@@ -36,19 +36,33 @@ end
 hs.execute("/usr/bin/open -gj x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")
 local deadline = hs.timer.secondsSinceEpoch() + 5
 local controls = hs.axuielement.searchCriteriaFunction({ "AXCheckBox", "AXPopUpButton" })
+local searching = false
 hs.timer.doUntil(function()
 	return hs.timer.secondsSinceEpoch() >= deadline
 end, function(timer)
 	local window = settingsWindow()
-	if not window or window.AXTitle ~= "Menu Bar" then
+	if searching or not window then
 		return
 	end
-	timer:stop()
+	searching = true
 	window:elementSearch(function(message, results)
+		searching = false
 		local settings = hs.application.get("com.apple.systempreferences")
-		if message ~= "completed" or not settings or not settings:isHidden() or window.AXTitle ~= "Menu Bar" then
+		if message ~= "completed" or not settings or not settings:isHidden() then
+			timer:stop()
 			return
 		end
+		local menuBarPane = false
+		for _, control in ipairs(results) do
+			if control.AXIdentifier == "controlcenter-spotlight-id" then
+				menuBarPane = true
+				break
+			end
+		end
+		if not menuBarPane then
+			return
+		end
+		timer:stop()
 		for _, control in ipairs(results) do
 			applyVisibility(control)
 		end
