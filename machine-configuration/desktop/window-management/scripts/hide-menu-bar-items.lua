@@ -28,11 +28,22 @@ end
 
 local function settingsWindow()
     local settings = hs.application.get("com.apple.systempreferences")
-    return settings and hs.axuielement.applicationElement(settings).AXWindows[1]
+    return settings and (hs.axuielement.applicationElement(settings).AXWindows or {})[1]
 end
 
 if not needsUpdate() or settingsWindow() then
     return
+end
+
+local function hideMenuItems(window, switches)
+    for _, switch in ipairs(switches) do
+        local label = switch.AXTitleUIElement
+        local target = label and applications[label.AXValue]
+        if (target or switch.AXIdentifier == "controlcenter-spotlight-id") and switch.AXValue == 1 then
+            switch:performAction("AXPress")
+        end
+    end
+    window.AXCloseButton:performAction("AXPress")
 end
 
 hs.execute("/usr/bin/open -g x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")
@@ -44,18 +55,10 @@ end, function(timer)
     if not window or window.AXTitle ~= "Menu Bar" then
         return
     end
-    local switches = window:elementSearch(nil, { role = "AXCheckBox" }, { noCallback = true, depth = 12 })
-    local foundApplication = false
-    for _, switch in ipairs(switches) do
-        local label = switch.AXTitleUIElement
-        local target = label and applications[label.AXValue]
-        foundApplication = foundApplication or target
-        if (target or switch.AXIdentifier == "controlcenter-spotlight-id") and switch.AXValue == 1 then
-            switch:performAction("AXPress")
+    timer:stop()
+    window:elementSearch(function(message, switches)
+        if message == "completed" and window.AXTitle == "Menu Bar" then
+            hideMenuItems(window, switches)
         end
-    end
-    if foundApplication then
-        timer:stop()
-        window.AXCloseButton:performAction("AXPress")
-    end
+    end, hs.axuielement.searchCriteriaFunction("AXCheckBox"), { depth = 12 })
 end, 0.5)
