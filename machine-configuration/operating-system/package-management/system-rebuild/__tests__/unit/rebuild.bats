@@ -165,7 +165,8 @@ readonly BACKEND_CONTRACT=(
 	done
 	git -C "$checkout/diverging" commit -q --allow-empty -m unpinned
 
-	run env HOME="$BATS_TEST_TMPDIR" bash -c 'source "$1" && initialize_git_submodules' _ "$SCRIPT_UNDER_TEST"
+	printf 'source "$1"\ninitialize_git_submodules\n' >"$BATS_TEST_TMPDIR/update-submodules.sh"
+	run env HOME="$BATS_TEST_TMPDIR" bash "$BATS_TEST_TMPDIR/update-submodules.sh" "$SCRIPT_UNDER_TEST"
 
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"diverging was left where it is"* ]]
