@@ -107,16 +107,23 @@ def recorded_message(message_file: str) -> str:
     return re.sub(r"^#.*$", "", kept_draft, flags=re.MULTILINE)
 
 
+def any_remote_matches(remote_kind: Callable[[str], bool]) -> bool:
+    return any(map(remote_kind, remote_urls_by_name(os.curdir).values()))
+
+
+def pending_commit(message: str) -> SignedRecord:
+    author = configured_identity("AUTHOR")
+    return SignedRecord(
+        "this commit", author, configured_identity("COMMITTER"), message
+    )
+
+
 def commit_violations(message_file: str) -> list[str]:
-    remote_urls = remote_urls_by_name(os.curdir).values()
     message = recorded_message(message_file)
     violations = []
-    if any(map(is_personal_remote, remote_urls)):
-        signatures = map(configured_identity, ("AUTHOR", "COMMITTER"))
-        violations += identity_violations(
-            [SignedRecord("this commit", *signatures, message)]
-        )
-    if any(map(is_public_personal_remote, remote_urls)):
+    if any_remote_matches(is_personal_remote):
+        violations += identity_violations([pending_commit(message)])
+    if any_remote_matches(is_public_personal_remote):
         violations += word_violations([("commit message", message), *staged_texts()])
     return violations
 
