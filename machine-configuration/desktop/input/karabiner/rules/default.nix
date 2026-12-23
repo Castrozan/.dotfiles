@@ -1,4 +1,7 @@
-{ username }:
+{
+  username,
+  workModeIsEnabled ? false,
+}:
 let
   terminalBundleIdentifiers = [
     "^com\\.github\\.wez\\.wezterm$"
