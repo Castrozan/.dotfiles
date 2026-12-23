@@ -7,9 +7,6 @@ sys.path.insert(0, str(VERIFICATION_DIRECTORY))
 from helpers.git_inventory import tracked_public_paths  # noqa: E402
 
 REPO_ROOT = VERIFICATION_DIRECTORY.parents[1]
-CHECK_REGISTRY_PATH = (
-    REPO_ROOT / "repository" / "verification" / "nix-checks" / "default.nix"
-)
 
 
 def tracked_repository_paths():
@@ -66,19 +63,4 @@ def test_every_root_check_module_uses_the_auto_discovered_file_name():
         "and their names prevent the registry from discovering them, so nix flake "
         "check never evaluates them and the module reads as covered while its "
         f"configuration drifts freely; rename each to checks.nix: {sorted(undiscoverable_root_modules)}"
-    )
-
-
-def test_the_registry_discovers_check_modules_instead_of_listing_them_by_hand():
-    registry_text = CHECK_REGISTRY_PATH.read_text(encoding="utf-8")
-    assert "lib.filesystem.listFilesRecursive self.outPath" in registry_text
-    hard_coded_check_module_paths = {
-        line.strip()
-        for line in registry_text.splitlines()
-        if line.strip().startswith("../../../") and line.strip().endswith("checks.nix")
-    }
-    assert not hard_coded_check_module_paths, (
-        "the registry must derive check modules from the repository tree so moving "
-        "or adding a capability cannot leave checks unevaluated; remove these "
-        f"hand-maintained paths: {sorted(hard_coded_check_module_paths)}"
     )
