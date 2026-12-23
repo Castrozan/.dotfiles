@@ -21,6 +21,7 @@ HEARTBEAT.md
 /AGENTS.md
 /AGENTS.md.*
 /.opencode/
+/.grok/
 .cursor/
 
 # Nix build output
