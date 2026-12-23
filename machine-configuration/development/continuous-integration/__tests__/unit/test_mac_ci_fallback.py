@@ -30,7 +30,7 @@ class GitHubWithoutMacs:
 
     def retry_failed_jobs(self, run_id):
         self.attempt += 1
-        if self.attempt == 4:
+        if self.attempt > 3:
             self.waiting_here = 2
 
 
