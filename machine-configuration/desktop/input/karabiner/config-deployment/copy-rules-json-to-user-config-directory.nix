@@ -4,7 +4,10 @@
   ...
 }:
 let
-  karabinerRulesList = import ../rules { inherit (config.home) username; };
+  karabinerRulesList = import ../rules {
+    inherit (config.home) username;
+    workModeIsEnabled = config.custom.workMode.enable;
+  };
 
   karabinerProfileContainingRules = {
     global.check_for_updates_on_startup = false;
