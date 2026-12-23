@@ -13,7 +13,8 @@ common_directory=$(git rev-parse --path-format=absolute --git-common-dir) || exi
 [ "$git_directory" = "$common_directory" ] && exit 0
 
 created_worktree=$(git rev-parse --show-toplevel) || exit 0
-main_worktree=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+main_worktree=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$common_directory" rev-parse --show-toplevel 2>/dev/null) ||
+	main_worktree=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 [ -z "$main_worktree" ] && exit 0
 
 enclosing_worktree=$(git -C "$(dirname "$created_worktree")" rev-parse --show-toplevel 2>/dev/null)
