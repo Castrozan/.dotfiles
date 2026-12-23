@@ -147,12 +147,32 @@ readonly BACKEND_CONTRACT=(
 	grep -q '"$NIXOS_STAGED_REBUILD" "$rebuild_action"' "$BACKENDS_SOURCE_DIRECTORY/nixos"
 }
 
-@test "the entrypoint initializes git submodules before switching" {
-	grep -q 'submodule update --init' "$SCRIPT_UNDER_TEST"
-	local submodule_line switch_line
-	submodule_line=$(grep -n '^	initialize_git_submodules$' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
-	switch_line=$(grep -n '^	backend_switch ' "$SCRIPT_UNDER_TEST" | cut -d: -f1)
-	[ "$submodule_line" -lt "$switch_line" ]
+@test "submodules follow their pins on their own branch and keep unpinned local commits" {
+	export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig" GIT_CONFIG_SYSTEM=/dev/null
+	git config --global user.email t@t
+	git config --global user.name t
+	git config --global init.defaultBranch main
+	git config --global protocol.file.allow always
+	DOTFILES_DIRECTORY="$BATS_TEST_TMPDIR/checkout"
+	git init -q "$DOTFILES_DIRECTORY"
+	local name upstream
+	for name in diverging following; do
+		upstream="$BATS_TEST_TMPDIR/$name-upstream"
+		git init -q "$upstream"
+		git -C "$upstream" commit -q --allow-empty -m first
+		git -C "$DOTFILES_DIRECTORY" submodule --quiet add "$upstream" "$name"
+		git -C "$upstream" commit -q --allow-empty -m second
+		git -C "$DOTFILES_DIRECTORY" update-index --cacheinfo "160000,$(git -C "$upstream" rev-parse HEAD),$name"
+	done
+	git -C "$DOTFILES_DIRECTORY/diverging" commit -q --allow-empty -m unpinned
+
+	run initialize_git_submodules
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"diverging was left where it is"* ]]
+	[ "$(git -C "$DOTFILES_DIRECTORY/diverging" log -1 --format='%s %D')" = "unpinned HEAD -> main" ]
+	[ "$(git -C "$DOTFILES_DIRECTORY/following" log -1 --format=%s main)" = "second" ]
+	[ "$(git -C "$DOTFILES_DIRECTORY/following" branch --show-current)" = "main" ]
 }
 
 @test "a desktop refresh that fails does not fail a switch that already landed" {
