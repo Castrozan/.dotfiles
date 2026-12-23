@@ -10,7 +10,10 @@ let
         inherit pkgs;
       };
 
-  chromeGlobalLauncher = import ./chrome-global-launcher.nix { inherit pkgs; };
+  chromeGlobalLauncher = import ./chrome-global-launcher.nix {
+    inherit pkgs;
+    workModeIsEnabled = config.custom.workMode.enable;
+  };
 
   convergeChromeEntryPointsOnChromeGlobalScript = ./scripts/converge-chrome-entry-points-on-chrome-global.sh;
   chromeBundleIdentifier = "com.google.Chrome";
