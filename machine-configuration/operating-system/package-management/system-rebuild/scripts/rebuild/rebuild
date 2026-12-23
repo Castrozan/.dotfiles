@@ -106,7 +106,12 @@ prepare_exclusive_rebuild_lock() {
 
 initialize_git_submodules() {
 	[ -f "${DOTFILES_DIRECTORY}/.gitmodules" ] || return 0
-	git -C "$DOTFILES_DIRECTORY" submodule update --init --recursive 2>/dev/null || true
+	local submodule_path
+	while read -r _ submodule_path; do
+		git -C "$DOTFILES_DIRECTORY" -c merge.ff=only -c advice.diverging=false \
+			submodule --quiet update --init --recursive --merge -- "$submodule_path" </dev/null ||
+			echo ":: ${submodule_path} was left where it is; the build still uses its pinned commit"
+	done < <(git config --file "${DOTFILES_DIRECTORY}/.gitmodules" --get-regexp '^submodule\..*\.path$')
 }
 
 nudge_clawde_agents_to_redeploy_on_continued_sessions() {
