@@ -78,9 +78,7 @@ def main():
     parser.add_argument("--repository", default="Castrozan/avatar")
     options = parser.parse_args()
     state_directory = Path(os.environ["HOME"]) / ".local/state/mac-ci-fallback"
-    succeeded = unblock(
-        GitHubActions(options.repository), options.run, state_directory
-    )
+    succeeded = unblock(GitHubActions(options.repository), options.run, state_directory)
     sys.exit(0 if succeeded else 1)
 
 
