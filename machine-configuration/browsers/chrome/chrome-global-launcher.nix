@@ -1,4 +1,7 @@
-{ pkgs }:
+{
+  pkgs,
+  workModeIsEnabled ? false,
+}:
 let
   chromeGlobalUserDataDirectoryRelativeToHome = ".config/chrome-global";
   personalChromeProfileDirectoryName = "Profile 2";
