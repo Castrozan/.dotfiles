@@ -83,7 +83,7 @@ in
 ++ (import ./window-management-rules.nix { inherit userBinPath; })
 ++ (import ./function-key-passthrough-in-terminals-rules.nix { inherit onlyTerminalsCondition; })
 ++ (import ./word-navigation-rules.nix { inherit excludeTerminalsCondition; })
-++ (import ./browser-summon-rules.nix { inherit userBinPath; })
+++ (import ./browser-summon-rules.nix { inherit userBinPath workModeIsEnabled; })
 ++ (import ./model-sheet-rules.nix { inherit userBinPath; })
 ++ (import ./brave-keybind-passthrough-rules.nix)
 ++ (import ./chrome-keybind-rules.nix)
