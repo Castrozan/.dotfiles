@@ -9,6 +9,8 @@ in
 
     ../../../machine-configuration/development/version-control/gitlab-contribution-heatmap-refresh-home-manager.nix
 
+    ../../../machine-configuration/development/continuous-integration/mac-ci-fallback-home-manager.nix
+
     ../../../machine-configuration/browsers/firefox/firefox-home-manager.nix
 
     ../../../machine-configuration/editors/jetbrains-idea/jetbrains-idea-home-manager.nix
