@@ -52,7 +52,7 @@ def take_one_job(github, run_id, label, state_directory, still_needed):
     state_directory.mkdir(parents=True, exist_ok=True)
     runner_root = Path(tempfile.mkdtemp(prefix="runner-", dir=state_directory))
     registration = github.register_single_job_runner(
-        f"{os.uname().nodename}-{runner_root.name}", label
+        f"{os.environ['FALLBACK_MACHINE']}-{runner_root.name}", label
     )
     try:
         process = subprocess.Popen(
