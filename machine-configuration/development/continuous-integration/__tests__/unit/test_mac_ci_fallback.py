@@ -69,6 +69,25 @@ def test_a_failure_here_is_reported_and_not_retried(jobs_taken_here, tmp_path):
     assert github.attempt == 4
 
 
+def test_a_fourth_try_already_waiting_is_served_without_another_retry(
+    jobs_taken_here, tmp_path
+):
+    github = GitHubWithoutMacs(succeeds_on=4)
+    github.attempt = 4
+    github.waiting_here = 1
+    assert mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert jobs_taken_here == [4]
+
+
+def test_a_run_that_already_failed_four_tries_gets_one_more_here(
+    jobs_taken_here, tmp_path
+):
+    github = GitHubWithoutMacs(succeeds_on=5)
+    github.attempt = 4
+    assert mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert jobs_taken_here == [5, 5]
+
+
 @pytest.mark.parametrize(
     ("event", "branch"), [("pull_request", "main"), ("push", "feature")]
 )
