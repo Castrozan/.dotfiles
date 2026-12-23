@@ -6,8 +6,8 @@
 let
   inherit (helpers) mkEvalCheck;
   configuration = helpers.homeManagerTestConfiguration [ ../lazygit-home-manager.nix ];
-  gitCoreSettings =
-    (helpers.homeManagerTestConfiguration [ ../git-home-manager.nix ]).programs.git.settings.core;
+  gitConfiguration = helpers.homeManagerTestConfiguration [ ../git-home-manager.nix ];
+  gitCoreSettings = gitConfiguration.programs.git.settings.core;
   personalRepositoryRouting = import ../personal-repository-routing.nix;
   routesEveryRepository =
     forge: expectedTargets:
@@ -60,6 +60,22 @@ in
     mkEvalCheck "domain-dev-git-editor-is-the-terminal-gated-launcher"
       (lib.hasSuffix "git-message-editor" gitCoreSettings.editor)
       "core.editor should be the launcher gated on an attached terminal, never a bare GUI editor";
+
+  domain-dev-personal-remotes-select-the-personal-identity =
+    mkEvalCheck "domain-dev-personal-remotes-select-the-personal-identity"
+      (
+        let
+          inherit (gitConfiguration.programs.git) includes;
+        in
+        includes != [ ]
+        && lib.all (
+          include:
+          lib.hasPrefix "hasconfig:remote.*.url:" include.condition
+          && include.contents.user.name == "Castrozan"
+        ) includes
+        && gitConfiguration.home.file ? ".githooks/pre-push"
+      )
+      "a Castrozan remote selects the Castrozan identity on every machine and pushes pass the history guard";
 
   domain-dev-personal-repositories-select-github =
     mkEvalCheck "domain-dev-personal-repositories-select-github"

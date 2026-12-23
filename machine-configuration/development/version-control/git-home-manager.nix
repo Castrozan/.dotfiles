@@ -10,6 +10,19 @@ let
   gitMessageEditor = pkgs.writeShellScript "git-message-editor" (
     builtins.readFile ./scripts/git-message-editor
   );
+  personalRemotePatterns = [
+    "**/[Cc]astrozan/**"
+    "*:[Cc]astrozan/**"
+  ];
+  personalIdentity = {
+    name = "Castrozan";
+    email = "castro.lucas290@gmail.com";
+  };
+  guardPersonalHistory = pkgs.writeShellScript "guard-personal-history" ''
+    export PATH="${pkgs.git}/bin:$PATH"
+    export PYTHONPATH="${../../../agent-harness/hooks/runtime/pre-tool-use/prohibited-words-guard}"
+    exec ${pkgs.python312}/bin/python3 ${../../../repository/git-hooks/guard_personal_history.py} "$@"
+  '';
 in
 {
   imports = [
@@ -28,7 +41,16 @@ in
 
   home.file = {
     ".githooks/commit-msg" = {
-      source = ../../../repository/git-hooks/scope-commit.sh;
+      source = pkgs.writeShellScript "commit-msg" ''
+        ${pkgs.bash}/bin/sh ${../../../repository/git-hooks/scope-commit.sh} "$1" || exit 1
+        exec ${guardPersonalHistory} commit-msg "$1"
+      '';
+      executable = true;
+    };
+    ".githooks/pre-push" = {
+      source = pkgs.writeShellScript "pre-push" ''
+        exec ${guardPersonalHistory} pre-push "$@"
+      '';
       executable = true;
     };
     ".githooks/post-checkout" = {
@@ -44,6 +66,10 @@ in
       ".worktrees/"
       ".deep-work/"
     ];
+    includes = map (remotePattern: {
+      condition = "hasconfig:remote.*.url:${remotePattern}";
+      contents.user = personalIdentity;
+    }) personalRemotePatterns;
     settings = {
       core = {
         pager = "delta --paging=never --detect-dark-light always";
