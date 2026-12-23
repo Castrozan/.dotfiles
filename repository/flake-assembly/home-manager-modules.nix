@@ -29,6 +29,12 @@
       ../../agent-harness/harnesses/opencode
     ];
   };
+  grok-bots = {
+    imports = [
+      ../../agent-harness/agent-instructions/agent-instructions-home-manager.nix
+      ../../agent-harness/harnesses/grok-bots
+    ];
+  };
   default = {
     imports = [
       ../../agent-harness/harnesses/claude-code
