@@ -10,11 +10,11 @@ in
   ++ lib.optionals rinPrivateConfigExists [
     "${privateConfigRoot}/machines/rin/clawde-agents"
   ]
-    ++ lib.optionals rinPrivateConfigExists (
-      builtins.filter (lib.hasSuffix ".nix") (
-        lib.filesystem.listFilesRecursive (privateConfigRoot + "/machines/rin/claude")
-      )
+  ++ lib.optionals rinPrivateConfigExists (
+    builtins.filter (lib.hasSuffix ".nix") (
+      lib.filesystem.listFilesRecursive (privateConfigRoot + "/machines/rin/claude")
     )
+  )
   ++ lib.optional (builtins.pathExists ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix) ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix;
 
   custom.cockpitSessionBridge = {
