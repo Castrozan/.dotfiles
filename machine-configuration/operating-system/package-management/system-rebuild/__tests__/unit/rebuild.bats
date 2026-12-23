@@ -153,26 +153,25 @@ readonly BACKEND_CONTRACT=(
 	git config --global user.name t
 	git config --global init.defaultBranch main
 	git config --global protocol.file.allow always
-	DOTFILES_DIRECTORY="$BATS_TEST_TMPDIR/checkout"
-	git init -q "$DOTFILES_DIRECTORY"
-	local name upstream
+	local checkout="$BATS_TEST_TMPDIR/.dotfiles" name upstream
+	git init -q "$checkout"
 	for name in diverging following; do
 		upstream="$BATS_TEST_TMPDIR/$name-upstream"
 		git init -q "$upstream"
 		git -C "$upstream" commit -q --allow-empty -m first
-		git -C "$DOTFILES_DIRECTORY" submodule --quiet add "$upstream" "$name"
+		git -C "$checkout" submodule --quiet add "$upstream" "$name"
 		git -C "$upstream" commit -q --allow-empty -m second
-		git -C "$DOTFILES_DIRECTORY" update-index --cacheinfo "160000,$(git -C "$upstream" rev-parse HEAD),$name"
+		git -C "$checkout" update-index --cacheinfo "160000,$(git -C "$upstream" rev-parse HEAD),$name"
 	done
-	git -C "$DOTFILES_DIRECTORY/diverging" commit -q --allow-empty -m unpinned
+	git -C "$checkout/diverging" commit -q --allow-empty -m unpinned
 
-	run initialize_git_submodules
+	run env HOME="$BATS_TEST_TMPDIR" bash -c 'source "$1" && initialize_git_submodules' _ "$SCRIPT_UNDER_TEST"
 
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"diverging was left where it is"* ]]
-	[ "$(git -C "$DOTFILES_DIRECTORY/diverging" log -1 --format='%s %D')" = "unpinned HEAD -> main" ]
-	[ "$(git -C "$DOTFILES_DIRECTORY/following" log -1 --format=%s main)" = "second" ]
-	[ "$(git -C "$DOTFILES_DIRECTORY/following" branch --show-current)" = "main" ]
+	[ "$(git -C "$checkout/diverging" log -1 --format='%s %D')" = "unpinned HEAD -> main" ]
+	[ "$(git -C "$checkout/following" log -1 --format=%s main)" = "second" ]
+	[ "$(git -C "$checkout/following" branch --show-current)" = "main" ]
 }
 
 @test "a desktop refresh that fails does not fail a switch that already landed" {
