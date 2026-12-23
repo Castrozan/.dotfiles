@@ -22,7 +22,7 @@ let
     lib.hasInfix applicationFocusVariableName hammerspoonApplicationFocusModuleContent
   ) applicationFocusVariableNames;
 
-  browserSummonRules = import ../rules/browser-summon-rules.nix;
+  browserSummonRules = import ../rules/browser-summon-rules.nix { userBinPath = "/test/bin"; };
 
   hammerspoonInitModuleContent = builtins.readFile hammerspoonFiles.".hammerspoon/init.lua".source;
 

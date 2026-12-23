@@ -24,7 +24,10 @@ let
 
   chromePersonalProfileLauncherPackage = pkgs.writeShellScriptBin "summon-chrome-personal-profile" chromePersonalProfileLauncherScript;
 
+  workModePackage = pkgs.writeShellScriptBin "work-mode" (builtins.readFile ./scripts/work-mode.sh);
+
   chromeWorkProfileLauncherScript = ''
+    ${workModePackage}/bin/work-mode require || exit 1
     exec ${chromeGlobalLauncherPackage}/bin/summon-chrome-global \
       --profile-directory="${workChromeProfileDirectoryName}" \
       "$@"
@@ -43,5 +46,6 @@ in
     chromeGlobalLauncherPackage
     chromePersonalProfileLauncherPackage
     chromeWorkProfileLauncherPackage
+    workModePackage
     ;
 }

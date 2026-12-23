@@ -69,6 +69,7 @@ in
       chromeGlobalLauncher.chromeGlobalLauncherPackage
       chromeGlobalLauncher.chromePersonalProfileLauncherPackage
       chromeGlobalLauncher.chromeWorkProfileLauncherPackage
+      chromeGlobalLauncher.workModePackage
     ];
 
     activation = {

@@ -1,30 +1,33 @@
+{ userBinPath }:
 let
   hammerspoonCommandLineBinaryPath = "/opt/homebrew/bin/hs";
 
-  makeSummonViaHammerspoonGlobalFunctionManipulator = letter: hammerspoonGlobalFunctionName: {
+  makeHammerspoonGlobalFunctionCommand =
+    hammerspoonGlobalFunctionName:
+    "${hammerspoonCommandLineBinaryPath} -c \"${hammerspoonGlobalFunctionName}()\"";
+
+  makeSummonManipulator = letter: shellCommand: {
     type = "basic";
     from = {
       key_code = letter;
       modifiers.mandatory = [ "command" ];
     };
-    to = [
-      {
-        shell_command = "${hammerspoonCommandLineBinaryPath} -c \"${hammerspoonGlobalFunctionName}()\"";
-      }
-    ];
+    to = [ { shell_command = shellCommand; } ];
   };
 in
 [
   {
     description = "Cmd+B summons the personal Google Chrome profile to the current workspace via Hammerspoon";
     manipulators = [
-      (makeSummonViaHammerspoonGlobalFunctionManipulator "b" "summonPersonalChromeToCurrentWorkspace")
+      (makeSummonManipulator "b" (
+        makeHammerspoonGlobalFunctionCommand "summonPersonalChromeToCurrentWorkspace"
+      ))
     ];
   }
   {
-    description = "Cmd+C summons the work Google Chrome profile to the current workspace via Hammerspoon";
+    description = "Cmd+C summons the work Google Chrome profile to the current workspace via Hammerspoon while work mode is on";
     manipulators = [
-      (makeSummonViaHammerspoonGlobalFunctionManipulator "c" "summonWorkChromeToCurrentWorkspace")
+      (makeSummonManipulator "c" "${userBinPath}/work-mode require && ${makeHammerspoonGlobalFunctionCommand "summonWorkChromeToCurrentWorkspace"}")
     ];
   }
 ]
