@@ -30,9 +30,9 @@ in
     ];
   }
   {
-    description = "Cmd+C summons the work Google Chrome profile to the current workspace via Hammerspoon while work mode is on";
+    description = "Cmd+C summons the work Google Chrome profile to the current workspace via Hammerspoon";
     manipulators = [
-      (makeSummonManipulator "c" "${userBinPath}/work-mode require && ${makeHammerspoonGlobalFunctionCommand "summonWorkChromeToCurrentWorkspace"}")
+      (makeSummonManipulator "c" "${requireWorkMode}${makeHammerspoonGlobalFunctionCommand "summonWorkChromeToCurrentWorkspace"}")
     ];
   }
 ]
