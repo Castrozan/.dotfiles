@@ -64,13 +64,15 @@ let
       sentinelBasename;
 in
 {
+  imports = [ ./work-mode-option-home-manager.nix ];
+
   home = {
     packages = [
       chromeGlobalLauncher.chromeGlobalLauncherPackage
       chromeGlobalLauncher.chromePersonalProfileLauncherPackage
       chromeGlobalLauncher.chromeWorkProfileLauncherPackage
-      chromeGlobalLauncher.workModePackage
-    ];
+    ]
+    ++ pkgs.lib.optional config.custom.workMode.enable chromeGlobalLauncher.workModePackage;
 
     activation = {
       mergeChromeGlobalProfilePreferences =
