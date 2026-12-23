@@ -54,17 +54,29 @@ def serve_here(github, run_id, attempt, state_directory):
     return github.run(run_id)
 
 
+def finish_try(github, run_id, attempt, state_directory):
+    if attempt <= HOSTED_TRIES:
+        return wait_for_result(github, run_id, attempt)
+    return serve_here(github, run_id, attempt, state_directory)
+
+
+def start_next_try(github, run):
+    attempt = run["run_attempt"] + 1
+    print(f"Try {attempt - 1}: {run['conclusion']}. Starting try {attempt}.")
+    github.retry_failed_jobs(run["id"])
+    return attempt
+
+
 def unblock(github, run_id, state_directory):
-    refuse_outside_main(github.run(run_id))
-    run = wait_for_result(github, run_id, 1)
-    while run["conclusion"] != "success" and run["run_attempt"] <= HOSTED_TRIES:
-        attempt = run["run_attempt"] + 1
-        print(f"Try {attempt - 1}: {run['conclusion']}. Starting try {attempt}.")
-        github.retry_failed_jobs(run_id)
-        if attempt <= HOSTED_TRIES:
-            run = wait_for_result(github, run_id, attempt)
-        else:
-            run = serve_here(github, run_id, attempt, state_directory)
+    run = github.run(run_id)
+    refuse_outside_main(run)
+    served_here = False
+    while run["conclusion"] != "success" and not served_here:
+        attempt = run["run_attempt"]
+        if run["status"] == "completed":
+            attempt = start_next_try(github, run)
+        run = finish_try(github, run_id, attempt, state_directory)
+        served_here = attempt > HOSTED_TRIES
     print(f"Try {run['run_attempt']}: {run['conclusion']}. {run['html_url']}")
     return run["conclusion"] == "success"
 
