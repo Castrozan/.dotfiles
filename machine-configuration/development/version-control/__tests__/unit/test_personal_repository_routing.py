@@ -31,7 +31,7 @@ REPOSITORY_URLS = [
 REPOSITORY_URLS += [
     (source, source, source)
     for source in (
-        "git@gitlab.betha.cloud:team/project.git",
+        "git@gitlab.client.example:team/project.git",
         "git@gitlab.com:another-owner/project.git",
     )
 ]
