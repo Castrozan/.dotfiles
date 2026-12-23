@@ -107,20 +107,18 @@ def recorded_message(message_file: str) -> str:
     return re.sub(r"^#.*$", "", kept_draft, flags=re.MULTILINE)
 
 
-def commit_violations(message_file: str) -> Iterator[str]:
+def commit_violations(message_file: str) -> list[str]:
     remote_urls = remote_urls_by_name(os.curdir).values()
-    if not any(map(is_personal_remote, remote_urls)):
-        return
-    draft = SignedRecord(
-        "this commit",
-        configured_identity("AUTHOR"),
-        configured_identity("COMMITTER"),
-        recorded_message(message_file),
-    )
-    yield from identity_violations([draft])
+    message = recorded_message(message_file)
+    violations = []
+    if any(map(is_personal_remote, remote_urls)):
+        signatures = map(configured_identity, ("AUTHOR", "COMMITTER"))
+        violations += identity_violations(
+            [SignedRecord("this commit", *signatures, message)]
+        )
     if any(map(is_public_personal_remote, remote_urls)):
-        yield from word_violations([("commit message", draft.message)])
-        yield from word_violations(staged_texts())
+        violations += word_violations([("commit message", message), *staged_texts()])
+    return violations
 
 
 def report(violations: list[str]) -> int:
@@ -138,7 +136,7 @@ def report(violations: list[str]) -> int:
 def main(hook_name: str, *hook_arguments: str) -> int:
     try:
         if hook_name == "commit-msg":
-            return report(list(commit_violations(*hook_arguments)))
+            return report(commit_violations(*hook_arguments))
         return report(list(push_violations(*hook_arguments, sys.stdin)))
     except (OSError, subprocess.SubprocessError) as error:
         details = getattr(error, "stderr", None) or ""
