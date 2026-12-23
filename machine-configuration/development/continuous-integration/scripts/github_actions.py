@@ -27,6 +27,11 @@ class GitHubActions:
     def jobs(self, run_id):
         return self.request(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"]
 
+    def newest_push_to_main(self, workflow_id):
+        newest = "branch=main&event=push&per_page=1"
+        runs = self.request(f"actions/workflows/{workflow_id}/runs?{newest}")
+        return runs["workflow_runs"][0]
+
     def retry_failed_jobs(self, run_id):
         self.request(f"actions/runs/{run_id}/rerun-failed-jobs", "POST")
 

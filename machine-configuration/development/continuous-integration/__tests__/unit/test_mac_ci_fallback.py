@@ -12,11 +12,13 @@ class GitHubWithoutMacs:
         self.branch = branch
         self.succeeds_on = succeeds_on
         self.waiting_here = 0
+        self.newest_run = 7
 
     def run(self, run_id):
         finished = "success" if self.attempt == self.succeeds_on else "failure"
         return {
             "id": run_id,
+            "workflow_id": 1,
             "event": self.event,
             "head_branch": self.branch,
             "run_attempt": self.attempt,
@@ -24,6 +26,9 @@ class GitHubWithoutMacs:
             "conclusion": None if self.waiting_here else finished,
             "html_url": "https://example.invalid/run",
         }
+
+    def newest_push_to_main(self, workflow_id):
+        return self.run(self.newest_run)
 
     def jobs(self, run_id):
         return [{"status": "queued", "labels": [f"main-fallback-{run_id}"]}]
@@ -86,6 +91,14 @@ def test_a_run_that_already_failed_four_tries_gets_one_more_here(
     github.attempt = 4
     assert mac_ci_fallback.unblock(github, 7, tmp_path)
     assert jobs_taken_here == [5, 5]
+
+
+def test_a_run_replaced_by_a_newer_push_is_never_retried(tmp_path):
+    github = GitHubWithoutMacs()
+    github.newest_run = 8
+    with pytest.raises(SystemExit, match="would cancel the newer push"):
+        mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert github.attempt == 1
 
 
 @pytest.mark.parametrize(

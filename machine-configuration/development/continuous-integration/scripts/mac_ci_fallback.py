@@ -23,6 +23,15 @@ def refuse_outside_main(run):
         )
 
 
+def refuse_replaced_run(github, run):
+    newest = github.newest_push_to_main(run["workflow_id"])
+    if newest["id"] != run["id"]:
+        raise SystemExit(
+            f"Retrying run {run['id']} would cancel the newer push to main; "
+            f"use {newest['html_url']} instead."
+        )
+
+
 def wait_for_result(github, run_id, attempt):
     while True:
         run = github.run(run_id)
@@ -61,6 +70,7 @@ def finish_try(github, run_id, attempt, state_directory):
 
 
 def start_next_try(github, run):
+    refuse_replaced_run(github, run)
     attempt = run["run_attempt"] + 1
     print(f"Try {attempt - 1}: {run['conclusion']}. Starting try {attempt}.")
     github.retry_failed_jobs(run["id"])
