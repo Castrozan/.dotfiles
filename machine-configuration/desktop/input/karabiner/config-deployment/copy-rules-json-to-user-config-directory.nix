@@ -23,6 +23,8 @@ let
   );
 in
 {
+  imports = [ ../../../../browsers/chrome/work-mode-option-home-manager.nix ];
+
   home.activation.copyKarabinerRulesJsonToUserConfigDirectory =
     config.lib.dag.entryAfter [ "writeBoundary" ]
       ''
