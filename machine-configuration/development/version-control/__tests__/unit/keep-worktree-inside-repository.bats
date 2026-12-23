@@ -60,4 +60,10 @@ teardown() {
 	git -C "$repository" checkout -q topic
 	git clone -q "$repository" "$sandbox/clone"
 	[ "$(git -C "$repository" worktree list --porcelain | grep -c '^worktree ')" -eq 7 ]
+	git -C "$repository" -c protocol.file.allow=always submodule --quiet add "$sandbox/clone" nested
+	git -C "$repository/nested" worktree add -q --detach .worktrees/kept
+	[ -e "$repository/nested/.worktrees/kept/.git" ]
+	run git -C "$repository/nested" worktree add -q --detach ../beside-nested
+	[ "$status" -ne 0 ]
+	[ ! -e "$repository/beside-nested" ]
 }
