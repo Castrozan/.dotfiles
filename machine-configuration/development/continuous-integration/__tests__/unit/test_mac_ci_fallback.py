@@ -14,14 +14,14 @@ class GitHubWithoutMacs:
         self.waiting_here = 0
 
     def run(self, run_id):
-        succeeded = self.attempt == self.succeeds_on
+        finished = "success" if self.attempt == self.succeeds_on else "failure"
         return {
             "id": run_id,
             "event": self.event,
             "head_branch": self.branch,
             "run_attempt": self.attempt,
             "status": "queued" if self.waiting_here else "completed",
-            "conclusion": "success" if succeeded else "failure",
+            "conclusion": None if self.waiting_here else finished,
             "html_url": "https://example.invalid/run",
         }
 
