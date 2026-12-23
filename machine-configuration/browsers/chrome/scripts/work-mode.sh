@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 workModeStateFile="$HOME/.local/state/work-mode/enabled"
 
 case "${1:-status}" in
