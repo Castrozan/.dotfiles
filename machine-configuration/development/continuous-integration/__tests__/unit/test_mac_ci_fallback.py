@@ -1,0 +1,81 @@
+import mac_ci_fallback
+import pytest
+import single_job_runner
+
+
+class GitHubWithoutMacs:
+    repository = "owner/project"
+
+    def __init__(self, event="push", branch="main", succeeds_on=None):
+        self.attempt = 1
+        self.event = event
+        self.branch = branch
+        self.succeeds_on = succeeds_on
+        self.waiting_here = 0
+
+    def run(self, run_id):
+        succeeded = self.attempt == self.succeeds_on
+        return {
+            "id": run_id,
+            "event": self.event,
+            "head_branch": self.branch,
+            "run_attempt": self.attempt,
+            "status": "queued" if self.waiting_here else "completed",
+            "conclusion": "success" if succeeded else "failure",
+            "html_url": "https://example.invalid/run",
+        }
+
+    def jobs(self, run_id):
+        return [{"status": "queued", "labels": [f"main-fallback-{run_id}"]}]
+
+    def retry_failed_jobs(self, run_id):
+        self.attempt += 1
+        if self.attempt == 4:
+            self.waiting_here = 2
+
+
+@pytest.fixture
+def jobs_taken_here(monkeypatch):
+    attempts = []
+
+    def take_one_job(github, *_):
+        attempts.append(github.attempt)
+        github.waiting_here -= 1
+
+    monkeypatch.setattr(single_job_runner, "take_one_job", take_one_job)
+    return attempts
+
+
+def test_this_machine_takes_every_waiting_job_only_from_the_fourth_try(
+    jobs_taken_here, tmp_path
+):
+    github = GitHubWithoutMacs(succeeds_on=4)
+    assert mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert jobs_taken_here == [4, 4]
+
+
+def test_a_retry_that_passes_on_github_never_reaches_this_machine(
+    jobs_taken_here, tmp_path
+):
+    github = GitHubWithoutMacs(succeeds_on=3)
+    assert mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert github.attempt == 3
+    assert jobs_taken_here == []
+
+
+def test_a_failure_here_is_reported_and_not_retried(jobs_taken_here, tmp_path):
+    github = GitHubWithoutMacs()
+    assert not mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert github.attempt == 4
+
+
+@pytest.mark.parametrize(
+    ("event", "branch"), [("pull_request", "main"), ("push", "feature")]
+)
+def test_anything_but_a_push_to_main_is_refused_before_any_retry(
+    event, branch, tmp_path
+):
+    github = GitHubWithoutMacs(event=event, branch=branch)
+    with pytest.raises(SystemExit, match="only serves pushes to main"):
+        mac_ci_fallback.unblock(github, 7, tmp_path)
+    assert github.attempt == 1
