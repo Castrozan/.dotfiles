@@ -1,6 +1,11 @@
-{ userBinPath }:
+{
+  userBinPath,
+  workModeIsEnabled ? false,
+}:
 let
   hammerspoonCommandLineBinaryPath = "/opt/homebrew/bin/hs";
+
+  requireWorkMode = if workModeIsEnabled then "${userBinPath}/work-mode require && " else "";
 
   makeHammerspoonGlobalFunctionCommand =
     hammerspoonGlobalFunctionName:
