@@ -9,6 +9,8 @@ let
     inherit pkgs latest hostname;
   };
 
+  grokBotForMachine = pkgs.callPackage ../../applications/grok-bot/package.nix { };
+
   hyprlandPythonLibraryPath = ./scripts/lib;
 
   mkHyprlandPythonScript = name: file: mkHyprlandPythonScriptWithDeps name file [ ];
@@ -53,6 +55,10 @@ in
     (mkHyprlandPythonScriptWithDeps "hypr-summon-chrome-global"
       ./scripts/launchers/summon_chrome_global.py
       [ chromeForMachine ]
+    )
+    (mkHyprlandPythonScriptWithDeps "hypr-summon-grok-bot"
+      ./scripts/launchers/summon_grok_bot.py
+      [ grokBotForMachine ]
     )
     (mkHyprlandPythonScriptWithDeps "brightness" ./scripts/hardware/brightness.py [
       pkgs.brightnessctl

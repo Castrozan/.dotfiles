@@ -144,4 +144,19 @@ in
         !(builtins.elem "xdg-desktop-portal.service" chiseSystem.home-manager.users.zanoni.systemd.user.services.xdg-desktop-portal-hyprland.Unit.After)
       )
       "xdg-desktop-portal D-Bus-activates the Hyprland backend while it is still starting. Ordering the backend After the frontend queues that activation behind the frontend's own start job, so every backend interface times out at 25 seconds, the frontend hangs for minutes and the Hyprland portal never starts when graphical-session.target pulls both at login";
+
+  domain-hyprland-super-g-summons-grok-bot =
+    let
+      bindingsConf = builtins.readFile ../program-configuration/conf.d/bindings.conf;
+      hasSummonGrokBotPackage = lib.any (
+        package: (lib.getName package) == "hypr-summon-grok-bot"
+      ) commandPackagesConfiguration.home.packages;
+    in
+    mkEvalCheck "domain-hyprland-super-g-summons-grok-bot"
+      (
+        hasSummonGrokBotPackage
+        && lib.hasInfix "bindd = SUPER, G, Summon Grok Bot, exec, hypr-summon-grok-bot" bindingsConf
+        && !(lib.hasInfix "bindd = CTRL, G, Grok Bot" bindingsConf)
+      )
+      "Super+G on Linux must summon Grok Bot to the active workspace via hypr-summon-grok-bot (matching Chrome's summon behavior), without a spurious Ctrl+G binding";
 }

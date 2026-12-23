@@ -35,4 +35,12 @@ in
       (makeSummonManipulator "c" "${requireWorkMode}${makeHammerspoonGlobalFunctionCommand "summonWorkChromeToCurrentWorkspace"}")
     ];
   }
+  {
+    description = "Cmd+G summons Grok Bot to the current workspace via Hammerspoon";
+    manipulators = [
+      (makeSummonManipulator "g" (
+        makeHammerspoonGlobalFunctionCommand "summonGrokBotToCurrentWorkspace"
+      ))
+    ];
+  }
 ]
