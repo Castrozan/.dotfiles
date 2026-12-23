@@ -28,9 +28,13 @@ in
   ]
   ++ lib.optional (builtins.pathExists ../../../private-configuration/machines/kira/cloudflare-tunnel-connector.nix) ../../../private-configuration/machines/kira/cloudflare-tunnel-connector.nix;
 
-  custom.cockpitSessionBridge = {
-    enable = true;
-    tmuxEnumerationSocket = "";
-    tmuxMutationSocket = "";
+  custom = {
+    workMode.enable = true;
+
+    cockpitSessionBridge = {
+      enable = true;
+      tmuxEnumerationSocket = "";
+      tmuxMutationSocket = "";
+    };
   };
 }
