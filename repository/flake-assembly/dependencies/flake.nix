@@ -123,7 +123,7 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    orchestrator.url = "git+ssh://git@github.com/Castrozan/orchestrator?rev=38b9f7f902df3f799858494c477d562e22eebc17";
+    orchestrator.url = "github:Castrozan/orchestrator/38b9f7f902df3f799858494c477d562e22eebc17";
     orchestrator.inputs.nixpkgs.follows = "nixpkgs";
 
     devenv.url = "github:cachix/devenv/v2.2.1";
