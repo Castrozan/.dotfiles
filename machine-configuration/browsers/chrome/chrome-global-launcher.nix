@@ -29,9 +29,12 @@ let
 
   workModePackage = pkgs.writeShellScriptBin "work-mode" (builtins.readFile ./scripts/work-mode.sh);
 
-  chromeWorkProfileLauncherScript = ''
+  requireWorkMode = pkgs.lib.optionalString workModeIsEnabled ''
     ${workModePackage}/bin/work-mode require || exit 1
-    exec ${chromeGlobalLauncherPackage}/bin/summon-chrome-global \
+  '';
+
+  chromeWorkProfileLauncherScript = ''
+    ${requireWorkMode}exec ${chromeGlobalLauncherPackage}/bin/summon-chrome-global \
       --profile-directory="${workChromeProfileDirectoryName}" \
       "$@"
   '';
