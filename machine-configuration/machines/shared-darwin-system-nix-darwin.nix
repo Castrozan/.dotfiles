@@ -31,6 +31,7 @@
     ../../repository/verification/tooling/python-interpreter-nix-darwin.nix
     ../desktop/input/karabiner/karabiner-nix-darwin.nix
     ../terminal/workspace-manager/rex/rex-nix-darwin.nix
+    ../terminal/workspace-manager/rex/live-settings-workaround/rex-live-settings-workaround-nix-darwin.nix
   ];
   users.users.${username} = {
     name = username;
