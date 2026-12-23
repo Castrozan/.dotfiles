@@ -1,6 +1,8 @@
 [submodule "private-configuration"]
 	path = private-configuration
 	url = git@github.com:Castrozan/dotfiles-private.git
+	update = merge
 [submodule "agent-harness"]
 	path = agent-harness
 	url = https://github.com/Castrozan/agent-harness.git
+	update = merge
