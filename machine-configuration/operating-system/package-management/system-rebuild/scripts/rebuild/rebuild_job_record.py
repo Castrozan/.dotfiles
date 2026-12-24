@@ -70,6 +70,31 @@ def write_job(job: RebuildJob) -> None:
     pending_path.replace(record_path)
 
 
+@contextmanager
+def exclusive_job_record() -> Iterator[None]:
+    state_directory().mkdir(parents=True, exist_ok=True)
+    with open(state_directory() / JOB_LOCK_NAME, "w") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def request_another_build(arguments: list[str]) -> None:
+    (state_directory() / REQUESTED_BUILD_NAME).write_text(json.dumps(arguments))
+
+
+def take_requested_build() -> list[str] | None:
+    request_path = state_directory() / REQUESTED_BUILD_NAME
+    try:
+        arguments = json.loads(request_path.read_text())
+    except FileNotFoundError:
+        return None
+    request_path.unlink()
+    return arguments
+
+
 def describe(job: RebuildJob) -> str:
     if job.is_running():
         return f"running for {job.elapsed_seconds()}s, pid {job.supervisor_process_id}"
