@@ -101,6 +101,43 @@ def test_a_run_replaced_by_a_newer_push_is_never_retried(tmp_path):
     assert github.attempt == 1
 
 
+class GitHubWithOneBlockedJob(GitHubWithoutMacs):
+    def __init__(self, conclusion, never_got_a_machine):
+        super().__init__(succeeds_on=4)
+        self.job_conclusion = conclusion
+        self.no_machine = never_got_a_machine
+
+    def newest_pushes_to_main(self):
+        return [self.run(self.newest_run)]
+
+    def jobs(self, run_id):
+        return [{**super().jobs(run_id)[0], "conclusion": self.job_conclusion}]
+
+    def never_got_a_machine(self, job):
+        return self.no_machine
+
+
+def test_a_run_no_machine_took_moves_one_try_per_visit_and_ends_here(
+    jobs_taken_here, tmp_path
+):
+    github = GitHubWithOneBlockedJob("cancelled", never_got_a_machine=True)
+    tries = []
+    for _ in range(4):
+        mac_ci_fallback.attend_main(github, tmp_path)
+        tries.append(github.attempt)
+    assert tries == [2, 3, 4, 4]
+    assert jobs_taken_here == [4, 4]
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled"])
+def test_a_real_failure_or_a_cancelled_job_is_left_alone(
+    conclusion, jobs_taken_here, tmp_path
+):
+    github = GitHubWithOneBlockedJob(conclusion, never_got_a_machine=False)
+    mac_ci_fallback.attend_main(github, tmp_path)
+    assert github.attempt == 1
+
+
 @pytest.mark.parametrize(
     ("event", "branch"), [("pull_request", "main"), ("push", "feature")]
 )
