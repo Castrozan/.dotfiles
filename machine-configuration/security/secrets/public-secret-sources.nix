@@ -55,4 +55,5 @@ in
   (secret "credentials/bitwarden-master-password" ../../../secrets/credentials/bitwarden/bitwarden-master-password.age)
   (secret "infrastructure/kira-session-connector-credentials" ../../../secrets/infrastructure/kira-session-connector-credentials.age)
   (secret "infrastructure/rin-session-connector-credentials" ../../../secrets/infrastructure/rin-session-connector-credentials.age)
+  (secret "infrastructure/mac-ci-fallback-webhook-secret" ../../../secrets/infrastructure/mac-ci-fallback-webhook-secret.age)
 ]
