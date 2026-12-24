@@ -107,9 +107,6 @@ class GitHubWithOneBlockedJob(GitHubWithoutMacs):
         self.job_conclusion = conclusion
         self.no_machine = never_got_a_machine
 
-    def newest_pushes_to_main(self):
-        return [self.run(self.newest_run)]
-
     def jobs(self, run_id):
         return [{**super().jobs(run_id)[0], "conclusion": self.job_conclusion}]
 
@@ -117,16 +114,26 @@ class GitHubWithOneBlockedJob(GitHubWithoutMacs):
         return self.no_machine
 
 
-def test_a_run_no_machine_took_moves_one_try_per_visit_and_ends_here(
-    jobs_taken_here, tmp_path
+@pytest.mark.parametrize(
+    ("plugged_in", "expected_tries", "expected_jobs_here"),
+    [(True, [2, 3, 4, 4], [4, 4]), (False, [2, 3, 3, 3], [])],
+)
+def test_a_run_no_machine_took_moves_one_try_per_event_and_ends_here_on_power(
+    plugged_in,
+    expected_tries,
+    expected_jobs_here,
+    jobs_taken_here,
+    monkeypatch,
+    tmp_path,
 ):
+    monkeypatch.setattr(mac_ci_fallback, "this_mac_is_plugged_in", lambda: plugged_in)
     github = GitHubWithOneBlockedJob("cancelled", never_got_a_machine=True)
     tries = []
     for _ in range(4):
-        mac_ci_fallback.attend_main(github, tmp_path)
+        mac_ci_fallback.advance(github, 7, tmp_path)
         tries.append(github.attempt)
-    assert tries == [2, 3, 4, 4]
-    assert jobs_taken_here == [4, 4]
+    assert tries == expected_tries
+    assert jobs_taken_here == expected_jobs_here
 
 
 @pytest.mark.parametrize("conclusion", ["failure", "cancelled"])
@@ -134,7 +141,7 @@ def test_a_real_failure_or_a_cancelled_job_is_left_alone(
     conclusion, jobs_taken_here, tmp_path
 ):
     github = GitHubWithOneBlockedJob(conclusion, never_got_a_machine=False)
-    mac_ci_fallback.attend_main(github, tmp_path)
+    mac_ci_fallback.advance(github, 7, tmp_path)
     assert github.attempt == 1
 
 
