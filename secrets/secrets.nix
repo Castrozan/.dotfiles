@@ -88,4 +88,5 @@ in
   "infrastructure/kira-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/rin-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/lucaszanoni-web-production-github-secrets.age".publicKeys = all_keys;
+  "infrastructure/mac-ci-fallback-webhook-secret.age".publicKeys = all_keys;
 }
