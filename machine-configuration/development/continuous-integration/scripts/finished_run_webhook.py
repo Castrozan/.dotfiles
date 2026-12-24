@@ -75,7 +75,7 @@ def main():
         mac_ci_fallback.advance(
             GitHubActions(mac_ci_fallback.REPOSITORY),
             run_id,
-            mac_ci_fallback.state_directory(),
+            mac_ci_fallback.default_state_directory(),
         )
 
 
