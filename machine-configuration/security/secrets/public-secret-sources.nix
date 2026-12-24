@@ -1,7 +1,20 @@
 let
   secret = name: file: { inherit name file; };
+  botIdentitiesNeverDelete = import ../../../secrets/bot-identities-never-delete.nix;
+  neverDeletedBotToken =
+    platform: botName:
+    let
+      tokenName = "${platform}-bot-token-${botName}";
+      tokenFile = ../../../secrets/bot-tokens + "/${platform}/${tokenName}.age";
+    in
+    if builtins.pathExists tokenFile then
+      secret "bot-tokens/${tokenName}" tokenFile
+    else
+      throw "secrets/bot-tokens/${platform}/${tokenName}.age is missing. The ${platform} bot ${botName} is registered under that name and its token outlives any agent that used it, so restore the file from git history.";
 in
-[
+map (neverDeletedBotToken "discord") botIdentitiesNeverDelete.discord
+++ map (neverDeletedBotToken "telegram") botIdentitiesNeverDelete.telegram
+++ [
   (secret "credentials/glab-token" ../../../secrets/credentials/glab-token.age)
   (secret "credentials/gitlab-com-token" ../../../secrets/credentials/gitlab-com-token.age)
   (secret "credentials/github-com-token" ../../../secrets/credentials/github-com-token.age)
