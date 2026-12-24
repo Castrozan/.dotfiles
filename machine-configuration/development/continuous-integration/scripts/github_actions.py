@@ -3,6 +3,7 @@ import subprocess
 
 RUNNER_GROUP_OF_PERSONAL_REPOSITORIES = 1
 REQUEST_TIMEOUT_SECONDS = 60
+NO_MACHINE_CAME = "was not acquired by Runner"
 
 
 class GitHubActions:
