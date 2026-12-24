@@ -159,8 +159,9 @@ tier skipped proved nothing and fails.
 `--perf` also runs `agent-harness/quality/evaluations/scripts/measure_hook_speed.py`, the
 command behind the `agent_speed/hooks_stay_fast` eval case. It times the checkout's hook
 dispatchers through the deployed launcher and fails when one costs more empty hooks than
-its ceiling. The ceilings are ratios, so any host can run it. A gain lowers the ceiling in
-the same change; growth is cut before a ceiling rises.
+its ceiling. The ceilings are ratios, so any host can run it, and each hook counts by its
+fastest run, because other work on the host only adds time. A gain lowers the ceiling in the
+same change; growth is cut before a ceiling rises.
 
 `benchmark-desktop` is packaged on Linux only, so on darwin the `dotfiles-perf`
 subcommands that delegate to it report the command as unavailable rather than
