@@ -34,6 +34,17 @@ class GitHubActions:
         runs = self.request(f"actions/workflows/{workflow_id}/runs?{newest}")
         return runs["workflow_runs"][0]
 
+    def newest_pushes_to_main(self):
+        pushes = "branch=main&event=push&per_page=50"
+        newest = {}
+        for run in self.request(f"actions/runs?{pushes}")["workflow_runs"]:
+            newest.setdefault(run["workflow_id"], run)
+        return list(newest.values())
+
+    def never_got_a_machine(self, job):
+        annotations = self.request(f"check-runs/{job['id']}/annotations")
+        return any(NO_MACHINE_CAME in note["message"] for note in annotations)
+
     def retry_failed_jobs(self, run_id):
         self.request(f"actions/runs/{run_id}/rerun-failed-jobs", "POST")
 
