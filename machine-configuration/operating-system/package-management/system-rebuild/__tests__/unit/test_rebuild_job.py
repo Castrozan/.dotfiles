@@ -34,7 +34,7 @@ def job_control(environment, *arguments):
     )
 
 
-def test_start_returns_at_once_and_wait_reports_the_rebuild_exit_status(
+def test_start_during_a_rebuild_builds_again_before_wait_reports_the_exit_status(
     tmp_path, job_environment
 ):
     release = tmp_path / "release"
@@ -53,9 +53,11 @@ def test_start_returns_at_once_and_wait_reports_the_rebuild_exit_status(
     assert started.returncode == 0
     assert "rebuild status" in started.stdout
     assert "running for" in running.stdout
-    assert second_start.returncode == 75
+    assert second_start.returncode == 0
+    assert "builds again when done" in second_start.stdout
     assert waited.returncode == 4
-    assert "arguments: --foreground boot --flag" in waited.stdout
+    assert "arguments: --foreground boot --flag\n" in waited.stdout
+    assert "arguments: --foreground\n" in waited.stdout
     assert "failed with exit status 4" in finished.stdout
 
 

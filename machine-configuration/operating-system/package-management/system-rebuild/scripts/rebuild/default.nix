@@ -26,6 +26,7 @@ pkgs.runCommand "rebuild" { } ''
   install -m 0755 ${./rebuild} $out/bin/rebuild
   install -m 0644 ${./rebuild_job.py} $out/libexec/rebuild/rebuild_job.py
   install -m 0644 ${./rebuild_job_record.py} $out/libexec/rebuild/rebuild_job_record.py
+  install -m 0644 ${./rebuild_supervisor.py} $out/libexec/rebuild/rebuild_supervisor.py
   install -m 0644 ${./stale_checkout_changes.py} $out/libexec/rebuild/stale_checkout_changes.py
   install -m 0644 ${./backends/nixos} $out/libexec/rebuild/backends/nixos
   install -m 0644 ${./backends/darwin} $out/libexec/rebuild/backends/darwin

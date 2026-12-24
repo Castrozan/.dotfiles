@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+
+from rebuild_job_record import (
+    RebuildJob,
+    exclusive_job_record,
+    job_log_path,
+    take_requested_build,
+    write_job,
+)
+
+REBUILD_TIMEOUT_SECONDS = 4 * 60 * 60
+TIMED_OUT_EXIT_STATUS = 124
+
+
+def run_build(rebuild_executable: str, arguments: list[str]) -> int:
+    try:
+        return subprocess.call(
+            [rebuild_executable, "--foreground", *arguments],
+            timeout=REBUILD_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return TIMED_OUT_EXIT_STATUS
+
+
+def run_every_requested_build(rebuild_executable: str, job: RebuildJob) -> None:
+    arguments: list[str] | None = job.arguments
+    while arguments is not None:
+        exit_status = run_build(rebuild_executable, arguments)
+        with exclusive_job_record():
+            arguments = take_requested_build()
+            if arguments is None:
+                write_job(job.finished_with(exit_status))
+        if arguments is not None:
+            print(
+                "Another rebuild was requested meanwhile; building again.", flush=True
+            )
+
+
+def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) -> None:
+    os.setsid()
+    os.read(record_is_written, 1)
+    os.close(record_is_written)
+    with open(job_log_path(), "wb") as log_file, open(os.devnull, "rb") as no_input:
+        os.dup2(no_input.fileno(), sys.stdin.fileno())
+        os.dup2(log_file.fileno(), sys.stdout.fileno())
+        os.dup2(log_file.fileno(), sys.stderr.fileno())
+    run_every_requested_build(rebuild_executable, job)
+    os._exit(0)
+
+
+def launch_supervisor(rebuild_executable: str, arguments: list[str]) -> int:
+    sys.stdout.flush()
+    record_is_written, record_writer = os.pipe()
+    supervisor_process_id = os.fork()
+    if supervisor_process_id == 0:
+        os.close(record_writer)
+        supervise(
+            rebuild_executable,
+            RebuildJob(os.getpid(), time.time(), arguments),
+            record_is_written,
+        )
+    os.close(record_is_written)
+    write_job(RebuildJob(supervisor_process_id, time.time(), arguments))
+    os.close(record_writer)
+    return supervisor_process_id

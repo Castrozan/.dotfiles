@@ -3,70 +3,41 @@ from __future__ import annotations
 import argparse
 import os
 import signal
-import subprocess
 import sys
 import time
 
 from rebuild_job_record import (
     RebuildJob,
     describe,
+    exclusive_job_record,
     job_log_path,
     read_job,
-    state_directory,
+    request_another_build,
+    take_requested_build,
     write_job,
 )
+from rebuild_supervisor import launch_supervisor
 
 LOG_TAIL_LINE_COUNT = 40
 LIVENESS_POLL_SECONDS = 0.5
 CANCELLED_EXIT_STATUS = 130
 UNRECORDED_EXIT_STATUS = 1
-ALREADY_RUNNING_EXIT_STATUS = 75
 NO_JOB_EXIT_STATUS = 3
 CANCEL_GRACE_SECONDS = 10.0
-REBUILD_TIMEOUT_SECONDS = 4 * 60 * 60
-TIMED_OUT_EXIT_STATUS = 124
-
-
-def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) -> None:
-    os.setsid()
-    os.read(record_is_written, 1)
-    os.close(record_is_written)
-    with open(job_log_path(), "wb") as log_file, open(os.devnull, "rb") as no_input:
-        os.dup2(no_input.fileno(), sys.stdin.fileno())
-        os.dup2(log_file.fileno(), sys.stdout.fileno())
-        os.dup2(log_file.fileno(), sys.stderr.fileno())
-    try:
-        exit_status = subprocess.call(
-            [rebuild_executable, "--foreground", *job.arguments],
-            timeout=REBUILD_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired:
-        exit_status = TIMED_OUT_EXIT_STATUS
-    write_job(job.finished_with(exit_status))
-    os._exit(0)
 
 
 def start(rebuild_executable: str, arguments: list[str]) -> int:
-    running_job = read_job()
-    if running_job is not None and running_job.is_running():
-        print(f"rebuild already {describe(running_job)}; not starting another.")
-        print_inspection_commands()
-        return ALREADY_RUNNING_EXIT_STATUS
-    state_directory().mkdir(parents=True, exist_ok=True)
-    sys.stdout.flush()
-    record_is_written, record_writer = os.pipe()
-    supervisor_process_id = os.fork()
-    if supervisor_process_id == 0:
-        os.close(record_writer)
-        supervise(
-            rebuild_executable,
-            RebuildJob(os.getpid(), time.time(), arguments),
-            record_is_written,
-        )
-    os.close(record_is_written)
-    write_job(RebuildJob(supervisor_process_id, time.time(), arguments))
-    os.close(record_writer)
-    print(f"rebuild started in the background, pid {supervisor_process_id}.")
+    with exclusive_job_record():
+        running_job = read_job()
+        if running_job is not None and running_job.is_running():
+            request_another_build(arguments)
+            print(
+                f"rebuild already {describe(running_job)}; it builds again when done."
+            )
+        else:
+            take_requested_build()
+            supervisor_process_id = launch_supervisor(rebuild_executable, arguments)
+            print(f"rebuild started in the background, pid {supervisor_process_id}.")
     print_inspection_commands()
     return 0
 
@@ -155,7 +126,10 @@ def cancel() -> int:
     if not process_group_ended(job.supervisor_process_id):
         print("rebuild did not stop: part of it runs outside this user's reach.")
         return UNRECORDED_EXIT_STATUS
-    write_job(job.finished_with(CANCELLED_EXIT_STATUS))
+    with exclusive_job_record():
+        if read_job() == job:
+            take_requested_build()
+            write_job(job.finished_with(CANCELLED_EXIT_STATUS))
     print(f"rebuild cancelled after {job.elapsed_seconds()}s.")
     return 0
 
