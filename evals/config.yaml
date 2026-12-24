@@ -59,6 +59,7 @@ limites:
       rebuild_mandate,
       delegation,
       core_rules,
+      agent_speed,
     ]
   categorias_obrigatorias: [skill_routing, instruction_compliance, core_rules]
   execucoes_minimas: 2
