@@ -113,7 +113,7 @@
     qmd.url = "github:tobi/qmd/v2.9.0";
 
     read-it-later = {
-      url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=8f50458a6cd6ac82aad0a8ce1b850edd00b4b64b";
+      url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=eb7acc91d0589de74a83dec89b364f55cbe8ce50";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
