@@ -103,15 +103,15 @@ def this_mac_is_plugged_in():
 def failed_only_for_lack_of_a_machine(github, run):
     if run["status"] != "completed" or run["conclusion"] == "success":
         return False
-    jobs = github.jobs(run["id"])
-    if any(
-        job["conclusion"] == "failure" and not github.never_got_a_machine(job)
-        for job in jobs
-    ):
-        return False
-    return any(
-        job["conclusion"] == "cancelled" and github.never_got_a_machine(job)
-        for job in jobs
+    unfinished = [
+        job
+        for job in github.jobs(run["id"])
+        if job["conclusion"] in ("failure", "cancelled")
+    ]
+    without_a_machine = [job for job in unfinished if github.never_got_a_machine(job)]
+    return bool(without_a_machine) and all(
+        job["conclusion"] == "cancelled" or job in without_a_machine
+        for job in unfinished
     )
 
 
