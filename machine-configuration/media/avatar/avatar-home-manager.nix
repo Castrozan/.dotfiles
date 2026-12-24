@@ -27,6 +27,7 @@ in
       machines = import ../../machines/fleet-machines.nix;
     };
     servantRoster = agentHarness + "/servants/roster.txt";
+    pieces.speechFeatures = "blood";
     focusProvider = if pkgs.stdenv.hostPlatform.isDarwin then "rex" else "herdr";
     focusPackage =
       if pkgs.stdenv.hostPlatform.isDarwin then
