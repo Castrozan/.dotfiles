@@ -26,7 +26,18 @@ _run_desktop_baseline_check() {
 	return "$baselineExitCode"
 }
 
+_run_hook_speed_check() {
+	echo "--- Agent Hook Speed ---"
+	local hookSpeedExitCode=0
+	python3 "$REPO_DIR/agent-harness/quality/evaluations/scripts/measure_hook_speed.py" || hookSpeedExitCode=$?
+	echo ""
+	return "$hookSpeedExitCode"
+}
+
 _run_perf_tier() {
+	local hookSpeedExitCode=0
+	_run_hook_speed_check || hookSpeedExitCode=$?
+
 	echo "--- Desktop Benchmarks ---"
 	if command -v benchmark-desktop &>/dev/null; then
 		benchmark-desktop 3
