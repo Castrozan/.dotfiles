@@ -33,5 +33,20 @@ let
   '';
 in
 {
-  home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin [ mac-ci-fallback ];
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    home.packages = [ mac-ci-fallback ];
+
+    launchd.agents.mac-ci-fallback = {
+      enable = true;
+      config = {
+        Label = "com.dotfiles.mac-ci-fallback";
+        ProgramArguments = [ "${mac-ci-fallback}/bin/mac-ci-fallback" ];
+        RunAtLoad = true;
+        StartInterval = 300;
+        ExitTimeOut = 90;
+        StandardOutPath = "/tmp/mac-ci-fallback.log";
+        StandardErrorPath = "/tmp/mac-ci-fallback.log";
+      };
+    };
+  };
 }
