@@ -38,9 +38,7 @@ in
   {
     description = "Cmd+G summons Grok Bot to the current workspace via Hammerspoon";
     manipulators = [
-      (makeSummonManipulator "g" (
-        makeHammerspoonGlobalFunctionCommand "summonGrokBotToCurrentWorkspace"
-      ))
+      (makeSummonManipulator "g" (makeHammerspoonGlobalFunctionCommand "summonGrokBotToCurrentWorkspace"))
     ];
   }
 ]

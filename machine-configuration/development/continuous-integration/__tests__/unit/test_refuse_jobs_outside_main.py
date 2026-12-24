@@ -19,7 +19,7 @@ MAIN_JOB = {
 
 def worker_exit_code(job):
     worker = [sys.executable, "-c", WORKER, "/bin/bash", "-e", str(GUARD)]
-    return subprocess.run(worker, env=job, check=False).returncode
+    return subprocess.run(worker, env=job, check=False, timeout=30).returncode
 
 
 def test_the_expected_main_job_goes_on():

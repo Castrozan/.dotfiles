@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 if [ "$GITHUB_REPOSITORY" = "$FALLBACK_REPOSITORY" ] &&
 	[ "$GITHUB_RUN_ID" = "$FALLBACK_RUN" ] &&
 	[ "$GITHUB_EVENT_NAME" = push ] &&

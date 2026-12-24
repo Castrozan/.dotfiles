@@ -56,10 +56,9 @@ in
       ./scripts/launchers/summon_chrome_global.py
       [ chromeForMachine ]
     )
-    (mkHyprlandPythonScriptWithDeps "hypr-summon-grok-bot"
-      ./scripts/launchers/summon_grok_bot.py
-      [ grokBotForMachine ]
-    )
+    (mkHyprlandPythonScriptWithDeps "hypr-summon-grok-bot" ./scripts/launchers/summon_grok_bot.py [
+      grokBotForMachine
+    ])
     (mkHyprlandPythonScriptWithDeps "brightness" ./scripts/hardware/brightness.py [
       pkgs.brightnessctl
     ])

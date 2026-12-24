@@ -17,40 +17,24 @@ def _invoke(arguments: list[str]) -> int:
 
 
 class TestDelegation:
-    def test_run_forwards_every_argument_to_the_desktop_benchmark(self):
+    @pytest.mark.parametrize(
+        ("arguments", "delegated_command"),
+        [
+            (["run", "10", "tmux"], ["benchmark-desktop", "10", "tmux"]),
+            (["check"], ["benchmark-desktop", "--compare-latest"]),
+            (["validate"], ["benchmark-desktop", "--check-baseline"]),
+            (["baseline"], ["benchmark-desktop", "--save-baseline"]),
+            (["report"], ["benchmark-desktop", "report"]),
+            (["shell", "20", "fish"], ["benchmark-shell", "20", "fish"]),
+            (["rebuild", "eval"], ["benchmark-rebuild", "eval"]),
+        ],
+    )
+    def test_each_subcommand_delegates_to_its_benchmark(
+        self, arguments, delegated_command
+    ):
         with _delegating() as delegate:
-            _invoke(["run", "10", "tmux"])
-        assert delegate.call_args[0][0] == ["benchmark-desktop", "10", "tmux"]
-
-    def test_check_compares_the_latest_run_against_the_baseline(self):
-        with _delegating() as delegate:
-            _invoke(["check"])
-        assert delegate.call_args[0][0] == ["benchmark-desktop", "--compare-latest"]
-
-    def test_validate_checks_the_tracked_baseline(self):
-        with _delegating() as delegate:
-            _invoke(["validate"])
-        assert delegate.call_args[0][0] == ["benchmark-desktop", "--check-baseline"]
-
-    def test_baseline_saves_a_new_baseline(self):
-        with _delegating() as delegate:
-            _invoke(["baseline"])
-        assert delegate.call_args[0][0] == ["benchmark-desktop", "--save-baseline"]
-
-    def test_report_shows_the_benchmark_history(self):
-        with _delegating() as delegate:
-            _invoke(["report"])
-        assert delegate.call_args[0][0] == ["benchmark-desktop", "report"]
-
-    def test_shell_forwards_every_argument_to_the_shell_benchmark(self):
-        with _delegating() as delegate:
-            _invoke(["shell", "20", "fish"])
-        assert delegate.call_args[0][0] == ["benchmark-shell", "20", "fish"]
-
-    def test_rebuild_forwards_every_argument_to_the_rebuild_benchmark(self):
-        with _delegating() as delegate:
-            _invoke(["rebuild", "eval"])
-        assert delegate.call_args[0][0] == ["benchmark-rebuild", "eval"]
+            _invoke(arguments)
+        assert delegate.call_args[0][0] == delegated_command
 
 
 class TestUnavailableDelegate:

@@ -2,6 +2,7 @@ import json
 import subprocess
 
 RUNNER_GROUP_OF_PERSONAL_REPOSITORIES = 1
+REQUEST_TIMEOUT_SECONDS = 60
 
 
 class GitHubActions:
@@ -18,6 +19,7 @@ class GitHubActions:
             stdout=subprocess.PIPE,
             text=True,
             check=True,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
         return json.loads(answer.stdout) if answer.stdout.strip() else {}
 

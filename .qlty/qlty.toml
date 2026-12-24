@@ -5,6 +5,7 @@ test_patterns = ["**/__tests__/**", "**/conftest.py", "**/*.test.*", "**/*.spec.
 [[ignore]]
 file_patterns = [
   "agent-harness/harnesses/codex/session-title-instructions.md",
+  "agent-harness/harnesses/grok-bots/shared/AGENTS.md",
   "agent-harness/harnesses/claude-code/launch/interactive-tool-usage.md",
   "agent-harness/agent-instructions/skills/development/coding/references/state-machines.md",
   "agent-harness/agent-instructions/skills/workstation/browser/references/opencli.md",
