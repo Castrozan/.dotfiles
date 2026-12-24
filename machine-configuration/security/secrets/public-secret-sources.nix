@@ -1,20 +1,7 @@
 let
   secret = name: file: { inherit name file; };
-  botIdentitiesNeverDelete = import ../../../secrets/bot-identities-never-delete.nix;
-  neverDeletedBotToken =
-    platform: botName:
-    let
-      tokenName = "${platform}-bot-token-${botName}";
-      tokenFile = ../../../secrets/bot-tokens + "/${platform}/${tokenName}.age";
-    in
-    if builtins.pathExists tokenFile then
-      secret "bot-tokens/${tokenName}" tokenFile
-    else
-      throw "secrets/bot-tokens/${platform}/${tokenName}.age is missing. The ${platform} bot ${botName} is registered under that name and its token outlives any agent that used it, so restore the file from git history.";
 in
-map (neverDeletedBotToken "discord") botIdentitiesNeverDelete.discord
-++ map (neverDeletedBotToken "telegram") botIdentitiesNeverDelete.telegram
-++ [
+[
   (secret "credentials/glab-token" ../../../secrets/credentials/glab-token.age)
   (secret "credentials/gitlab-com-token" ../../../secrets/credentials/gitlab-com-token.age)
   (secret "credentials/github-com-token" ../../../secrets/credentials/github-com-token.age)
@@ -36,6 +23,21 @@ map (neverDeletedBotToken "discord") botIdentitiesNeverDelete.discord
   (secret "credentials/x-email" ../../../secrets/credentials/x/x-email.age)
   (secret "credentials/x-password" ../../../secrets/credentials/x/x-password.age)
   (secret "credentials/x-cookies" ../../../secrets/credentials/x/x-cookies.age)
+  (secret "bot-tokens/telegram-bot-token-jarvis" ../../../secrets/bot-tokens/telegram/telegram-bot-token-jarvis.age)
+  (secret "bot-tokens/telegram-bot-token-golden" ../../../secrets/bot-tokens/telegram/telegram-bot-token-golden.age)
+  (secret "bot-tokens/telegram-bot-token-clever" ../../../secrets/bot-tokens/telegram/telegram-bot-token-clever.age)
+  (secret "bot-tokens/telegram-bot-token-robson" ../../../secrets/bot-tokens/telegram/telegram-bot-token-robson.age)
+  (secret "bot-tokens/telegram-bot-token-jenny" ../../../secrets/bot-tokens/telegram/telegram-bot-token-jenny.age)
+  (secret "bot-tokens/telegram-bot-token-monster" ../../../secrets/bot-tokens/telegram/telegram-bot-token-monster.age)
+  (secret "bot-tokens/telegram-bot-token-silver" ../../../secrets/bot-tokens/telegram/telegram-bot-token-silver.age)
+  (secret "bot-tokens/discord-bot-token-jarvis" ../../../secrets/bot-tokens/discord/discord-bot-token-jarvis.age)
+  (secret "bot-tokens/discord-bot-token-golden" ../../../secrets/bot-tokens/discord/discord-bot-token-golden.age)
+  (secret "bot-tokens/discord-bot-token-clever" ../../../secrets/bot-tokens/discord/discord-bot-token-clever.age)
+  (secret "bot-tokens/discord-bot-token-robson" ../../../secrets/bot-tokens/discord/discord-bot-token-robson.age)
+  (secret "bot-tokens/discord-bot-token-jenny" ../../../secrets/bot-tokens/discord/discord-bot-token-jenny.age)
+  (secret "bot-tokens/discord-bot-token-monster" ../../../secrets/bot-tokens/discord/discord-bot-token-monster.age)
+  (secret "bot-tokens/discord-bot-token-silver" ../../../secrets/bot-tokens/discord/discord-bot-token-silver.age)
+  (secret "bot-tokens/discord-bot-token-claude" ../../../secrets/bot-tokens/discord/discord-bot-token-claude.age)
   (secret "discord-channels/discord-channels-monster" ../../../secrets/discord-channels/discord-channels-monster.age)
   (secret "credentials/obsidian-headless-auth-token" ../../../secrets/credentials/obsidian/obsidian-headless-auth-token.age)
   (secret "credentials/obsidian-headless-sync-config" ../../../secrets/credentials/obsidian/obsidian-headless-sync-config.age)
