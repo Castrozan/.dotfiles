@@ -69,4 +69,5 @@ _run_perf_tier() {
 		echo "SKIP: no perf-runtime.bats files or bats not installed" >&2
 	fi
 	echo ""
+	return "$hookSpeedExitCode"
 }
