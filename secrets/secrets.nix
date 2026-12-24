@@ -7,24 +7,19 @@ let
     rin_key
     kira_key
   ];
+  botIdentitiesNeverDelete = import ./bot-identities-never-delete.nix;
+  neverDeletedBotTokenRule = platform: botName: {
+    name = "bot-tokens/${platform}/${platform}-bot-token-${botName}.age";
+    value.publicKeys = all_keys;
+  };
+  neverDeletedBotTokenRules = builtins.listToAttrs (
+    map (neverDeletedBotTokenRule "discord") botIdentitiesNeverDelete.discord
+    ++ map (neverDeletedBotTokenRule "telegram") botIdentitiesNeverDelete.telegram
+  );
 in
-{
+neverDeletedBotTokenRules
+// {
   "bot-tokens/telegram/telegram-bot-token.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-jarvis.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-clever.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-golden.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-robson.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-jenny.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-monster.age".publicKeys = all_keys;
-  "bot-tokens/telegram/telegram-bot-token-silver.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-jarvis.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-clever.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-golden.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-robson.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-jenny.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-monster.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-silver.age".publicKeys = all_keys;
-  "bot-tokens/discord/discord-bot-token-claude.age".publicKeys = all_keys;
 
   "discord-channels/discord-channels-monster.age".publicKeys = all_keys;
 
