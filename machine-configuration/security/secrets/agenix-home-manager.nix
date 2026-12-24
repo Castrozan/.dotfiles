@@ -49,6 +49,7 @@ in
 {
   imports = [
     inputs.agenix.homeManagerModules.default
+    ./bot-identities-never-delete-home-manager.nix
     ./credentials-env-file-writer-home-manager.nix
   ]
   ++ lib.optionals privateMachineSecretsModuleExists [
