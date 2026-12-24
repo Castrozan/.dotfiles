@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 JOB_RECORD_NAME = "job.json"
+JOB_LOCK_NAME = "job.lock"
 JOB_LOG_NAME = "rebuild.log"
+REQUESTED_BUILD_NAME = "requested-build.json"
 
 
 @dataclass(frozen=True)
