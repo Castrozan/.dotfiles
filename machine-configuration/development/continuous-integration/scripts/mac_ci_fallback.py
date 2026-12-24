@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import fcntl
 import os
 import signal
 import subprocess
@@ -9,8 +11,13 @@ from pathlib import Path
 import single_job_runner
 from github_actions import GitHubActions
 
+REPOSITORY = "Castrozan/avatar"
 HOSTED_TRIES = 3
 POLL_SECONDS = 30
+
+
+def default_state_directory():
+    return Path(os.environ["HOME"]) / ".local/state/mac-ci-fallback"
 
 
 def fallback_label(run_id):
@@ -50,18 +57,27 @@ def job_is_waiting(github, run_id):
     )
 
 
+@contextlib.contextmanager
+def only_one_run_served_here(state_directory):
+    state_directory.mkdir(parents=True, exist_ok=True)
+    with open(state_directory / "serving.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def serve_here(github, run_id, attempt, state_directory):
     def unfinished():
         run = github.run(run_id)
         return run["run_attempt"] < attempt or run["status"] != "completed"
 
-    while unfinished():
-        if job_is_waiting(github, run_id):
-            single_job_runner.take_one_job(
-                github, run_id, fallback_label(run_id), state_directory, unfinished
-            )
-        else:
-            time.sleep(POLL_SECONDS)
+    with only_one_run_served_here(state_directory):
+        while unfinished():
+            if job_is_waiting(github, run_id):
+                single_job_runner.take_one_job(
+                    github, run_id, fallback_label(run_id), state_directory, unfinished
+                )
+            else:
+                time.sleep(POLL_SECONDS)
     return github.run(run_id)
 
 
@@ -115,20 +131,18 @@ def failed_only_for_lack_of_a_machine(github, run):
     )
 
 
-def advance(github, run, state_directory):
-    attempt = run["run_attempt"]
-    if failed_only_for_lack_of_a_machine(github, run):
-        attempt = start_next_try(github, run)
-    elif run["status"] == "completed" or not job_is_waiting(github, run["id"]):
+def advance(github, run_id, state_directory):
+    run = github.run(run_id)
+    refuse_outside_main(run)
+    if not failed_only_for_lack_of_a_machine(github, run):
         return
+    if run["run_attempt"] >= HOSTED_TRIES and not this_mac_is_plugged_in():
+        print(f"On battery, so this Mac does not serve {run['html_url']}")
+        return
+    attempt = start_next_try(github, run)
     if attempt > HOSTED_TRIES:
-        run = serve_here(github, run["id"], attempt, state_directory)
+        run = serve_here(github, run_id, attempt, state_directory)
         print(f"Try {attempt}: {run['conclusion']}. {run['html_url']}")
-
-
-def attend_main(github, state_directory):
-    for run in github.newest_pushes_to_main():
-        advance(github, run, state_directory)
 
 
 def main():
@@ -136,22 +150,12 @@ def main():
         description="Retry a failed run of main on GitHub's machines up to three "
         "tries, then run its waiting Mac jobs on this Mac, one at a time."
     )
-    parser.add_argument(
-        "run",
-        type=int,
-        nargs="?",
-        help="number of the GitHub Actions run; without it, move every newest run "
-        "of main that GitHub gave no machine one try forward, if this Mac is plugged in",
-    )
-    parser.add_argument("--repository", default="Castrozan/avatar")
+    parser.add_argument("run", type=int, help="number of the GitHub Actions run")
+    parser.add_argument("--repository", default=REPOSITORY)
     options = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     github = GitHubActions(options.repository)
-    state_directory = Path(os.environ["HOME"]) / ".local/state/mac-ci-fallback"
-    if options.run is not None:
-        sys.exit(0 if unblock(github, options.run, state_directory) else 1)
-    if this_mac_is_plugged_in():
-        attend_main(github, state_directory)
+    sys.exit(0 if unblock(github, options.run, default_state_directory()) else 1)
 
 
 if __name__ == "__main__":
