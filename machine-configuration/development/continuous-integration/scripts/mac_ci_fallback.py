@@ -91,17 +91,65 @@ def unblock(github, run_id, state_directory):
     return run["conclusion"] == "success"
 
 
+def this_mac_is_plugged_in():
+    power = subprocess.run(
+        ["/usr/bin/pmset", "-g", "batt"], capture_output=True, text=True, check=True
+    )
+    return "'AC Power'" in power.stdout
+
+
+def failed_only_for_lack_of_a_machine(github, run):
+    if run["status"] != "completed" or run["conclusion"] == "success":
+        return False
+    jobs = github.jobs(run["id"])
+    if any(
+        job["conclusion"] == "failure" and not github.never_got_a_machine(job)
+        for job in jobs
+    ):
+        return False
+    return any(
+        job["conclusion"] == "cancelled" and github.never_got_a_machine(job)
+        for job in jobs
+    )
+
+
+def advance(github, run, state_directory):
+    attempt = run["run_attempt"]
+    if failed_only_for_lack_of_a_machine(github, run):
+        attempt = start_next_try(github, run)
+    elif run["status"] == "completed" or not job_is_waiting(github, run["id"]):
+        return
+    if attempt > HOSTED_TRIES:
+        run = serve_here(github, run["id"], attempt, state_directory)
+        print(f"Try {attempt}: {run['conclusion']}. {run['html_url']}")
+
+
+def attend_main(github, state_directory):
+    for run in github.newest_pushes_to_main():
+        advance(github, run, state_directory)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Retry a failed run of main on GitHub's machines up to three "
         "tries, then run its waiting Mac jobs on this Mac, one at a time."
     )
-    parser.add_argument("run", type=int, help="number of the GitHub Actions run")
+    parser.add_argument(
+        "run",
+        type=int,
+        nargs="?",
+        help="number of the GitHub Actions run; without it, move every newest run "
+        "of main that GitHub gave no machine one try forward, if this Mac is plugged in",
+    )
     parser.add_argument("--repository", default="Castrozan/avatar")
     options = parser.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    github = GitHubActions(options.repository)
     state_directory = Path(os.environ["HOME"]) / ".local/state/mac-ci-fallback"
-    succeeded = unblock(GitHubActions(options.repository), options.run, state_directory)
-    sys.exit(0 if succeeded else 1)
+    if options.run is not None:
+        sys.exit(0 if unblock(github, options.run, state_directory) else 1)
+    if this_mac_is_plugged_in():
+        attend_main(github, state_directory)
 
 
 if __name__ == "__main__":
