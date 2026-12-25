@@ -24,10 +24,6 @@ in
   custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
     toString rexOpenWindowOnFocusedSession;
 
-  xdg.configFile."rex/focused_session_window_opener.lua".text = ''
-    return "${rexOpenWindowOnFocusedSession}"
-  '';
-
   xdg.configFile."rex" = {
     source = ./program-configuration;
     recursive = true;
