@@ -10,7 +10,7 @@ PLANNED_DERIVATION = re.compile(r"^\s+(/nix/store/\S+\.drv)$", re.MULTILINE)
 FAILED_BUILDER = re.compile(
     r"Cannot build '(/nix/store/[^']+\.drv)'\.\s+Reason: builder failed with exit code"
 )
-FULL_DISK_MESSAGE = "No space left on device"
+EXHAUSTED_MACHINE_MESSAGES = ("No space left on device", "signal: 9", "Killed")
 
 
 def planned_derivations(system_derivation: str) -> list[str]:
@@ -65,7 +65,7 @@ def run_showing_errors(command: list[str]) -> tuple[int, str]:
 
 
 def remember(memory: Path, errors: str) -> None:
-    if FULL_DISK_MESSAGE in errors:
+    if any(message in errors for message in EXHAUSTED_MACHINE_MESSAGES):
         return
     for derivation in set(FAILED_BUILDER.findall(errors)):
         if not is_download(derivation):

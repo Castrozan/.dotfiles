@@ -68,11 +68,21 @@ def test_a_failed_recipe_is_built_once_until_it_changes(tmp_path):
     assert list(memory.iterdir()) == []
 
 
-def test_a_failed_download_is_tried_again(tmp_path):
+@pytest.mark.parametrize(
+    ("script", "attributes"),
+    [
+        ("exit 7", DOWNLOAD_ATTRIBUTES),
+        ("echo 'process did not exit successfully (signal: 9, SIGKILL)'; exit 101", ""),
+    ],
+    ids=["download", "out of memory"],
+)
+def test_a_failure_the_recipe_did_not_cause_is_tried_again(
+    tmp_path, script, attributes
+):
     memory = tmp_path / "failures"
-    download = instantiate("exit 7", DOWNLOAD_ATTRIBUTES)
+    derivation = instantiate(script, attributes)
 
-    build(memory, download)
-    second = build(memory, download)
+    build(memory, derivation)
+    second = build(memory, derivation)
 
-    assert f"building '{download}'" in second.stderr
+    assert f"building '{derivation}'" in second.stderr
