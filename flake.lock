@@ -1939,11 +1939,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798146999,
-        "narHash": "sha256-pw9NLXbtRIoM5xadXFvFMAtFQILEbYt37XdeZQtNInI=",
+        "lastModified": 1798236602,
+        "narHash": "sha256-IF60B4zaY43A14mJMBTR8NEiurS5cK/GZhwDSMuhV5A=",
         "owner": "Castrozan",
         "repo": "orchestrator",
-        "rev": "ffb1d76903f6cef84f49393aeed0306549c50777",
+        "rev": "5d989df179079cdb6961186221d2ece694335704",
         "type": "github"
       },
       "original": {
