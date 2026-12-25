@@ -1,4 +1,9 @@
-{ lib, unstable, ... }:
+{
+  lib,
+  pkgs,
+  unstable,
+  ...
+}:
 let
   rexdiff = import ./rexdiff-package.nix { inherit unstable; };
   rexFingers = import ./rex-fingers-package.nix { inherit unstable; };
@@ -10,14 +15,10 @@ in
   ];
 
   xdg.configFile = {
-    "rex/plugins.lua".source = ./plugins.lua;
-    "rex/rexdiff_toggle.lua".text = ''
-      local BIN = "${lib.getExe rexdiff}"
-      ${builtins.readFile "${rexdiff.src}/cmd/rexdiff/rexdiff_toggle.lua"}
-    '';
+    "rex/rexdiff_toggle.lua".source = "${rexdiff}/share/rexdiff/rexdiff_toggle.lua";
     "rex/rex_fingers.lua".source = "${rexFingers}/share/rex-fingers/init.lua";
-    "rex/rex_fingers_binary.lua".text = ''
-      return "${lib.getExe rexFingers}"
-    '';
+    "rex/plugins.lua".source = pkgs.replaceVars ./plugins.lua {
+      rexFingersCommand = lib.getExe rexFingers;
+    };
   };
 }
