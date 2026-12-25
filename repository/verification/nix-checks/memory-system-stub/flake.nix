@@ -4,6 +4,13 @@
 
   outputs = _: {
     skill = ./skill;
-    homeManagerModules.default = { };
+    homeManagerModules.default =
+      { lib, ... }:
+      {
+        options.programs.memory-system = lib.mkOption {
+          type = lib.types.attrsOf lib.types.anything;
+          default = { };
+        };
+      };
   };
 }

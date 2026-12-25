@@ -42,7 +42,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=8c4e65b0687784065e514b39ae365f9abb16b875";
+    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=bdb20f80a9efef69277740b3ac7785f4d43d9da9";
 
     shorts-automation = {
       url = "github:Castrozan/shorts-automation/8d5e6a8cb36a083586a91a60d41418fbd7cdce13";
@@ -111,8 +111,6 @@
 
     agent-evals.url = "github:Castrozan/agent-evals/e1b2b49eb7c0c228f3b4b5875a3af114a309d965";
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
-
-    qmd.url = "github:tobi/qmd/v2.9.0";
 
     read-it-later = {
       url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=0524d88c1ddcb4c7ab2503e28ab24690722c5567";

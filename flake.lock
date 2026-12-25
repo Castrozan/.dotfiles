@@ -495,13 +495,12 @@
         "neovim": "neovim",
         "nix-darwin": "nix-darwin",
         "nixgl": "nixgl",
-        "nixpkgs": "nixpkgs_8",
+        "nixpkgs": "nixpkgs_9",
         "nixpkgs-latest": "nixpkgs-latest",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "opencli-jobs": "opencli-jobs",
         "orchestrator": "orchestrator",
         "private-config": "private-config",
-        "qmd": "qmd",
         "quickshell-workspace-tools": "quickshell-workspace-tools",
         "read-it-later": "read-it-later",
         "rex": "rex",
@@ -1492,19 +1491,20 @@
         "blood-nix": "blood-nix",
         "memex": "memex",
         "nixpkgs": "nixpkgs_7",
+        "qmd": "qmd",
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798166902,
-        "narHash": "sha256-vQnGl5ISHOZBiuukiBJ07MA8E05TDEvQFU0HWfbAeDY=",
+        "lastModified": 1798167999,
+        "narHash": "sha256-pMxAxuATk0vFtY8P46igRxk8/5RGzMaV3gI+mB73UDg=",
         "ref": "refs/heads/main",
-        "rev": "8c4e65b0687784065e514b39ae365f9abb16b875",
-        "revCount": 7,
+        "rev": "bdb20f80a9efef69277740b3ac7785f4d43d9da9",
+        "revCount": 9,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "8c4e65b0687784065e514b39ae365f9abb16b875",
+        "rev": "bdb20f80a9efef69277740b3ac7785f4d43d9da9",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       }
@@ -1633,7 +1633,7 @@
     },
     "nixgl": {
       "inputs": {
-        "flake-utils": "flake-utils_3",
+        "flake-utils": "flake-utils_4",
         "nixpkgs": [
           "dependencies",
           "nixpkgs"
@@ -1834,22 +1834,6 @@
     },
     "nixpkgs_8": {
       "locked": {
-        "lastModified": 1792898606,
-        "narHash": "sha256-Mg3rRjsbMqhSMxop5PYMXos8SwAjejrxSgVThTvP9eg=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "1f607aa79b6356ed45d3cd3c8079c196e79efa2c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixos-26.05",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_9": {
-      "locked": {
         "lastModified": 1769188852,
         "narHash": "sha256-aBAGyMum27K7cP5OR7BMioJOF3icquJMZDDgk6ZEg1A=",
         "owner": "NixOS",
@@ -1860,6 +1844,22 @@
       "original": {
         "owner": "NixOS",
         "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_9": {
+      "locked": {
+        "lastModified": 1792898606,
+        "narHash": "sha256-Mg3rRjsbMqhSMxop5PYMXos8SwAjejrxSgVThTvP9eg=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "1f607aa79b6356ed45d3cd3c8079c196e79efa2c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-26.05",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -1971,8 +1971,8 @@
     },
     "qmd": {
       "inputs": {
-        "flake-utils": "flake-utils_4",
-        "nixpkgs": "nixpkgs_9"
+        "flake-utils": "flake-utils_3",
+        "nixpkgs": "nixpkgs_8"
       },
       "locked": {
         "lastModified": 1794973026,
