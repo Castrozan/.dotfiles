@@ -67,13 +67,17 @@ def log_tail() -> str:
     return "\n".join(lines[-LOG_TAIL_LINE_COUNT:])
 
 
+def log_is_complete(job: RebuildJob) -> bool:
+    return read_job() != job or not job.is_running()
+
+
 def stream_log_until_finished(job: RebuildJob) -> None:
     with open(job_log_path(), errors="replace") as log_file:
         while True:
             chunk = log_file.read()
             sys.stdout.write(chunk)
             sys.stdout.flush()
-            if not chunk and not job.is_running():
+            if not chunk and log_is_complete(job):
                 return
             if not chunk:
                 time.sleep(LIVENESS_POLL_SECONDS)
@@ -90,18 +94,26 @@ def log(follow: bool) -> int:
     return 0
 
 
-def wait() -> int:
-    job = read_job()
-    if job is None:
-        return status()
-    while job.is_running():
+def ended_without_a_verdict(job: RebuildJob) -> bool:
+    with exclusive_job_record():
+        return read_job() == job and not job.is_running()
+
+
+def settled_job(job: RebuildJob) -> RebuildJob:
+    while job.exit_status is None and not ended_without_a_verdict(job):
         time.sleep(LIVENESS_POLL_SECONDS)
-    finished_job = read_job() or job
+        job = read_job() or job
+    return job
+
+
+def wait() -> int:
+    recorded_job = read_job()
+    if recorded_job is None:
+        return status()
+    job = settled_job(recorded_job)
     print(log_tail())
-    print(f"rebuild {describe(finished_job)}.")
-    if finished_job.exit_status is None:
-        return UNRECORDED_EXIT_STATUS
-    return finished_job.exit_status
+    print(f"rebuild {describe(job)}.")
+    return UNRECORDED_EXIT_STATUS if job.exit_status is None else job.exit_status
 
 
 def process_group_ended(process_group_id: int) -> bool:
@@ -118,18 +130,17 @@ def process_group_ended(process_group_id: int) -> bool:
 
 
 def cancel() -> int:
-    job = read_job()
-    if job is None or not job.is_running():
-        print("no rebuild is running.")
-        return NO_JOB_EXIT_STATUS
-    os.killpg(job.supervisor_process_id, signal.SIGTERM)
-    if not process_group_ended(job.supervisor_process_id):
-        print("rebuild did not stop: part of it runs outside this user's reach.")
-        return UNRECORDED_EXIT_STATUS
     with exclusive_job_record():
-        if read_job() == job:
-            take_requested_build()
-            write_job(job.finished_with(CANCELLED_EXIT_STATUS))
+        job = read_job()
+        if job is None or not job.is_running():
+            print("no rebuild is running.")
+            return NO_JOB_EXIT_STATUS
+        os.killpg(job.supervisor_process_id, signal.SIGTERM)
+        if not process_group_ended(job.supervisor_process_id):
+            print("rebuild did not stop: part of it runs outside this user's reach.")
+            return UNRECORDED_EXIT_STATUS
+        take_requested_build()
+        write_job(job.finished_with(CANCELLED_EXIT_STATUS))
     print(f"rebuild cancelled after {job.elapsed_seconds()}s.")
     return 0
 

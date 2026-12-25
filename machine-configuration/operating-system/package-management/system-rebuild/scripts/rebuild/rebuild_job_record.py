@@ -13,6 +13,7 @@ JOB_RECORD_NAME = "job.json"
 JOB_LOCK_NAME = "job.lock"
 JOB_LOG_NAME = "rebuild.log"
 REQUESTED_BUILD_NAME = "requested-build.json"
+SUPERVISOR_LOCK_NAME = "supervisor.lock"
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class RebuildJob:
     finished_at_epoch_seconds: float | None = None
 
     def is_running(self) -> bool:
-        return self.exit_status is None and process_is_alive(self.supervisor_process_id)
+        return self.exit_status is None and supervisor_is_alive()
 
     def elapsed_seconds(self) -> int:
         finished_at = self.finished_at_epoch_seconds or time.time()
@@ -40,19 +41,31 @@ class RebuildJob:
         )
 
 
-def process_is_alive(process_id: int) -> bool:
-    try:
-        os.kill(process_id, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def state_directory() -> Path:
     state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
     return Path(state_home) / "dotfiles" / "rebuild-job"
+
+
+def hold_supervisor_lock() -> int:
+    lock_descriptor = os.open(
+        state_directory() / SUPERVISOR_LOCK_NAME, os.O_WRONLY | os.O_CREAT, 0o600
+    )
+    fcntl.flock(lock_descriptor, fcntl.LOCK_EX)
+    return lock_descriptor
+
+
+def supervisor_is_alive() -> bool:
+    try:
+        lock_descriptor = os.open(state_directory() / SUPERVISOR_LOCK_NAME, os.O_RDONLY)
+    except FileNotFoundError:
+        return False
+    try:
+        fcntl.flock(lock_descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(lock_descriptor)
+    return False
 
 
 def job_log_path() -> Path:

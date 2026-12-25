@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -81,7 +82,9 @@ def test_inspecting_reports_no_rebuild_before_one_and_its_output_after(
     assert followed.stdout.split() == ["built", "warned"]
 
 
-def test_cancel_stops_the_running_rebuild_and_its_children(tmp_path, job_environment):
+def test_cancel_stops_the_rebuild_and_a_reused_pid_never_looks_like_one(
+    tmp_path, job_environment
+):
     child_marker = tmp_path / "child-survived"
     executable = fake_rebuild(
         tmp_path,
@@ -92,8 +95,13 @@ def test_cancel_stops_the_running_rebuild_and_its_children(tmp_path, job_environ
     cancelled = job_control(job_environment, "cancel")
     waited = job_control(job_environment, "wait")
     cancelled_again = job_control(job_environment, "cancel")
+    record_path = tmp_path / "state/dotfiles/rebuild-job/job.json"
+    unfinished = {"supervisor_process_id": os.getpid(), "exit_status": None}
+    record_path.write_text(json.dumps(json.loads(record_path.read_text()) | unfinished))
+    crashed = job_control(job_environment, "status")
 
     assert cancelled.returncode == 0
     assert waited.returncode == 130
     assert cancelled_again.returncode == 3
     assert not child_marker.exists()
+    assert "ended without a recorded exit status" in crashed.stdout

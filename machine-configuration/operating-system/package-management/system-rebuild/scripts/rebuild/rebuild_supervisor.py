@@ -8,6 +8,7 @@ import time
 from rebuild_job_record import (
     RebuildJob,
     exclusive_job_record,
+    hold_supervisor_lock,
     job_log_path,
     take_requested_build,
     write_job,
@@ -55,6 +56,7 @@ def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) 
 
 def launch_supervisor(rebuild_executable: str, arguments: list[str]) -> int:
     sys.stdout.flush()
+    supervisor_lock = hold_supervisor_lock()
     record_is_written, record_writer = os.pipe()
     supervisor_process_id = os.fork()
     if supervisor_process_id == 0:
@@ -67,4 +69,5 @@ def launch_supervisor(rebuild_executable: str, arguments: list[str]) -> int:
     os.close(record_is_written)
     write_job(RebuildJob(supervisor_process_id, time.time(), arguments))
     os.close(record_writer)
+    os.close(supervisor_lock)
     return supervisor_process_id
