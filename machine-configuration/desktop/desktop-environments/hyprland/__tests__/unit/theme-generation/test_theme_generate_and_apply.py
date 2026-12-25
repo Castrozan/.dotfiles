@@ -62,9 +62,11 @@ class TestMain:
                     ).resolve() == wallpaper
                 return MagicMock(returncode=0)
 
-            with patch("theme_generate_and_apply.sys.argv", ["cmd", str(wallpaper)]):
-                with patch("theme_generate_and_apply.subprocess.run", side_effect=run):
-                    theme_generate_and_apply.main()
+            with (
+                patch("theme_generate_and_apply.sys.argv", ["cmd", str(wallpaper)]),
+                patch("theme_generate_and_apply.subprocess.run", side_effect=run),
+            ):
+                theme_generate_and_apply.main()
 
         for suffix in (".png", ".gif", ".mp4", ".webm", ".mkv", ".mov"):
             check_wallpaper_format(suffix)
@@ -82,15 +84,17 @@ class TestMain:
         (cached_dir / "backgrounds" / "sunset.png").symlink_to(image_file)
         monkeypatch.setattr(theme_generate_and_apply, "HYPR_THEMES_PATH", themes_path)
 
-        with patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]):
-            with patch("theme_generate_and_apply.apply_generated_theme") as mock_apply:
-                with patch(
-                    "theme_generate_and_apply.generate_colors_toml_for_wallpaper"
-                ) as mock_gen:
-                    theme_generate_and_apply.main()
+        with (
+            patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]),
+            patch("theme_generate_and_apply.apply_generated_theme") as mock_apply,
+            patch(
+                "theme_generate_and_apply.generate_colors_toml_for_wallpaper"
+            ) as mock_gen,
+        ):
+            theme_generate_and_apply.main()
 
-                    mock_gen.assert_not_called()
-                    mock_apply.assert_called_once_with("auto-sunset")
+            mock_gen.assert_not_called()
+            mock_apply.assert_called_once_with("auto-sunset")
 
     def test_regenerates_when_cached_background_symlink_dangles(
         self, tmp_path, monkeypatch
@@ -107,16 +111,18 @@ class TestMain:
         )
         monkeypatch.setattr(theme_generate_and_apply, "HYPR_THEMES_PATH", themes_path)
 
-        with patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]):
-            with patch("theme_generate_and_apply.apply_generated_theme") as mock_apply:
-                with patch(
-                    "theme_generate_and_apply.generate_colors_toml_for_wallpaper",
-                    return_value='primary = "#aabbcc"\n',
-                ) as mock_gen:
-                    theme_generate_and_apply.main()
+        with (
+            patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]),
+            patch("theme_generate_and_apply.apply_generated_theme") as mock_apply,
+            patch(
+                "theme_generate_and_apply.generate_colors_toml_for_wallpaper",
+                return_value='primary = "#aabbcc"\n',
+            ) as mock_gen,
+        ):
+            theme_generate_and_apply.main()
 
-                    mock_gen.assert_called_once()
-                    mock_apply.assert_called_once_with("auto-sunset")
+            mock_gen.assert_called_once()
+            mock_apply.assert_called_once_with("auto-sunset")
 
         background_link = cached_dir / "backgrounds" / "sunset.png"
         assert background_link.resolve() == image_file.resolve()
@@ -133,14 +139,16 @@ class TestMain:
         (cached_dir / "colors.toml").write_text("cached colors\n")
         monkeypatch.setattr(theme_generate_and_apply, "HYPR_THEMES_PATH", themes_path)
 
-        with patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]):
-            with patch("theme_generate_and_apply.apply_generated_theme"):
-                with patch(
-                    "theme_generate_and_apply.generate_colors_toml_for_wallpaper",
-                    return_value='primary = "#aabbcc"\n',
-                ) as mock_gen:
-                    theme_generate_and_apply.main()
+        with (
+            patch("theme_generate_and_apply.sys.argv", ["cmd", str(image_file)]),
+            patch("theme_generate_and_apply.apply_generated_theme"),
+            patch(
+                "theme_generate_and_apply.generate_colors_toml_for_wallpaper",
+                return_value='primary = "#aabbcc"\n',
+            ) as mock_gen,
+        ):
+            theme_generate_and_apply.main()
 
-                    mock_gen.assert_called_once()
+            mock_gen.assert_called_once()
 
         assert (cached_dir / "backgrounds" / "sunset.png").is_symlink()

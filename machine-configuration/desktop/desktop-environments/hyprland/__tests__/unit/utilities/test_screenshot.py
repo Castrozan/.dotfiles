@@ -12,10 +12,12 @@ class TestGetScreenshotsDirectory:
             assert result == Path("/custom/pics/Screenshots")
 
     def test_falls_back_to_home_pictures(self, tmp_path):
-        with patch.dict("os.environ", {}, clear=True):
-            with patch.object(Path, "home", return_value=tmp_path):
-                result = screenshot.get_screenshots_directory()
-                assert result == tmp_path / "Pictures" / "Screenshots"
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch.object(Path, "home", return_value=tmp_path),
+        ):
+            result = screenshot.get_screenshots_directory()
+            assert result == tmp_path / "Pictures" / "Screenshots"
 
 
 class TestCaptureRegionScreenshot:
@@ -116,48 +118,56 @@ class TestAnnotateClipboardImage:
 
 class TestMain:
     def test_region_mode_default(self, tmp_path):
-        with patch(
-            "screenshot.capture_region_screenshot", return_value=True
-        ) as mock_capture:
-            with patch("screenshot.copy_screenshot_to_clipboard_and_notify"):
-                with patch("screenshot.sys.argv", ["cmd"]):
-                    with patch(
-                        "screenshot.get_screenshots_directory",
-                        return_value=tmp_path,
-                    ):
-                        screenshot.main()
-                        mock_capture.assert_called_once()
+        with (
+            patch(
+                "screenshot.capture_region_screenshot", return_value=True
+            ) as mock_capture,
+            patch("screenshot.copy_screenshot_to_clipboard_and_notify"),
+            patch("screenshot.sys.argv", ["cmd"]),
+            patch(
+                "screenshot.get_screenshots_directory",
+                return_value=tmp_path,
+            ),
+        ):
+            screenshot.main()
+            mock_capture.assert_called_once()
 
     def test_unknown_mode_exits(self):
-        with patch("screenshot.sys.argv", ["cmd", "unknown"]):
-            with patch(
+        with (
+            patch("screenshot.sys.argv", ["cmd", "unknown"]),
+            patch(
                 "screenshot.get_screenshots_directory",
                 return_value=Path("/tmp"),
-            ):
-                try:
-                    screenshot.main()
-                    assert False, "Should have raised SystemExit"
-                except SystemExit as e:
-                    assert e.code == 1
+            ),
+        ):
+            try:
+                screenshot.main()
+                assert False, "Should have raised SystemExit"
+            except SystemExit as e:
+                assert e.code == 1
 
     def test_annotate_mode_returns_when_selection_is_cancelled(self, tmp_path):
-        with patch("screenshot.capture_and_annotate_screenshot", return_value=None):
-            with patch("screenshot.copy_screenshot_to_clipboard_and_notify") as copy:
-                with patch("screenshot.sys.argv", ["cmd", "annotate"]):
-                    with patch(
-                        "screenshot.get_screenshots_directory",
-                        return_value=tmp_path,
-                    ):
-                        screenshot.main()
+        with (
+            patch("screenshot.capture_and_annotate_screenshot", return_value=None),
+            patch("screenshot.copy_screenshot_to_clipboard_and_notify") as copy,
+            patch("screenshot.sys.argv", ["cmd", "annotate"]),
+            patch(
+                "screenshot.get_screenshots_directory",
+                return_value=tmp_path,
+            ),
+        ):
+            screenshot.main()
         copy.assert_not_called()
 
     def test_clipboard_annotate_mode_returns_when_clipboard_is_empty(self, tmp_path):
-        with patch("screenshot.annotate_clipboard_image", return_value=None):
-            with patch("screenshot.copy_screenshot_to_clipboard_and_notify") as copy:
-                with patch("screenshot.sys.argv", ["cmd", "clipboard-annotate"]):
-                    with patch(
-                        "screenshot.get_screenshots_directory",
-                        return_value=tmp_path,
-                    ):
-                        screenshot.main()
+        with (
+            patch("screenshot.annotate_clipboard_image", return_value=None),
+            patch("screenshot.copy_screenshot_to_clipboard_and_notify") as copy,
+            patch("screenshot.sys.argv", ["cmd", "clipboard-annotate"]),
+            patch(
+                "screenshot.get_screenshots_directory",
+                return_value=tmp_path,
+            ),
+        ):
+            screenshot.main()
         copy.assert_not_called()

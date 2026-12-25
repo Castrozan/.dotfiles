@@ -12,9 +12,11 @@ VOLUME_ICON_BANDS = (
 
 
 def icon_name_at(volume_percent: int, muted: bool = False) -> str:
-    with patch("volume.get_volume_for_active_sink", return_value=volume_percent):
-        with patch("volume.is_sink_muted", return_value=muted):
-            return Path(volume.get_volume_icon_path()).name
+    with (
+        patch("volume.get_volume_for_active_sink", return_value=volume_percent),
+        patch("volume.is_sink_muted", return_value=muted),
+    ):
+        return Path(volume.get_volume_icon_path()).name
 
 
 def expected_icon_name(volume_percent: int, muted: bool) -> str:
@@ -113,44 +115,50 @@ class TestGetVolumeIconPath:
 
 class TestIncreaseVolume:
     def test_sets_volume(self):
-        with patch(
-            "volume.find_active_sink_name_or_default",
-            return_value="alsa_output.pci",
+        with (
+            patch(
+                "volume.find_active_sink_name_or_default",
+                return_value="alsa_output.pci",
+            ),
+            patch("volume.subprocess.run") as mock_run,
         ):
-            with patch("volume.subprocess.run") as mock_run:
-                volume.increase_volume(5)
+            volume.increase_volume(5)
 
-                mock_run.assert_called_once_with(
-                    ["pactl", "set-sink-volume", "alsa_output.pci", "+5%"],
-                    capture_output=True,
-                )
+            mock_run.assert_called_once_with(
+                ["pactl", "set-sink-volume", "alsa_output.pci", "+5%"],
+                capture_output=True,
+            )
 
 
 class TestDecreaseVolume:
     def test_sets_volume(self):
-        with patch(
-            "volume.find_active_sink_name_or_default",
-            return_value="alsa_output.pci",
+        with (
+            patch(
+                "volume.find_active_sink_name_or_default",
+                return_value="alsa_output.pci",
+            ),
+            patch("volume.subprocess.run") as mock_run,
         ):
-            with patch("volume.subprocess.run") as mock_run:
-                volume.decrease_volume(5)
+            volume.decrease_volume(5)
 
-                mock_run.assert_called_once_with(
-                    ["pactl", "set-sink-volume", "alsa_output.pci", "-5%"],
-                    capture_output=True,
-                )
+            mock_run.assert_called_once_with(
+                ["pactl", "set-sink-volume", "alsa_output.pci", "-5%"],
+                capture_output=True,
+            )
 
 
 class TestToggleMute:
     def test_toggles_the_active_sink_mute(self):
-        with patch(
-            "volume.find_active_sink_name_or_default",
-            return_value="alsa_output.pci",
+        with (
+            patch(
+                "volume.find_active_sink_name_or_default",
+                return_value="alsa_output.pci",
+            ),
+            patch("volume.subprocess.run") as mock_run,
         ):
-            with patch("volume.subprocess.run") as mock_run:
-                volume.toggle_mute()
+            volume.toggle_mute()
 
-                mock_run.assert_called_once_with(
-                    ["pactl", "set-sink-mute", "alsa_output.pci", "toggle"],
-                    capture_output=True,
-                )
+            mock_run.assert_called_once_with(
+                ["pactl", "set-sink-mute", "alsa_output.pci", "toggle"],
+                capture_output=True,
+            )

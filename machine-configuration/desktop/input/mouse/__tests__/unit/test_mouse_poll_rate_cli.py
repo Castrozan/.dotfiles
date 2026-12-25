@@ -17,49 +17,57 @@ class TestShowDeviceInfo:
                 return ordered_values[idx]
             return default
 
-        with patch(
-            "atk_mouse_device.find_atk_usb_device_path",
-            return_value=mock_usb_path,
-        ):
-            with patch(
+        with (
+            patch(
+                "atk_mouse_device.find_atk_usb_device_path",
+                return_value=mock_usb_path,
+            ),
+            patch(
                 "atk_mouse_device.read_sysfs_attribute",
                 side_effect=read_sysfs_side_effect,
-            ):
-                with patch(
-                    "atk_mouse_device.find_atk_hidraw_config_interface",
-                    return_value="/dev/hidraw0",
-                ):
-                    with patch(
-                        "mouse_poll_rate.get_current_rate",
-                        return_value="8000Hz",
-                    ):
-                        mouse_poll_rate.show_device_info()
-                        output = capsys.readouterr().out
-                        assert "ATK Mouse" in output
-                        assert "480" in output
-                        assert "8000Hz" in output
+            ),
+            patch(
+                "atk_mouse_device.find_atk_hidraw_config_interface",
+                return_value="/dev/hidraw0",
+            ),
+            patch(
+                "mouse_poll_rate.get_current_rate",
+                return_value="8000Hz",
+            ),
+        ):
+            mouse_poll_rate.show_device_info()
+            output = capsys.readouterr().out
+            assert "ATK Mouse" in output
+            assert "480" in output
+            assert "8000Hz" in output
 
 
 class TestMain:
     def test_get_subcommand(self):
-        with patch("mouse_poll_rate.sys.argv", ["cmd", "get"]):
-            with patch(
+        with (
+            patch("mouse_poll_rate.sys.argv", ["cmd", "get"]),
+            patch(
                 "mouse_poll_rate.get_current_rate", return_value="4000Hz"
-            ) as mock_get:
-                mouse_poll_rate.main()
-                mock_get.assert_called_once()
+            ) as mock_get,
+        ):
+            mouse_poll_rate.main()
+            mock_get.assert_called_once()
 
     def test_set_subcommand(self):
-        with patch("mouse_poll_rate.sys.argv", ["cmd", "set", "8k"]):
-            with patch("mouse_poll_rate.set_rate") as mock_set:
-                mouse_poll_rate.main()
-                mock_set.assert_called_once_with("8k")
+        with (
+            patch("mouse_poll_rate.sys.argv", ["cmd", "set", "8k"]),
+            patch("mouse_poll_rate.set_rate") as mock_set,
+        ):
+            mouse_poll_rate.main()
+            mock_set.assert_called_once_with("8k")
 
     def test_info_subcommand(self):
-        with patch("mouse_poll_rate.sys.argv", ["cmd", "info"]):
-            with patch("mouse_poll_rate.show_device_info") as mock_info:
-                mouse_poll_rate.main()
-                mock_info.assert_called_once()
+        with (
+            patch("mouse_poll_rate.sys.argv", ["cmd", "info"]),
+            patch("mouse_poll_rate.show_device_info") as mock_info,
+        ):
+            mouse_poll_rate.main()
+            mock_info.assert_called_once()
 
     def test_no_args_exits_with_usage(self):
         with patch("mouse_poll_rate.sys.argv", ["cmd"]):

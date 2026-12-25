@@ -10,9 +10,11 @@ def _delegating(exit_code: int = 0):
 
 
 def _invoke(arguments: list[str]) -> int:
-    with patch("dotfiles_perf.sys.argv", ["dotfiles-perf", *arguments]):
-        with pytest.raises(SystemExit) as exit_info:
-            dotfiles_perf.main()
+    with (
+        patch("dotfiles_perf.sys.argv", ["dotfiles-perf", *arguments]),
+        pytest.raises(SystemExit) as exit_info,
+    ):
+        dotfiles_perf.main()
     return exit_info.value.code
 
 

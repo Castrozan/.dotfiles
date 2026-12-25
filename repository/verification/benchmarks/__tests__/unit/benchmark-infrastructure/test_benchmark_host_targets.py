@@ -53,9 +53,11 @@ class TestConfiguredBenchmarkTarget:
             assert benchmark_core.configured_benchmark_target().host == "chise"
 
     def test_exits_with_an_actionable_message_when_no_host_is_injected(self, capsys):
-        with patch.dict("os.environ", {}, clear=True):
-            with pytest.raises(SystemExit) as exit_info:
-                benchmark_core.required_benchmark_target()
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            pytest.raises(SystemExit) as exit_info,
+        ):
+            benchmark_core.required_benchmark_target()
 
         assert exit_info.value.code == 1
         report = capsys.readouterr().out

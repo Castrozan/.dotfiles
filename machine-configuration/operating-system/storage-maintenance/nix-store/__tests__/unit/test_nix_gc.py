@@ -24,23 +24,25 @@ class TestEnsureNixInPath:
         locations = iter([None, "/nix/bin/nix-collect-garbage"])
         daemon_environment = MagicMock(stdout="PATH=/nix/bin:/usr/bin\n")
 
-        with patch("nix_gc.shutil.which", side_effect=lambda _: next(locations)):
-            with patch("nix_gc.NIX_DAEMON_PROFILE") as daemon_profile:
-                daemon_profile.is_file.return_value = True
-                daemon_profile.__str__ = lambda _: (
-                    "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh"
-                )
-                with patch(
-                    "nix_gc.subprocess.run", return_value=daemon_environment
-                ) as run:
-                    assert nix_gc.ensure_nix_in_path_or_source_daemon_profile() is True
-                    assert run.call_args.kwargs["check"] is True
+        with (
+            patch("nix_gc.shutil.which", side_effect=lambda _: next(locations)),
+            patch("nix_gc.NIX_DAEMON_PROFILE") as daemon_profile,
+        ):
+            daemon_profile.is_file.return_value = True
+            daemon_profile.__str__ = lambda _: (
+                "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh"
+            )
+            with patch("nix_gc.subprocess.run", return_value=daemon_environment) as run:
+                assert nix_gc.ensure_nix_in_path_or_source_daemon_profile() is True
+                assert run.call_args.kwargs["check"] is True
 
     def test_returns_false_when_nothing_available(self):
-        with patch("nix_gc.shutil.which", return_value=None):
-            with patch("nix_gc.NIX_DAEMON_PROFILE") as daemon_profile:
-                daemon_profile.is_file.return_value = False
-                assert nix_gc.ensure_nix_in_path_or_source_daemon_profile() is False
+        with (
+            patch("nix_gc.shutil.which", return_value=None),
+            patch("nix_gc.NIX_DAEMON_PROFILE") as daemon_profile,
+        ):
+            daemon_profile.is_file.return_value = False
+            assert nix_gc.ensure_nix_in_path_or_source_daemon_profile() is False
 
 
 class TestCollectGarbage:
@@ -51,14 +53,16 @@ class TestCollectGarbage:
     def test_dry_run_previews_generations_and_dead_paths(self, sudo, prefix, capsys):
         dead_paths = MagicMock(stdout="/nix/store/a\n/nix/store/b\n")
 
-        with patch(
-            "nix_gc.resolve_nix_collect_garbage_path",
-            return_value="/nix/bin/nix-collect-garbage",
-        ):
-            with patch(
+        with (
+            patch(
+                "nix_gc.resolve_nix_collect_garbage_path",
+                return_value="/nix/bin/nix-collect-garbage",
+            ),
+            patch(
                 "nix_gc.subprocess.run", side_effect=[MagicMock(), dead_paths]
-            ) as run:
-                nix_gc.collect_garbage(True, sudo=sudo)
+            ) as run,
+        ):
+            nix_gc.collect_garbage(True, sudo=sudo)
 
         assert run.call_args_list == [
             call(
@@ -82,12 +86,14 @@ class TestCollectGarbage:
 
 class TestMain:
     def test_exits_when_nix_not_available(self):
-        with patch(
-            "nix_gc.ensure_nix_in_path_or_source_daemon_profile",
-            return_value=False,
+        with (
+            patch(
+                "nix_gc.ensure_nix_in_path_or_source_daemon_profile",
+                return_value=False,
+            ),
+            pytest.raises(SystemExit, match="1"),
         ):
-            with pytest.raises(SystemExit, match="1"):
-                nix_gc.main()
+            nix_gc.main()
 
     @pytest.mark.parametrize(
         ("arguments", "expected_calls"),
@@ -99,12 +105,14 @@ class TestMain:
         ],
     )
     def test_runs_selected_scope(self, arguments, expected_calls):
-        with patch(
-            "nix_gc.ensure_nix_in_path_or_source_daemon_profile",
-            return_value=True,
+        with (
+            patch(
+                "nix_gc.ensure_nix_in_path_or_source_daemon_profile",
+                return_value=True,
+            ),
+            patch("nix_gc.sys.argv", ["nix-gc", *arguments]),
+            patch("nix_gc.collect_garbage") as collect_garbage,
         ):
-            with patch("nix_gc.sys.argv", ["nix-gc", *arguments]):
-                with patch("nix_gc.collect_garbage") as collect_garbage:
-                    nix_gc.main()
+            nix_gc.main()
 
         assert collect_garbage.call_args_list == expected_calls

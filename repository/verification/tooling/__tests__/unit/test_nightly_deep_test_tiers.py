@@ -11,39 +11,45 @@ pytestmark = pytest.mark.usefixtures(
 
 class TestIdleWindow:
     def test_a_run_outside_the_window_does_nothing_and_stays_green(self):
-        with patch("nightly_deep_test_tiers.current_hour", return_value=14):
-            with patch("nightly_deep_test_tiers.sys.argv", ["nightly"]):
-                with patch(
-                    "nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up"
-                ) as tiers:
-                    assert nightly_deep_test_tiers.main() == 0
-                    tiers.assert_not_called()
+        with (
+            patch("nightly_deep_test_tiers.current_hour", return_value=14),
+            patch("nightly_deep_test_tiers.sys.argv", ["nightly"]),
+            patch("nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up") as tiers,
+        ):
+            assert nightly_deep_test_tiers.main() == 0
+            tiers.assert_not_called()
 
     def test_force_runs_the_tiers_outside_the_window(self):
-        with patch("nightly_deep_test_tiers.current_hour", return_value=14):
-            with patch("nightly_deep_test_tiers.sys.argv", ["nightly", "--force"]):
-                with patch("nightly_deep_test_tiers.shutil.which", return_value="/x"):
-                    with patch(
-                        "nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up",
-                        return_value=0,
-                    ) as tiers:
-                        assert nightly_deep_test_tiers.main() == 0
-                        tiers.assert_called_once()
+        with (
+            patch("nightly_deep_test_tiers.current_hour", return_value=14),
+            patch("nightly_deep_test_tiers.sys.argv", ["nightly", "--force"]),
+            patch("nightly_deep_test_tiers.shutil.which", return_value="/x"),
+            patch(
+                "nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up",
+                return_value=0,
+            ) as tiers,
+        ):
+            assert nightly_deep_test_tiers.main() == 0
+            tiers.assert_called_once()
 
     def test_a_missing_runner_fails_loudly_instead_of_reporting_green(self):
-        with patch("nightly_deep_test_tiers.current_hour", return_value=3):
-            with patch("nightly_deep_test_tiers.sys.argv", ["nightly"]):
-                with patch("nightly_deep_test_tiers.shutil.which", return_value=None):
-                    assert (
-                        nightly_deep_test_tiers.main()
-                        == nightly_deep_test_tiers.EXIT_CODE_CANNOT_RUN
-                    )
+        with (
+            patch("nightly_deep_test_tiers.current_hour", return_value=3),
+            patch("nightly_deep_test_tiers.sys.argv", ["nightly"]),
+            patch("nightly_deep_test_tiers.shutil.which", return_value=None),
+        ):
+            assert (
+                nightly_deep_test_tiers.main()
+                == nightly_deep_test_tiers.EXIT_CODE_CANNOT_RUN
+            )
 
     def test_a_missing_runner_leaves_a_failed_verdict_in_the_log(self):
-        with patch("nightly_deep_test_tiers.current_hour", return_value=3):
-            with patch("nightly_deep_test_tiers.sys.argv", ["nightly"]):
-                with patch("nightly_deep_test_tiers.shutil.which", return_value=None):
-                    nightly_deep_test_tiers.main()
+        with (
+            patch("nightly_deep_test_tiers.current_hour", return_value=3),
+            patch("nightly_deep_test_tiers.sys.argv", ["nightly"]),
+            patch("nightly_deep_test_tiers.shutil.which", return_value=None),
+        ):
+            nightly_deep_test_tiers.main()
         verdict = nightly_deep_test_tiers.log_file_path().read_text().splitlines()[-1]
         assert verdict == nightly_deep_test_tiers.CANNOT_RUN_VERDICT
         assert verdict.startswith("FAILED")

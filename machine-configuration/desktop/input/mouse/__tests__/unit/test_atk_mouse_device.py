@@ -85,38 +85,36 @@ class TestSendAndReceiveAtkCommand:
     def test_sends_command_and_returns_valid_response(self):
         valid_response = bytes([0x08, 0x08] + [0x00] * 15)
 
-        with patch("atk_mouse_device.os.open", return_value=3):
-            with patch("atk_mouse_device.os.close"):
-                with patch("atk_mouse_device.os.write"):
-                    with patch(
-                        "atk_mouse_device.select.select",
-                        side_effect=[
-                            ([], [], []),
-                            ([3], [], []),
-                        ],
-                    ):
-                        with patch(
-                            "atk_mouse_device.os.read", return_value=valid_response
-                        ):
-                            result = atk_mouse_device.send_and_receive_atk_command(
-                                "/dev/hidraw0", b"\x08\x08"
-                            )
-                            assert result == valid_response
+        with (
+            patch("atk_mouse_device.os.open", return_value=3),
+            patch("atk_mouse_device.os.close"),
+            patch("atk_mouse_device.os.write"),
+            patch(
+                "atk_mouse_device.select.select",
+                side_effect=[
+                    ([], [], []),
+                    ([3], [], []),
+                ],
+            ),
+            patch("atk_mouse_device.os.read", return_value=valid_response),
+        ):
+            result = atk_mouse_device.send_and_receive_atk_command(
+                "/dev/hidraw0", b"\x08\x08"
+            )
+            assert result == valid_response
 
     def test_raises_on_timeout(self):
-        with patch("atk_mouse_device.os.open", return_value=3):
-            with patch("atk_mouse_device.os.close"):
-                with patch("atk_mouse_device.os.write"):
-                    with patch(
-                        "atk_mouse_device.select.select", return_value=([], [], [])
-                    ):
-                        with patch(
-                            "atk_mouse_device.time.monotonic", side_effect=[0, 0, 4]
-                        ):
-                            try:
-                                atk_mouse_device.send_and_receive_atk_command(
-                                    "/dev/hidraw0", b"\x08\x08"
-                                )
-                                assert False, "Should have raised SystemExit"
-                            except SystemExit:
-                                pass
+        with (
+            patch("atk_mouse_device.os.open", return_value=3),
+            patch("atk_mouse_device.os.close"),
+            patch("atk_mouse_device.os.write"),
+            patch("atk_mouse_device.select.select", return_value=([], [], [])),
+            patch("atk_mouse_device.time.monotonic", side_effect=[0, 0, 4]),
+        ):
+            try:
+                atk_mouse_device.send_and_receive_atk_command(
+                    "/dev/hidraw0", b"\x08\x08"
+                )
+                assert False, "Should have raised SystemExit"
+            except SystemExit:
+                pass

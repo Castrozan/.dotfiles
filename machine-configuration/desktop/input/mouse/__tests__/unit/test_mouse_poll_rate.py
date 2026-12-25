@@ -39,15 +39,17 @@ class TestGetCurrentRate:
     def test_returns_decoded_rate(self):
         response = bytes([0x08, 0x08, 0x00, 0x00, 0x00, 0x06, 0x40, 0x15] + [0x00] * 9)
 
-        with patch(
-            "atk_mouse_device.find_atk_hidraw_config_interface",
-            return_value="/dev/hidraw0",
-        ):
-            with patch(
+        with (
+            patch(
+                "atk_mouse_device.find_atk_hidraw_config_interface",
+                return_value="/dev/hidraw0",
+            ),
+            patch(
                 "atk_mouse_device.send_and_receive_atk_command",
                 return_value=response,
-            ):
-                assert mouse_poll_rate.get_current_rate() == "8000Hz"
+            ),
+        ):
+            assert mouse_poll_rate.get_current_rate() == "8000Hz"
 
 
 class TestSetRate:
@@ -56,17 +58,19 @@ class TestSetRate:
             [0x08, 0x08, 0x00, 0x00, 0x00, 0x06, 0x40, 0x15] + [0x00] * 9
         )
 
-        with patch(
-            "atk_mouse_device.find_atk_hidraw_config_interface",
-            return_value="/dev/hidraw0",
-        ):
-            with patch(
+        with (
+            patch(
+                "atk_mouse_device.find_atk_hidraw_config_interface",
+                return_value="/dev/hidraw0",
+            ),
+            patch(
                 "atk_mouse_device.send_and_receive_atk_command",
                 return_value=current_response,
-            ):
-                mouse_poll_rate.set_rate("8k")
-                output = capsys.readouterr().out
-                assert "Already at 8000Hz" in output
+            ),
+        ):
+            mouse_poll_rate.set_rate("8k")
+            output = capsys.readouterr().out
+            assert "Already at 8000Hz" in output
 
     def test_changes_rate_successfully(self, capsys):
         current_response = bytes(
@@ -77,18 +81,20 @@ class TestSetRate:
             [0x08, 0x08, 0x00, 0x00, 0x00, 0x06, 0x40, 0x15] + [0x00] * 9
         )
 
-        with patch(
-            "atk_mouse_device.find_atk_hidraw_config_interface",
-            return_value="/dev/hidraw0",
-        ):
-            with patch(
+        with (
+            patch(
+                "atk_mouse_device.find_atk_hidraw_config_interface",
+                return_value="/dev/hidraw0",
+            ),
+            patch(
                 "atk_mouse_device.send_and_receive_atk_command",
                 side_effect=[current_response, None, verify_response],
-            ):
-                mouse_poll_rate.set_rate("8k")
-                output = capsys.readouterr().out
-                assert "Current rate: 1000Hz" in output
-                assert "Rate changed successfully" in output
+            ),
+        ):
+            mouse_poll_rate.set_rate("8k")
+            output = capsys.readouterr().out
+            assert "Current rate: 1000Hz" in output
+            assert "Rate changed successfully" in output
 
     def test_handles_device_re_enumeration_on_set(self, capsys):
         current_response = bytes(
@@ -96,14 +102,16 @@ class TestSetRate:
             + [0x00] * 5
         )
 
-        with patch(
-            "atk_mouse_device.find_atk_hidraw_config_interface",
-            return_value="/dev/hidraw0",
-        ):
-            with patch(
+        with (
+            patch(
+                "atk_mouse_device.find_atk_hidraw_config_interface",
+                return_value="/dev/hidraw0",
+            ),
+            patch(
                 "atk_mouse_device.send_and_receive_atk_command",
                 side_effect=[current_response, SystemExit("No response from device")],
-            ):
-                mouse_poll_rate.set_rate("8k")
-                output = capsys.readouterr().err
-                assert "re-enumerated" in output
+            ),
+        ):
+            mouse_poll_rate.set_rate("8k")
+            output = capsys.readouterr().err
+            assert "re-enumerated" in output

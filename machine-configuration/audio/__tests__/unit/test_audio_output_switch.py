@@ -95,31 +95,35 @@ class TestGetSinkHumanReadableDescription:
 
 class TestSendSinkSwitchNotification:
     def test_sends_notification_with_description(self):
-        with patch(
-            "audio_output_switch.get_sink_human_readable_description",
-            return_value="Built-in Audio",
+        with (
+            patch(
+                "audio_output_switch.get_sink_human_readable_description",
+                return_value="Built-in Audio",
+            ),
+            patch("audio_output_switch.subprocess.run") as mock_run,
         ):
-            with patch("audio_output_switch.subprocess.run") as mock_run:
-                audio_output_switch.send_sink_switch_notification("alsa_output.pci")
+            audio_output_switch.send_sink_switch_notification("alsa_output.pci")
 
-                args = mock_run.call_args[0][0]
-                assert args[0] == "notify-send"
-                assert "Audio Output" in args
-                assert "Built-in Audio" in args
+            args = mock_run.call_args[0][0]
+            assert args[0] == "notify-send"
+            assert "Audio Output" in args
+            assert "Built-in Audio" in args
 
 
 class TestMain:
     def test_cycles_to_next_sink(self):
-        with patch(
-            "audio_output_switch.list_all_hardware_sink_names",
-            return_value=["sink_a", "sink_b"],
-        ):
-            with patch(
+        with (
+            patch(
+                "audio_output_switch.list_all_hardware_sink_names",
+                return_value=["sink_a", "sink_b"],
+            ),
+            patch(
                 "audio_output_switch.get_default_sink_name",
                 return_value="sink_a",
-            ):
-                with patch("audio_output_switch.set_default_sink") as mock_set:
-                    with patch("audio_output_switch.move_all_playing_streams_to_sink"):
-                        with patch("audio_output_switch.send_sink_switch_notification"):
-                            audio_output_switch.main()
-                            mock_set.assert_called_once_with("sink_b")
+            ),
+            patch("audio_output_switch.set_default_sink") as mock_set,
+            patch("audio_output_switch.move_all_playing_streams_to_sink"),
+            patch("audio_output_switch.send_sink_switch_notification"),
+        ):
+            audio_output_switch.main()
+            mock_set.assert_called_once_with("sink_b")

@@ -91,39 +91,41 @@ class TestInitializeCsvIfNeeded:
 
 class TestMain:
     def test_skips_unavailable_shell(self, capsys):
-        with patch("benchmark_shell.sys.argv", ["cmd", "1", "nonexistent"]):
-            with patch(
+        with (
+            patch("benchmark_shell.sys.argv", ["cmd", "1", "nonexistent"]),
+            patch(
                 "benchmark_shell.get_results_file_path",
                 return_value=MagicMock(),
-            ):
-                with patch("benchmark_shell.ensure_results_directory_exists"):
-                    with patch("benchmark_shell.initialize_csv_if_needed"):
-                        with patch(
-                            "benchmark_shell.is_shell_available",
-                            return_value=False,
-                        ):
-                            benchmark_shell.main()
-                            output = capsys.readouterr().out
-                            assert "Skipping" in output
+            ),
+            patch("benchmark_shell.ensure_results_directory_exists"),
+            patch("benchmark_shell.initialize_csv_if_needed"),
+            patch(
+                "benchmark_shell.is_shell_available",
+                return_value=False,
+            ),
+        ):
+            benchmark_shell.main()
+            output = capsys.readouterr().out
+            assert "Skipping" in output
 
     def test_runs_benchmark_for_available_shell(self):
-        with patch("benchmark_shell.sys.argv", ["cmd", "1", "bash"]):
-            with patch(
+        with (
+            patch("benchmark_shell.sys.argv", ["cmd", "1", "bash"]),
+            patch(
                 "benchmark_shell.get_results_file_path",
                 return_value=MagicMock(),
-            ):
-                with patch("benchmark_shell.ensure_results_directory_exists"):
-                    with patch("benchmark_shell.initialize_csv_if_needed"):
-                        with patch(
-                            "benchmark_shell.is_shell_available",
-                            return_value=True,
-                        ):
-                            with patch(
-                                "benchmark_shell.benchmark_shell_startup",
-                                return_value=(0.1, [0.1]),
-                            ):
-                                with patch(
-                                    "benchmark_shell.record_shell_benchmark_result"
-                                ) as mock_record:
-                                    benchmark_shell.main()
-                                    mock_record.assert_called_once()
+            ),
+            patch("benchmark_shell.ensure_results_directory_exists"),
+            patch("benchmark_shell.initialize_csv_if_needed"),
+            patch(
+                "benchmark_shell.is_shell_available",
+                return_value=True,
+            ),
+            patch(
+                "benchmark_shell.benchmark_shell_startup",
+                return_value=(0.1, [0.1]),
+            ),
+            patch("benchmark_shell.record_shell_benchmark_result") as mock_record,
+        ):
+            benchmark_shell.main()
+            mock_record.assert_called_once()
