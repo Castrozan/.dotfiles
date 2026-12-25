@@ -108,6 +108,34 @@ backend_verify_switch_landed() {
 	abort_because_the_current_system_symlink_is_stale
 }
 
+list_unused_application_bundle_store_paths() {
+	local store_path bundle
+	run_privileged nix-store --gc --print-dead 2>/dev/null | while IFS= read -r store_path; do
+		for bundle in "$store_path"/Applications/*.app; do
+			if [ -d "$bundle" ] && [ ! -L "$bundle" ]; then
+				echo "$store_path"
+				break
+			fi
+		done
+	done
+}
+
+delete_unused_application_bundles_with_terminal_app_management_grant() {
+	local store_path
+	local -a unused_store_paths=()
+	local -a deletable_store_paths=()
+	while IFS= read -r store_path; do
+		unused_store_paths+=("$store_path")
+	done < <(list_unused_application_bundle_store_paths)
+	[ "${#unused_store_paths[@]}" -gt 0 ] || return 0
+	while IFS= read -r store_path; do
+		deletable_store_paths+=("$store_path")
+	done < <(nix-store --query --referrers-closure "${unused_store_paths[@]}")
+	echo ":: Deleting ${#unused_store_paths[@]} unused application bundles from the Nix store..."
+	run_privileged nix-store --delete "${deletable_store_paths[@]}"
+}
+
 backend_after_switch() {
 	reload_hammerspoon_config
+	delete_unused_application_bundles_with_terminal_app_management_grant
 }
