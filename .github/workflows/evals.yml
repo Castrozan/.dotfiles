@@ -31,7 +31,14 @@ jobs:
 
       - name: Build the pinned agent-evals
         run: |
-          nix build --impure --out-link agent-evals --expr '(builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.agent-evals.packages).default'
+          nix build --impure --out-link agent-evals --expr '
+            let
+              system = builtins.currentSystem;
+              agentEvals = (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.agent-evals;
+              publiclyCachedPromptfoo = agentEvals.inputs.nixpkgs.legacyPackages.${system}.promptfoo;
+            in
+            agentEvals.packages.${system}.default.override { promptfoo = publiclyCachedPromptfoo; }
+          '
 
       - name: Check the recorded baseline without model providers
         shell: bash
