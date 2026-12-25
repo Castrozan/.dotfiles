@@ -42,7 +42,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=5ca2ed2c41b73004eaefd7862a5042b19e61674a";
+    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=fdd08a0c35173361aa1db80c6ffbd3f245f05ea6";
 
     shorts-automation = {
       url = "github:Castrozan/shorts-automation/cff0819bbbc5048feb6e60002b6b82ea8bb84377";
