@@ -27,8 +27,7 @@ in
   wezterm = import ../../machine-configuration/terminal/emulators/wezterm/patched-wezterm.nix {
     inherit latest;
   };
-}
-// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+
   devenv =
     import ../../machine-configuration/development/development-environments/devenv-cached-package.nix
       {
