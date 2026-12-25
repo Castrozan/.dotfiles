@@ -1,7 +1,7 @@
 namespace fleet_kernel.bash_agreement_tests
 
 priv const PROBE: str = "#!/bin/sh\nprintf '<%s>' \"$$@\" >> \"$$PROBE_LOG\"\necho >> \"$$PROBE_LOG\"\n"
-priv const DRIVER: str = "ls | grep '^case-' | xargs -P 8 -I % sh -c 'mkdir in-% && cd in-% && PROBE_LOG=../runs-% bash ../% > /dev/null 2>&1 < /dev/null'"
+priv const DRIVER: str = "mapfile -d '' -t scripts < scripts; count=$${#scripts[@]}; eval \"mkdir in-{0..$$((count - 1))}\"; run_every_eighth() { for ((turn = $$1; turn < count; turn += 8)); do printf '%s' \"$${scripts[turn]}\" > case-$$turn; (cd in-$$turn && export PROBE_LOG=../runs-$$turn && exec bash ../case-$$turn) > /dev/null 2>&1 < /dev/null; done; }; for first in 0 1 2 3 4 5 6 7; do run_every_eighth $$first & done; wait"
 
 priv fn probes() -> Vec<str> {
     [
@@ -121,7 +121,7 @@ test "every way of writing or wrapping a command runs exactly what bash runs" {
         let directory = folder.path()
         std.sys.write_text("$directory/probe", PROBE)?
         let cases = cases()
-        for index in 0..cases.len() { std.sys.write_text("$directory/case-$index", cases[index])? }
+        std.sys.write_text("$directory/scripts", std.text.join(cases, "\x00"))?
         let command = std.sys.command("bash")
         for argument in ["-c", "chmod +x probe; PATH=$$PWD:$$PATH; $DRIVER"] { std.sys.arg(mut command, argument) }
         std.sys.in_dir(mut command, directory)
@@ -129,7 +129,7 @@ test "every way of writing or wrapping a command runs exactly what bash runs" {
         let disagreements: Vec<str> = []
         let scripts_that_ran: u64 = 0
         for index in 0..cases.len() {
-            let ran = (std.sys.Fs.read_text("$directory/runs-case-$index") catch { _ => "" }).trim()
+            let ran = (std.sys.Fs.read_text("$directory/runs-$index") catch { _ => "" }).trim()
             let expected = probes_expected_from(cases[index], directory).trim()
             if !ran.is_empty() { scripts_that_ran += 1 }
             if ran != expected { disagreements.push("${cases[index]}\n=> bash ran:\n$ran\n=> read as:\n$expected") }
