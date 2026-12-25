@@ -26,7 +26,9 @@ pkgs.writeShellApplication {
   name = "fleet-kernel";
   runtimeInputs = [
     pkgs.git
-    pkgs.python312
+    (pkgs.python312.withPackages (
+      import ../../../agent-harness/quality/evaluations/instructions/python-packages.nix
+    ))
     pkgs.nixfmt
     localLintTools.lint
   ];
