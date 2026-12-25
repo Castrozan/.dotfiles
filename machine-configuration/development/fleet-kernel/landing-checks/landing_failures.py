@@ -15,7 +15,6 @@ LISTED_FILE = re.compile(r"^  (\S+)  (\(.*)$", re.MULTILINE)
 STORE_PATH = re.compile(r"/nix/store/[a-z0-9]{32}-")
 NUMBER = re.compile(r"\d+")
 BROKEN_TEST = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.MULTILINE)
-TESTS_RAN_EXIT_CODES = {0, 1, 2}
 REPOSITORY_WIDE_TESTS = (
     "agent-harness/hooks/runtime/__tests__/unit/dispatch/test_hook_subprocess_timeouts_are_shared.py",
     "agent-harness/hooks/runtime/__tests__/unit/dispatcher-performance/test_dispatcher_import_hygiene.py",
@@ -116,9 +115,10 @@ def repository_wide_test_failures(tree: Path) -> Iterator[Failure]:
         text=True,
         timeout=CHECK_TIMEOUT_SECONDS,
     )
-    if completed.returncode not in TESTS_RAN_EXIT_CODES:
+    broken_tests = BROKEN_TEST.findall(completed.stdout)
+    if not broken_tests:
         completed.check_returncode()
-    for test in BROKEN_TEST.findall(completed.stdout):
+    for test in broken_tests:
         yield Failure(f"test {test}", f"{test} fails")
 
 
