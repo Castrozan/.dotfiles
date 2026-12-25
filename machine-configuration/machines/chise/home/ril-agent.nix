@@ -13,6 +13,8 @@
     "wellput"
   ];
 
+  programs.ril.agent.notificationCommand = "agent-notify";
+
   programs.ril.agent.skillDirectories = [
     config.clawdeAgentSkillSetDirectories.ril
     "${config.home.homeDirectory}/.dotfiles"

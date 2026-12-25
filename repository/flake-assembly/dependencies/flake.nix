@@ -113,7 +113,7 @@
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
 
     read-it-later = {
-      url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=0524d88c1ddcb4c7ab2503e28ab24690722c5567";
+      url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=46396476191489762b1c1cbf894a685b77aaee03";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
