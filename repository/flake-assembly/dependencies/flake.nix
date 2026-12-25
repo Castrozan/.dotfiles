@@ -126,7 +126,7 @@
     orchestrator.url = "github:Castrozan/orchestrator/";
     orchestrator.inputs.nixpkgs.follows = "nixpkgs";
 
-    blood-nix.url = "github:grisetio/blood-nix/1bfef7b63ed3423d69366674909c7d7e302c8fd1";
+    blood-nix.url = "github:grisetio/blood-nix/2fc168fc7611d011ecacc20c7e6a6d3ed063c89d";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     devenv.url = "github:cachix/devenv/v2.2.1";

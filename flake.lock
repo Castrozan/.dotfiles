@@ -280,17 +280,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798128460,
-        "narHash": "sha256-OEgmAX6UV49Cixf7NpEhojcNMPOFiNbcdeV7lz0WlY8=",
+        "lastModified": 1798214065,
+        "narHash": "sha256-rFxUX2vnhxBxir5emSfFzsl7OulWr1fCm47GN60twWY=",
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "rev": "2fc168fc7611d011ecacc20c7e6a6d3ed063c89d",
         "type": "github"
       },
       "original": {
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "rev": "2fc168fc7611d011ecacc20c7e6a6d3ed063c89d",
         "type": "github"
       }
     },
