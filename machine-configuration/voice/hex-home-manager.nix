@@ -6,6 +6,13 @@
   ...
 }:
 let
+  hexCommand = lib.escapeShellArgs [
+    (lib.getExe' pkgs.coreutils "timeout")
+    "--kill-after=2s"
+    "8s"
+    (lib.getExe config.programs.hex.package)
+  ];
+  vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
   hexDictationNotifier = import ./hex-dictation-notifier-package.nix { inherit pkgs lib; };
 in
 {
@@ -19,12 +26,22 @@ in
     };
     autostart = true;
     shortcut = "control+option+space";
-    model = "parakeet_v3";
-    language = "en";
-    settings = (builtins.fromJSON (builtins.readFile ./hex-settings.json)) // {
-      avoid_bluetooth_microphone = false;
-    };
+    installModel = true;
+    settings =
+      (builtins.fromJSON (builtins.readFile ./hex-settings.json))
+      // (builtins.fromJSON (builtins.readFile ./hex-speech-settings.json))
+      // {
+        avoid_bluetooth_microphone = false;
+      };
   };
+
+  home.activation.hexVocabulary = lib.hm.dag.entryAfter [ "hexSettings" ] ''
+    if ${hexCommand} status --json >/dev/null 2>&1; then
+      ${vocabularyCommands}
+    else
+      warnEcho "Hex is not responding. Start Hex, then rebuild to apply its vocabulary."
+    fi
+  '';
 
   home.file.".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
 

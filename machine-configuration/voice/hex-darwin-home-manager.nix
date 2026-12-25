@@ -12,6 +12,9 @@ let
     "8s"
     "/Applications/Hex.app/Contents/MacOS/hex"
   ];
+  speechSettings = builtins.fromJSON (builtins.readFile ./hex-speech-settings.json);
+  speechModel = speechSettings."transcription.model";
+  vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
   hexDictationNotifier = import ./hex-dictation-notifier-package.nix { inherit pkgs lib; };
 in
 {
@@ -40,7 +43,9 @@ in
       run ${hexCommand} settings set recording_audio_behavior do_nothing
       run ${hexCommand} settings set release_microphone_while_idle true
       run ${hexCommand} settings set capture.enabled false
-      run ${hexCommand} model use parakeet_v3 || run ${hexCommand} model install parakeet_v3
+      run ${hexCommand} model use ${speechModel} || run ${hexCommand} model install ${speechModel}
+      run ${hexCommand} settings apply ${./hex-speech-settings.json}
+      ${vocabularyCommands}
       # enable_on_launch requires listener_control, which Hex does not provide on macOS.
       run ${hexCommand} launch-at-login on
     else

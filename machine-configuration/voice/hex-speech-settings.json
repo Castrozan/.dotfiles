@@ -1,0 +1,11 @@
+{
+  "transcription.model": "cohere_transcribe_2",
+  "transcription.language": "auto",
+  "labs.only_my_languages": true,
+  "labs.auto_languages": [
+    "en",
+    "pt"
+  ],
+  "labs.vocabulary_spellings": true,
+  "labs.sound_alike_vocabulary": true
+}
