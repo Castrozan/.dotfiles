@@ -7,7 +7,7 @@ unstable.buildGo127Module {
     owner = "rednafi";
     repo = "rexdiff";
     rev = "b74ab91e9063e868c207d0535dff02ccd67ed1e6";
-    hash = unstable.lib.fakeHash;
+    hash = "sha256-AjYze24Us6vw3RQhB83UevP3W1hBGfECxCM2IfyQWtI=";
   };
 
   vendorHash = "sha256-cuONUZGA6fuR+JRMeOgj280Zamg08JQP8yB2mEIoYgs=";
