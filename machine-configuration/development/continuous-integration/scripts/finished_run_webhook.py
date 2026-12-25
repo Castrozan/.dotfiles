@@ -19,13 +19,20 @@ def is_signed_by_github(secret, body, signature):
     return hmac.compare_digest(expected.encode(), signature.encode())
 
 
+def is_completed_run(event, delivery):
+    return event == "workflow_run" and delivery["action"] == "completed"
+
+
+def is_unsuccessful_push_to_main(run):
+    is_push_to_main = run["event"] == "push" and run["head_branch"] == "main"
+    return is_push_to_main and run["conclusion"] != "success"
+
+
 def unsuccessful_main_run(event, delivery):
-    if event != "workflow_run" or delivery["action"] != "completed":
+    if not is_completed_run(event, delivery):
         return None
     run = delivery["workflow_run"]
-    if run["event"] != "push" or run["head_branch"] != "main":
-        return None
-    return None if run["conclusion"] == "success" else run["id"]
+    return run["id"] if is_unsuccessful_push_to_main(run) else None
 
 
 class FinishedRunRequest(BaseHTTPRequestHandler):

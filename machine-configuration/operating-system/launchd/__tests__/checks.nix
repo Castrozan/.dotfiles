@@ -64,7 +64,10 @@ let
   restartScript = ../scripts/restart-launch-agent-on-new-package.sh;
   fakeLaunchctl = pkgs.writeShellScriptBin "launchctl" ''
     test "$1" = print
-    printf 'program = %s/bin/example\n' ${pkgs.hello}
+    printf 'program = %s/bin/example\n\tpid = 42\n' ${pkgs.hello}
+  '';
+  idleLaunchctl = pkgs.writeShellScriptBin "launchctl" ''
+    printf '\tstate = not running\n'
   '';
   fakeNixStore = pkgs.writeShellScriptBin "nix-store" ''
     printf '%s\n' "$*" >> "$NIX_STORE_INVOCATIONS"
@@ -111,9 +114,11 @@ in
         mkdir -p source destination roots
         printf 'new plist' >source/com.dotfiles.example.plist
         printf 'old plist' >destination/com.dotfiles.example.plist
-        export PATH=${inactiveLaunchctl}/bin:${pkgs.coreutils}/bin:${pkgs.diffutils}/bin:${pkgs.gnugrep}/bin
-        ${pkgs.bash}/bin/bash ${../scripts/preserve-running-launch-agent.sh} com.dotfiles.example source/com.dotfiles.example.plist destination/com.dotfiles.example.plist roots
-        grep -qxF 'old plist' destination/com.dotfiles.example.plist
+        for launchctl in ${inactiveLaunchctl} ${idleLaunchctl}; do
+          PATH=$launchctl/bin:${pkgs.coreutils}/bin:${pkgs.diffutils}/bin:${pkgs.gnugrep}/bin \
+            ${pkgs.bash}/bin/bash ${../scripts/preserve-running-launch-agent.sh} com.dotfiles.example source/com.dotfiles.example.plist destination/com.dotfiles.example.plist roots
+          grep -qxF 'old plist' destination/com.dotfiles.example.plist
+        done
         touch $out
       '';
 
