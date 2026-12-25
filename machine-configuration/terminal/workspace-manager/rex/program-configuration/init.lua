@@ -1,6 +1,6 @@
 require("custom_actions")
 require("key_bindings")
-require("focused_session_window")
 require("hosts")
 require("claude_resume")
 require("pi_resume")
+require("plugins")

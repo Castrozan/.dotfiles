@@ -116,9 +116,8 @@ def brightness_targets(target: float, state: dict) -> tuple[int, int]:
 def set_brightness_percentage(target: float) -> None:
     state = get_brightness_state()
     hardware, gamma = brightness_targets(target, state)
-    if gamma != state["gamma"]:
-        if not apply_compositor_gamma_percentage(gamma):
-            raise RuntimeError("Could not apply compositor dimming")
+    if gamma != state["gamma"] and not apply_compositor_gamma_percentage(gamma):
+        raise RuntimeError("Could not apply compositor dimming")
     write_persisted_gamma_percentage(gamma)
     if state["hardwareActive"] and hardware != state["hardware"]:
         set_hardware_brightness_percentage(hardware)

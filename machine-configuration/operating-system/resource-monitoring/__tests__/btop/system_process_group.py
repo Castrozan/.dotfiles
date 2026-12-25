@@ -24,9 +24,12 @@ def verify_system_process_group(binary, directory):
             "dbus-daemon",
         } and group.startswith("0::/system.slice/"):
             service_pid = process.name
-        if name == "python" and re.search(r"(?m)^Uid:\s+0\s", status):
-            if "0::/media.slice/" in group:
-                root_application_pid = process.name
+        if (
+            name == "python"
+            and re.search(r"(?m)^Uid:\s+0\s", status)
+            and "0::/media.slice/" in group
+        ):
+            root_application_pid = process.name
     if service_pid is None:
         print("Service-group UI fixture unavailable in this process namespace")
         return

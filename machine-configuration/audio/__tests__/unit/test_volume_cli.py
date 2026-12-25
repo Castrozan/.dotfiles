@@ -7,10 +7,12 @@ import volume
 class TestMain:
     @pytest.mark.parametrize("args", [[], ["--get"]])
     def test_get_volume(self, capsys, args):
-        with patch("volume.sys.argv", ["cmd", *args]):
-            with patch("volume.get_volume_for_active_sink", return_value=65):
-                volume.main()
-                assert capsys.readouterr().out.strip() == "65"
+        with (
+            patch("volume.sys.argv", ["cmd", *args]),
+            patch("volume.get_volume_for_active_sink", return_value=65),
+        ):
+            volume.main()
+            assert capsys.readouterr().out.strip() == "65"
 
     @pytest.mark.parametrize(
         ("flag", "function", "args"),
@@ -24,19 +26,23 @@ class TestMain:
         ],
     )
     def test_dispatches_action(self, flag, function, args):
-        with patch("volume.sys.argv", ["cmd", flag]):
-            with patch(f"volume.{function}") as action:
-                volume.main()
-                action.assert_called_once_with(*args)
+        with (
+            patch("volume.sys.argv", ["cmd", flag]),
+            patch(f"volume.{function}") as action,
+        ):
+            volume.main()
+            action.assert_called_once_with(*args)
 
     def test_get_icon(self, capsys):
-        with patch("volume.sys.argv", ["cmd", "--get-icon"]):
-            with patch(
+        with (
+            patch("volume.sys.argv", ["cmd", "--get-icon"]),
+            patch(
                 "volume.get_volume_icon_path",
                 return_value="/path/volume-high.png",
-            ):
-                volume.main()
-                assert "volume-high.png" in capsys.readouterr().out
+            ),
+        ):
+            volume.main()
+            assert "volume-high.png" in capsys.readouterr().out
 
     def test_get_mic_icon(self, capsys):
         with patch("volume.sys.argv", ["cmd", "--get-mic-icon"]):

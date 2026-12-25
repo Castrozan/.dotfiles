@@ -148,6 +148,12 @@ def _parse_event(line: bytes) -> tuple[datetime, dict]:
     }
 
 
+def _valid_events(stream: BinaryIO) -> Iterator[tuple[datetime, dict]]:
+    for line in stream.read(MAX_FILE_BYTES).splitlines():
+        with suppress(ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            yield _parse_event(line)
+
+
 def read_feature_events(minutes: int) -> list[dict]:
     path = _event_path()
     now = datetime.now(UTC)
@@ -156,11 +162,9 @@ def read_feature_events(minutes: int) -> list[dict]:
     with suppress(OSError), _locked(path, write=False):
         for event_path in (path.with_suffix(".jsonl.1"), path):
             with suppress(OSError), _open_private(event_path, "rb") as stream:
-                for line in stream.read(MAX_FILE_BYTES).splitlines():
-                    with suppress(
-                        ValueError, TypeError, KeyError, OverflowError, RecursionError
-                    ):
-                        timestamp, event = _parse_event(line)
-                        if cutoff <= timestamp <= now:
-                            events.append((timestamp, event))
+                events += [
+                    (timestamp, event)
+                    for timestamp, event in _valid_events(stream)
+                    if cutoff <= timestamp <= now
+                ]
     return [event for _, event in sorted(events, key=lambda entry: entry[0])]

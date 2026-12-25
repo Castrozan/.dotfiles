@@ -47,11 +47,13 @@ class TestFindReceiverCommandInterfacePath:
             )
 
     def test_reports_missing_receiver(self):
-        with patch.object(corsair_mouse_brightness.hid, "enumerate", return_value=[]):
-            with pytest.raises(
+        with (
+            patch.object(corsair_mouse_brightness.hid, "enumerate", return_value=[]),
+            pytest.raises(
                 corsair_mouse_brightness.CorsairMouseError, match="not connected"
-            ):
-                corsair_mouse_brightness.find_receiver_command_interface_path()
+            ),
+        ):
+            corsair_mouse_brightness.find_receiver_command_interface_path()
 
 
 class TestGetProperty:

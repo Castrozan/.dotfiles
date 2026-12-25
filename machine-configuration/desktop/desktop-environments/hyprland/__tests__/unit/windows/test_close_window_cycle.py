@@ -22,9 +22,11 @@ class TestTruncateHistoryFile:
             for i in range(15)
         ]
         history_file.write_text("\n".join(entries) + "\n")
-        with patch.object(script, "CLOSED_WINDOWS_HISTORY_FILE", history_file):
-            with patch.object(script, "MAX_HISTORY_ENTRIES", 10):
-                script.truncate_history_file_to_max_entries()
+        with (
+            patch.object(script, "CLOSED_WINDOWS_HISTORY_FILE", history_file),
+            patch.object(script, "MAX_HISTORY_ENTRIES", 10),
+        ):
+            script.truncate_history_file_to_max_entries()
         lines = history_file.read_text().splitlines()
         assert len(lines) == 10
         assert '"cmd14"' in lines[-1]

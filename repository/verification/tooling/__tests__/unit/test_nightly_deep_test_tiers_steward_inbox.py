@@ -19,24 +19,22 @@ class TestAFailedNightReachesTheSteward:
         monkeypatch.setenv("STEWARD_WORKSPACE_DIR", str(self.steward_workspace))
 
     def run_the_night_with_tiers_failing(self, failed_tiers, skipped_tiers=()):
-        with patch(
-            "nightly_deep_test_tiers.run_every_tier_reporting_all_failures",
-            return_value=(failed_tiers, list(skipped_tiers)),
-        ):
-            with patch(
+        with (
+            patch(
+                "nightly_deep_test_tiers.run_every_tier_reporting_all_failures",
+                return_value=(failed_tiers, list(skipped_tiers)),
+            ),
+            patch(
                 "nightly_deep_test_tiers.untracked_paths_in_repository",
                 return_value=set(),
-            ):
-                with patch(
-                    "nightly_deep_test_tiers.remove_generated_cache_directories"
-                ):
-                    with patch(
-                        "nightly_deep_test_tiers.prune_docker_build_leftovers_the_run_did_not_reuse"
-                    ):
-                        with patch(
-                            "nightly_deep_test_tiers.report_paths_the_run_left_behind"
-                        ):
-                            return nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up()
+            ),
+            patch("nightly_deep_test_tiers.remove_generated_cache_directories"),
+            patch(
+                "nightly_deep_test_tiers.prune_docker_build_leftovers_the_run_did_not_reuse"
+            ),
+            patch("nightly_deep_test_tiers.report_paths_the_run_left_behind"),
+        ):
+            return nightly_deep_test_tiers.run_the_deep_tiers_and_clean_up()
 
     def inbox_messages(self):
         inbox = self.steward_workspace / "inbox"
@@ -67,10 +65,12 @@ class TestAFailedNightReachesTheSteward:
         assert self.inbox_messages() == []
 
     def test_a_night_that_cannot_run_leaves_a_message(self):
-        with patch("nightly_deep_test_tiers.current_hour", return_value=3):
-            with patch("nightly_deep_test_tiers.sys.argv", ["nightly"]):
-                with patch("nightly_deep_test_tiers.shutil.which", return_value=None):
-                    nightly_deep_test_tiers.main()
+        with (
+            patch("nightly_deep_test_tiers.current_hour", return_value=3),
+            patch("nightly_deep_test_tiers.sys.argv", ["nightly"]),
+            patch("nightly_deep_test_tiers.shutil.which", return_value=None),
+        ):
+            nightly_deep_test_tiers.main()
         [message_file] = self.inbox_messages()
         assert (
             nightly_deep_test_tiers.CANNOT_RUN_VERDICT

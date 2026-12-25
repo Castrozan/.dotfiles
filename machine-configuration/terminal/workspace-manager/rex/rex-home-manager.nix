@@ -19,14 +19,11 @@ in
   imports = [
     ../../multiplexer/rex/rex-hosts-home-manager.nix
     ../../multiplexer/rex/rex-key-bindings-home-manager.nix
+    ./plugins/rex-plugins-home-manager.nix
   ];
 
   custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
     toString rexOpenWindowOnFocusedSession;
-
-  xdg.configFile."rex/focused_session_window_opener.lua".text = ''
-    return "${rexOpenWindowOnFocusedSession}"
-  '';
 
   xdg.configFile."rex" = {
     source = ./program-configuration;

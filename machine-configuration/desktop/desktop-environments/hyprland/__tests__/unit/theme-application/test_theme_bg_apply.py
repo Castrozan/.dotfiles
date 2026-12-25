@@ -12,9 +12,8 @@ class TestApplyCurrentBackground:
         bg_link.symlink_to(tmp_path / "nonexistent.png")
         monkeypatch.setattr(theme_bg_apply, "CURRENT_BACKGROUND_LINK", bg_link)
 
-        with patch("theme_bg_apply.subprocess.run"):
-            with pytest.raises(SystemExit):
-                theme_bg_apply.apply_current_background()
+        with patch("theme_bg_apply.subprocess.run"), pytest.raises(SystemExit):
+            theme_bg_apply.apply_current_background()
 
     def test_uses_awww_with_no_transition_for_quickshell_overlay(
         self, tmp_path, monkeypatch
