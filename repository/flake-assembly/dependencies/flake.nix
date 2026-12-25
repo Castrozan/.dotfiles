@@ -68,7 +68,7 @@
     };
 
     opencli-jobs = {
-      url = "github:Castrozan/opencli-jobs/b6bb4391be092da2080b9e5dccca724c224317d2";
+      url = "github:Castrozan/opencli-jobs/2b110a38037c16e2fe861aa323e475771ff86fb4";
       flake = false;
     };
 

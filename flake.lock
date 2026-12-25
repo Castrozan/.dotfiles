@@ -1785,17 +1785,17 @@
     "opencli-jobs": {
       "flake": false,
       "locked": {
-        "lastModified": 1795903402,
-        "narHash": "sha256-e8+FRyxd49mwLk/y3vZke3m6dc97OlbhoiSVhkGGqmw=",
+        "lastModified": 1798160603,
+        "narHash": "sha256-3eoxDDBxEGc9FYC+nUauRxvqOcAq+65nhDZBMOeOd+E=",
         "owner": "Castrozan",
         "repo": "opencli-jobs",
-        "rev": "b6bb4391be092da2080b9e5dccca724c224317d2",
+        "rev": "2b110a38037c16e2fe861aa323e475771ff86fb4",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "opencli-jobs",
-        "rev": "b6bb4391be092da2080b9e5dccca724c224317d2",
+        "rev": "2b110a38037c16e2fe861aa323e475771ff86fb4",
         "type": "github"
       }
     },
