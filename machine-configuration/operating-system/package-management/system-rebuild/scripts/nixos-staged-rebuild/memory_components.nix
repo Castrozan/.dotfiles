@@ -28,11 +28,7 @@ let
     })
   ];
   components = {
-    devenv =
-      if pkgs.stdenv.hostPlatform.isLinux then
-        publicFlake.packages.${system}.devenv.drvPath
-      else
-        inputs.devenv.packages.${system}.devenv.drvPath;
+    devenv = publicFlake.packages.${system}.devenv.drvPath;
     test_environment =
       (import (source + "/repository/verification/tooling/test-suite-environment.nix") {
         inherit pkgs inputs;
