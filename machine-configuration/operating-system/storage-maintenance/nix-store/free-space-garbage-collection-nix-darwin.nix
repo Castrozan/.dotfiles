@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -24,11 +25,13 @@ in
       config.nix.package
       pkgs.lsof
     ];
-    serviceConfig = {
-      ProgramArguments = policy.collectionCommand {
+    command = lib.escapeShellArgs (
+      policy.collectionCommand {
         stateFile = "/var/db/${label}/free-bytes-after-last-collection";
         homeRoot = "/Users";
-      };
+      }
+    );
+    serviceConfig = {
       RunAtLoad = true;
       StartInterval = policy.checkIntervalSeconds;
       ProcessType = "Background";
