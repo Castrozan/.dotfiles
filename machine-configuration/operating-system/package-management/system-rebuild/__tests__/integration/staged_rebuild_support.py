@@ -139,13 +139,6 @@ def write_timeout_fixture(directory):
     return timeout
 
 
-def write_build_everything_fixture(directory):
-    build_everything = directory / "build-everything"
-    build_everything.write_text(f'#!{shutil.which("bash")}\nshift\nexec "$@"\n')
-    build_everything.chmod(0o755)
-    return build_everything
-
-
 def build_staged_environment(managed_environment, directory):
     write_nix_client_fixture(directory)
     systemctl = directory / "systemctl"
@@ -159,6 +152,7 @@ def build_staged_environment(managed_environment, directory):
     systemctl.chmod(0o755)
     library = native_fixtures.write_native_library_fixture(directory)
     activation = native_fixtures.write_rollback_activation_fixture(directory)
+    build_everything = native_fixtures.write_build_everything_fixture(directory)
     timer = write_time_fixture(directory)
     write_timeout_fixture(directory)
     return {
@@ -169,7 +163,7 @@ def build_staged_environment(managed_environment, directory):
         "PYTHONNOUSERSITE": "true",
         "REBUILD_COMMAND_TIME": str(timer),
         "ROLLBACK_ACTIVATION": str(activation),
-        "REFUSE_KNOWN_BUILD_FAILURES": str(write_build_everything_fixture(directory)),
+        "REFUSE_KNOWN_BUILD_FAILURES": str(build_everything),
         "NIXOS_STAGED_REBUILD_PYTHON": sys.executable,
         "NIXOS_STAGED_REBUILD_SCRIPTS": str(SCRIPTS),
         "TEST_PHASE_DIRECTORY": str(directory),
