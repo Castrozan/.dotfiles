@@ -1,0 +1,16 @@
+{
+  "dictation_hotkey": "control+option+space",
+  "show_dock_icon": false,
+  "labs.return_to_app": true,
+  "labs.prompt_rewrite": true,
+  "dictation_processing.modes": [
+    {
+      "name": "Coding agents",
+      "applications": [
+        "Rex"
+      ],
+      "browser_hosts": [],
+      "prompt_rewrite": true
+    }
+  ]
+}

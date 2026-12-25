@@ -1,9 +1,9 @@
 {
-  "history_retention": "off",
+  "history_retention": "week",
   "sound_effects": false,
   "recording_audio_behavior": "do_nothing",
   "release_microphone_while_idle": true,
-  "capture.enabled": false,
+  "capture.enabled": true,
   "labs.live_text": true,
   "labs.faster_live_text": true,
   "labs.cancel_any_mode": true,
@@ -21,5 +21,18 @@
   "labs.picker_downloaded": true,
   "labs.benchmark_details": true,
   "labs.api_timestamps": true,
-  "labs.api_processing": true
+  "labs.api_processing": true,
+  "transcription.model": "cohere_transcribe_2",
+  "transcription.language": "auto",
+  "labs.only_my_languages": true,
+  "labs.auto_languages": [
+    "en",
+    "pt"
+  ],
+  "labs.vocabulary_spellings": true,
+  "labs.sound_alike_vocabulary": true,
+  "meetings.enabled": true,
+  "labs.yolo_mode": true,
+  "labs.unload_idle": true,
+  "labs.annotate_agent_tools": true
 }

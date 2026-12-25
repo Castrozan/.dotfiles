@@ -27,12 +27,9 @@ in
     autostart = true;
     shortcut = "control+option+space";
     installModel = true;
-    settings =
-      (builtins.fromJSON (builtins.readFile ./hex-settings.json))
-      // (builtins.fromJSON (builtins.readFile ./hex-speech-settings.json))
-      // {
-        avoid_bluetooth_microphone = false;
-      };
+    settings = (builtins.fromJSON (builtins.readFile ./hex-settings.json)) // {
+      avoid_bluetooth_microphone = false;
+    };
   };
 
   home.activation.hexVocabulary = lib.hm.dag.entryAfter [ "hexSettings" ] ''
@@ -44,6 +41,8 @@ in
   '';
 
   home.file.".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
+  home.file.".local/share/hex-annotate-guide/SKILL.md".source =
+    "${inputs.hex}/skills/hex-annotate/SKILL.md";
 
   systemd.user.services.hex.Service.Environment = [
     "GGML_VK_ALLOW_SYSMEM_FALLBACK=1"
@@ -69,6 +68,7 @@ in
   xdg.configFile."hypr-host/input.conf".text = lib.mkAfter ''
     bindd = CTRL ALT, SPACE, HEX dictation, global, anomaly.hex:dictation-CTRL-ALT-space
     bindd = CTRL ALT, V, Paste last HEX dictation, global, anomaly.hex:paste-last-CTRL-ALT-v
+    bindd = , F9, HEX annotate, global, anomaly.hex:capture
     bindd = ALT, A, HEX push-to-talk start, exec, ${config.programs.hex.package}/bin/hex dictation start
     bindrd = ALT, A, HEX push-to-talk stop, exec, ${config.programs.hex.package}/bin/hex dictation stop
   '';
