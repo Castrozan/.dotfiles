@@ -24,8 +24,7 @@ in
   domain-dev-devenv-package =
     mkEvalCheck "domain-dev-devenv-package" (hasPackageMatching ".*devenv.*")
       "devenv package should be installed";
-}
-// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+
   domain-dev-devenv-cache-source-guard = mkEvalCheck "domain-dev-devenv-cache-source-guard" (
     !(builtins.tryEval changedSourcePackage.binaryCache).success
   ) "A changed Devenv input must reject stale cached binary metadata";
