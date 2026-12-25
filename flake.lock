@@ -272,6 +272,29 @@
         "type": "github"
       }
     },
+    "blood-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
+          "memory-system",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798128460,
+        "narHash": "sha256-OEgmAX6UV49Cixf7NpEhojcNMPOFiNbcdeV7lz0WlY8=",
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "type": "github"
+      }
+    },
     "cachix": {
       "inputs": {
         "devenv": [
@@ -468,10 +491,11 @@
         "impasto": "impasto",
         "karabiner-recovery": "karabiner-recovery",
         "lazygit": "lazygit",
+        "memory-system": "memory-system",
         "neovim": "neovim",
         "nix-darwin": "nix-darwin",
         "nixgl": "nixgl",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_8",
         "nixpkgs-latest": "nixpkgs-latest",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "opencli-jobs": "opencli-jobs",
@@ -727,6 +751,24 @@
     "flake-utils_3": {
       "inputs": {
         "systems": "systems_7"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_4": {
+      "inputs": {
+        "systems": "systems_8"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -1416,6 +1458,57 @@
         "type": "github"
       }
     },
+    "memex": {
+      "inputs": {
+        "flake-utils": "flake-utils_2",
+        "nixpkgs": [
+          "dependencies",
+          "memory-system",
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "dependencies",
+          "memory-system",
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798138062,
+        "narHash": "sha256-TUjiZcneOGLGNEHnZQaYDR+klqo6t8sX0o8d0ysxP0k=",
+        "owner": "nicosuave",
+        "repo": "memex",
+        "rev": "d5e1783a46e96dedf916f7fcffed2b164ac1e9c7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nicosuave",
+        "repo": "memex",
+        "rev": "d5e1783a46e96dedf916f7fcffed2b164ac1e9c7",
+        "type": "github"
+      }
+    },
+    "memory-system": {
+      "inputs": {
+        "blood-nix": "blood-nix",
+        "memex": "memex",
+        "nixpkgs": "nixpkgs_7",
+        "rust-overlay": "rust-overlay_3"
+      },
+      "locked": {
+        "lastModified": 1798163085,
+        "narHash": "sha256-bj0fLcYehp0IXJtB9Jk5S5PddVDI9sEulypc3MvRHYg=",
+        "ref": "refs/heads/main",
+        "rev": "fdd08a0c35173361aa1db80c6ffbd3f245f05ea6",
+        "revCount": 5,
+        "type": "git",
+        "url": "ssh://git@github.com/Castrozan/memory-system"
+      },
+      "original": {
+        "rev": "fdd08a0c35173361aa1db80c6ffbd3f245f05ea6",
+        "type": "git",
+        "url": "ssh://git@github.com/Castrozan/memory-system"
+      }
+    },
     "neovim": {
       "inputs": {
         "home-manager": [
@@ -1540,7 +1633,7 @@
     },
     "nixgl": {
       "inputs": {
-        "flake-utils": "flake-utils_2",
+        "flake-utils": "flake-utils_3",
         "nixpkgs": [
           "dependencies",
           "nixpkgs"
@@ -1725,6 +1818,22 @@
     },
     "nixpkgs_7": {
       "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_8": {
+      "locked": {
         "lastModified": 1792898606,
         "narHash": "sha256-Mg3rRjsbMqhSMxop5PYMXos8SwAjejrxSgVThTvP9eg=",
         "owner": "nixos",
@@ -1739,7 +1848,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_8": {
+    "nixpkgs_9": {
       "locked": {
         "lastModified": 1769188852,
         "narHash": "sha256-aBAGyMum27K7cP5OR7BMioJOF3icquJMZDDgk6ZEg1A=",
@@ -1862,8 +1971,8 @@
     },
     "qmd": {
       "inputs": {
-        "flake-utils": "flake-utils_3",
-        "nixpkgs": "nixpkgs_8"
+        "flake-utils": "flake-utils_4",
+        "nixpkgs": "nixpkgs_9"
       },
       "locked": {
         "lastModified": 1794973026,
@@ -1986,6 +2095,28 @@
         "type": "github"
       }
     },
+    "rust-overlay_3": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
+          "memory-system",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798141607,
+        "narHash": "sha256-+iYIytyKcriYO5+NlCPa9pNllYLcE+hQg0rSODPBGrI=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "d4c16057e15ae2f8bb7111d065bdbb6cd50dfae3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
     "shorts-automation": {
       "inputs": {
         "nixpkgs": [
@@ -2022,7 +2153,7 @@
           "nixpkgs"
         ],
         "nur": "nur",
-        "systems": "systems_8",
+        "systems": "systems_9",
         "tinted-kitty": "tinted-kitty",
         "tinted-schemes": "tinted-schemes",
         "tinted-tmux": "tinted-tmux",
@@ -2149,6 +2280,21 @@
       }
     },
     "systems_8": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_9": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
