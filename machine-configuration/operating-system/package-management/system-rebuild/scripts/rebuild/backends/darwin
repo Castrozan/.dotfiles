@@ -8,7 +8,7 @@ current_system_symlink_target_before_switch=""
 current_system_symlink_mtime_before_switch=""
 
 run_privileged() {
-	"$REBUILD_MEMORY_REPORTER" run darwin_rebuild sudo "$@"
+	sudo env "REBUILD_MEMORY_RECORDS=${REBUILD_MEMORY_RECORDS:-}" "$@"
 }
 
 read_current_system_symlink_target() {
