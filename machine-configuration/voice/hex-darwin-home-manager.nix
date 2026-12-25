@@ -32,20 +32,24 @@ in
     };
   };
 
-  home.file.".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
-  home.file.".local/share/hex-annotate-guide/SKILL.md".source =
-    "${inputs.hex}/skills/hex-annotate/SKILL.md";
+  home = {
+    file = {
+      ".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
+      ".local/share/hex-annotate-guide/SKILL.md".source = "${inputs.hex}/skills/hex-annotate/SKILL.md";
+    };
 
-  home.activation.hexSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ -x /Applications/Hex.app/Contents/MacOS/hex ] && ${hexCommand} status --json >/dev/null 2>&1; then
-      run ${hexCommand} model use ${speechModel} || run ${hexCommand} model install ${speechModel}
-      run ${hexCommand} settings apply ${./hex-settings.json}
-      run ${hexCommand} settings apply ${./hex-darwin-settings.json}
-      ${vocabularyCommands}
-      # enable_on_launch requires listener_control, which Hex does not provide on macOS.
-      run ${hexCommand} launch-at-login on
-    else
-      warnEcho "Hex is not responding. Open Hex, then rebuild to apply its settings."
-    fi
-  '';
+    activation.hexSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ -x /Applications/Hex.app/Contents/MacOS/hex ] && ${hexCommand} status --json >/dev/null 2>&1; then
+        run ${hexCommand} model use ${speechModel} || run ${hexCommand} model install ${speechModel}
+        run ${hexCommand} settings apply ${./hex-settings.json}
+        run ${hexCommand} settings apply ${./hex-darwin-settings.json}
+        ${vocabularyCommands}
+        # enable_on_launch requires listener_control, which Hex does not provide on macOS.
+        run ${hexCommand} launch-at-login on
+      else
+        warnEcho "Hex is not responding. Open Hex, then rebuild to apply its settings."
+      fi
+    '';
+  };
+
 }

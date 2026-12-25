@@ -32,17 +32,20 @@ in
     };
   };
 
-  home.activation.hexVocabulary = lib.hm.dag.entryAfter [ "hexSettings" ] ''
-    if ${hexCommand} status --json >/dev/null 2>&1; then
-      ${vocabularyCommands}
-    else
-      warnEcho "Hex is not responding. Start Hex, then rebuild to apply its vocabulary."
-    fi
-  '';
+  home = {
+    file = {
+      ".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
+      ".local/share/hex-annotate-guide/SKILL.md".source = "${inputs.hex}/skills/hex-annotate/SKILL.md";
+    };
 
-  home.file.".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
-  home.file.".local/share/hex-annotate-guide/SKILL.md".source =
-    "${inputs.hex}/skills/hex-annotate/SKILL.md";
+    activation.hexVocabulary = lib.hm.dag.entryAfter [ "hexSettings" ] ''
+      if ${hexCommand} status --json >/dev/null 2>&1; then
+        ${vocabularyCommands}
+      else
+        warnEcho "Hex is not responding. Start Hex, then rebuild to apply its vocabulary."
+      fi
+    '';
+  };
 
   systemd.user.services.hex.Service.Environment = [
     "GGML_VK_ALLOW_SYSMEM_FALLBACK=1"
