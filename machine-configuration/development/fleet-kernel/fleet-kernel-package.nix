@@ -21,21 +21,32 @@ let
     checks = "machine-configuration/development/fleet-kernel/landing-checks/landing_failures.py";
     state_directory = "${config.xdg.stateHome}/fleet-kernel";
   };
-in
-pkgs.writeShellApplication {
-  name = "fleet-kernel";
-  runtimeInputs = [
-    pkgs.git
-    (import ../../../repository/verification/tooling/python-test-environment.nix {
-      inherit pkgs inputs;
-    })
-    pkgs.nixfmt
-    localLintTools.lint
-  ];
-  text = ''
-    mapfile -t repository_variables < <(git rev-parse --local-env-vars)
-    unset "''${repository_variables[@]}"
-    export FLEET_KERNEL_CONFIG=${settings}
-    exec ${kernel}/bin/fleet-kernel "$@"
+  kernelWithItsTools = pkgs.writeShellApplication {
+    name = "fleet-kernel";
+    runtimeInputs = [
+      pkgs.git
+      (import ../../../repository/verification/tooling/python-test-environment.nix {
+        inherit pkgs inputs;
+      })
+      pkgs.nixfmt
+      localLintTools.lint
+    ];
+    text = ''
+      mapfile -t repository_variables < <(git rev-parse --local-env-vars)
+      unset "''${repository_variables[@]}"
+      export FLEET_KERNEL_CONFIG=${settings}
+      exec ${kernel}/bin/fleet-kernel "$@"
+    '';
+  };
+  kernelStartedOnEveryCommand = pkgs.runCommand "fleet-kernel-unwrapped" { } ''
+    mkdir -p $out/bin
+    ln -s ${kernel}/bin/fleet-kernel $out/bin/fleet-kernel-unwrapped
   '';
+in
+pkgs.symlinkJoin {
+  name = "fleet-kernel";
+  paths = [
+    kernelWithItsTools
+    kernelStartedOnEveryCommand
+  ];
 }
