@@ -109,7 +109,7 @@
       flake = false;
     };
 
-    agent-evals.url = "github:Castrozan/agent-evals/ba9c9b87d19f6b7b61ee8a169b0862c8c1cf3066";
+    agent-evals.url = "github:Castrozan/agent-evals/209290a4ac49655490cb0e30aaef60cd5b32f4a3";
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
 
     read-it-later = {
