@@ -18,6 +18,26 @@ pub fn tree_commits(config: KernelConfig, repository: GovernedRepository, commit
     }
 }
 
+priv fn unpushed_superproject_pinning(config: KernelConfig, submodule_commit: str) -> Option<str> needs { std.sys.Process } {
+    try {
+        let unpushed = git(config.superproject, ["rev-parse", "refs/heads/${config.branch}"])?
+        let pinned = git(config.superproject, ["rev-parse", "$unpushed:${config.submodule}"])?
+        git(config.superproject, ["merge-base", "--is-ancestor", "refs/remotes/origin/${config.branch}", unpushed.clone()])?
+        if pinned == submodule_commit { .Some(unpushed) } else { .None }
+    } catch { CannotJudge { .. } => .None }
+}
+
+pub fn pushed_commits(config: KernelConfig, repository: GovernedRepository, tip: str) -> TreeCommits needs { std.sys.Process } fails { CannotJudge } {
+    let commits = tree_commits(config, repository, tip)?
+    match repository {
+        .Superproject => commits
+        .Submodule => TreeCommits {
+            superproject: unpushed_superproject_pinning(config, tip) ?? commits.superproject.clone(),
+            submodule: commits.submodule.clone(),
+        }
+    }
+}
+
 priv fn has_commit(directory: str, commit: str) -> bool needs { std.sys.Process } {
     try { git(directory, ["cat-file", "-e", "$commit^{commit}"])?; true } catch { CannotJudge { .. } => false }
 }

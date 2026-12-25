@@ -31,7 +31,7 @@ pub layer LandingEvidence.FromGit(config: view KernelConfig): LandingEvidence ne
     fn evidence(repository: GovernedRepository, moved: BranchMove) -> Evidence<Finding> fails { CannotJudge } {
         if !keeps_landed_work(moved) { return Evidence<Finding> { keeps_landed_work: false, before: [], after: [] } }
         let landed = tree_commits(config, repository, moved.base)?
-        let pushed = tree_commits(config, repository, moved.tip)?
+        let pushed = pushed_commits(config, repository, moved.tip)?
         let pushed_tree = prepare_tree(config, "after", pushed, landed)?
         let checks = "$pushed_tree/${config.checks}"
         let changed_paths_file = "${config.state_directory}/changed-paths"
