@@ -8,6 +8,7 @@ let
     pname = "fleet-kernel";
     version = "0.1.0";
     src = ./kernel;
+    extraTestFlags = [ "--timeout=120" ];
   };
   localLintTools = import ../../../repository/verification/tooling/local-lint/local-lint-tools.nix {
     inherit pkgs;
