@@ -127,18 +127,6 @@ def write_time_fixture(directory):
     return timer
 
 
-def write_timeout_fixture(directory):
-    timeout = directory / "timeout"
-    timeout.write_text(
-        f"#!{shutil.which('bash')}\n"
-        'while [[ "${1:-}" == --* ]]; do shift; done\n'
-        "shift\n"
-        'exec "$@"\n'
-    )
-    timeout.chmod(0o755)
-    return timeout
-
-
 def build_staged_environment(managed_environment, directory):
     write_nix_client_fixture(directory)
     systemctl = directory / "systemctl"
@@ -154,7 +142,7 @@ def build_staged_environment(managed_environment, directory):
     activation = native_fixtures.write_rollback_activation_fixture(directory)
     build_everything = native_fixtures.write_build_everything_fixture(directory)
     timer = write_time_fixture(directory)
-    write_timeout_fixture(directory)
+    native_fixtures.write_timeout_fixture(directory)
     return {
         **managed_environment,
         "BASH_ENV": "/dev/null",

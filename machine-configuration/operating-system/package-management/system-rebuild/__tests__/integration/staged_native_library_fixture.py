@@ -10,6 +10,18 @@ def write_build_everything_fixture(directory):
     return build_everything
 
 
+def write_timeout_fixture(directory):
+    timeout = directory / "timeout"
+    timeout.write_text(
+        f"#!{shutil.which('bash')}\n"
+        'while [[ "${1:-}" == --* ]]; do shift; done\n'
+        "shift\n"
+        'exec "$@"\n'
+    )
+    timeout.chmod(0o755)
+    return timeout
+
+
 def write_rollback_activation_fixture(directory):
     activation = directory / "rollback-activation"
     activation.write_text(
