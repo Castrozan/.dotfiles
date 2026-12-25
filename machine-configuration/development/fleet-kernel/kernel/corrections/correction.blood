@@ -23,6 +23,10 @@ pub fn read_correction(line: str) -> Option<Correction> {
     })
 }
 
+pub fn Correction.is_a_rule(correction: Correction) -> bool {
+    correction.rule.starts_with("Always ") || correction.rule.starts_with("Never ")
+}
+
 pub fn read_corrections(document: str) -> Vec<Correction> {
     let corrections: Vec<Correction> = []
     for line in document.lines() {

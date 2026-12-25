@@ -44,6 +44,21 @@ priv fn config() -> fleet_kernel.KernelConfig {
     }
 }
 
+priv fn answer_after_overrides(overrides: u64) -> str {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Stdio.Capture } {
+        try {
+            std.sys.Fs.make_dir_all("/model")?
+            std.sys.write_text("/model/LAWS.json", std.json.encode<Vec<fleet_kernel.CorrectionLaw>>([release_law()]))?
+            std.sys.write_text("/model/USER.md", ACTIVE)?
+            for _ in 0..overrides {
+                fleet_kernel.answer_by_correction(config(), fleet_kernel.commands_run_by("LUCAS_SAID='publish it' gh release create v2 -R owner/shop", "/work"))?
+            }
+            fleet_kernel.answer_by_correction(config(), fleet_kernel.commands_run_by("gh release create v3 -R owner/shop", "/work"))?
+            std.sys.Stdio.Capture.stdout_text()?
+        } catch { _ => "" }
+    }
+}
+
 priv fn answer_with(corrections: Option<str>, command: str) -> (u8, str, Vec<fleet_kernel.LawAnswer>) {
     provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Stdio.Capture } {
         try {
@@ -77,6 +92,17 @@ test "the words of Lucas let one command through and are kept" {
     let (status, _, answers) = answer_with(.Some(ACTIVE), "LUCAS_SAID='publish it' gh release create v2 -R owner/shop")
     assert status == 0
     assert answers.len() == 1 && !answers[0].refused && answers[0].said == "publish it"
+}
+
+test "a law Lucas overrides twice asks to be loosened or dropped" {
+    assert answer_after_overrides(1).contains("Never publish a release yourself")
+    assert !answer_after_overrides(1).contains("too strict")
+    assert answer_after_overrides(2).contains("overridden this law 2 times")
+}
+
+test "a leaning never becomes a law" {
+    let leaning = fleet_kernel.read_corrections(ACTIVE.replace("Never publish", "Prefer not to publish"))
+    assert !fleet_kernel.draft_problems(release_law(), [], leaning).is_empty()
 }
 
 test "a draft is held to its own examples and to every law already in force" {

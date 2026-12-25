@@ -9,6 +9,8 @@ pub struct LawAnswer {
     pub said: str
 }
 
+priv const OVERRIDES_THAT_QUESTION_A_LAW: u64 = 2
+
 priv fn answers_path(config: KernelConfig) -> str { "${config.state_directory}/corrections.jsonl" }
 
 pub fn record_answer(config: KernelConfig, refusal: LawRefusal, said: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
@@ -34,10 +36,22 @@ pub fn recorded_answers(config: KernelConfig) -> Vec<LawAnswer> needs { std.sys.
     answers
 }
 
+priv fn overrides_of(config: KernelConfig, law: CorrectionLaw) -> u64 needs { std.sys.Fs } {
+    let overrides: u64 = 0
+    for answer in recorded_answers(config) {
+        if answer.correction == law.correction && !answer.refused && law.refuses_example(answer.evidence) { overrides += 1 }
+    }
+    overrides
+}
+
 pub fn answer_by_correction(config: KernelConfig, runs: Vec<Invocation>) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, CannotJudge } {
     let .Some((refusal, said)) = commands_refused(config, runs)? else { return 0 }
     record_answer(config, refusal, said) catch { std.sys.IoError { .. } => {} }
     if !said.is_empty() { return 0 }
     std.sys.Stdio.write_out("${refusal.reason()}\nIt would run: ${refusal.evidence}\nIf Lucas asked for this one, put his words first: $SAID_BY_LUCAS='his words' ${refusal.evidence}\n")?
+    let overrides = overrides_of(config, refusal.law)
+    if overrides >= OVERRIDES_THAT_QUESTION_A_LAW {
+        std.sys.Stdio.write_out("Lucas has overridden this law $overrides times. Tell him it may be too strict, so he can loosen it or drop it with fleet-kernel drop ${refusal.law.correction}.\n")?
+    }
     1
 }

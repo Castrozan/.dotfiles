@@ -4,13 +4,11 @@ priv const LONGEST_LIST: u64 = 20
 
 pub const LAW_FORMAT: str = "A law is one JSON file. It holds only while its correction is active in USER.md.\nA star stands for any text. A command law has runs, and about when it covers one subject; a push law has files and adds.\n\n{\n  \"correction\": \"U-000\",\n  \"refuses\": \"publishing a shop release\",\n  \"instead\": \"hand him the draft\",\n  \"runs\": [\"gh release create\", \"gh api *releases\"],\n  \"about\": [\"*shop*\"],\n  \"breaks\": [\"gh release create v1 -R owner/shop\"],\n  \"respects\": [\"gh release view v1 -R owner/shop\"]\n}\n\n{\n  \"correction\": \"U-000\",\n  \"refuses\": \"adding a timer\",\n  \"instead\": \"run it when the tool runs\",\n  \"files\": [\"*.nix\"],\n  \"adds\": [\"systemd.user.timers.* = *{\"],\n  \"breaks\": [\"machine.nix: systemd.user.timers.sweep = {\"],\n  \"respects\": [\"machine.nix: home.packages = [ sweep ];\"]\n}\n"
 
+pub const THE_CUT: str = "A law needs three yeses:\n  1. Did Lucas say always or never about exactly this, beyond one case?\n  2. Does the command or the line alone show the breach, whoever runs it and why?\n  3. Did every past one it catches deserve refusal?\nOne no, and the correction stays written while agents judge each case.\n"
+
 pub fn draft_problems(draft: CorrectionLaw, others: Vec<CorrectionLaw>, corrections: Vec<Correction>) -> Vec<str> {
     let problems: Vec<str> = []
-    let stands = match correction_named(corrections, draft.correction) {
-        .Some(correction) => correction.active,
-        .None => false,
-    }
-    if !stands { problems.push("${draft.correction} is not an active correction") }
+    if correction_problem(draft.correction, corrections) is .Some(problem) { problems.push(problem) }
     if draft.runs.is_empty() == draft.adds.is_empty() { problems.push("a law names either the commands it refuses (runs) or the lines a push may not add (adds)") }
     if draft.judges_pushes() && draft.files.is_empty() { problems.push("a law about added lines names the files it reads (files)") }
     if draft.breaks.is_empty() || draft.respects.is_empty() { problems.push("a law shows at least one example that breaks it and one that respects it") }
@@ -29,6 +27,13 @@ pub fn draft_problems(draft: CorrectionLaw, others: Vec<CorrectionLaw>, correcti
         }
     }
     problems
+}
+
+priv fn correction_problem(id: str, corrections: Vec<Correction>) -> Option<str> {
+    let .Some(correction) = correction_named(corrections, id) else { return .Some("$id is not an active correction") }
+    if !correction.active { return .Some("$id is not an active correction") }
+    if !correction.is_a_rule() { return .Some("$id says neither Always nor Never, so it stays written and agents judge each case") }
+    .None
 }
 
 pub fn CorrectionLaw.refuses_example(law: CorrectionLaw, example: str) -> bool {

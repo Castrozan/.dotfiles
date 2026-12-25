@@ -9,20 +9,20 @@ pub fn refreshed_repository(config: KernelConfig) -> str needs { std.sys.Process
     repository
 }
 
-pub fn publish_laws(config: KernelConfig, repository: str, laws: Vec<CorrectionLaw>, correction: str) needs { std.sys.Fs, std.sys.Process } fails { CannotJudge, std.sys.IoError, std.json.Bad } {
+pub fn publish_laws(config: KernelConfig, repository: str, laws: Vec<CorrectionLaw>, change: str, said: str) needs { std.sys.Fs, std.sys.Process } fails { CannotJudge, std.sys.IoError, std.json.Bad } {
     let path = laws_path(config)
     let previous = std.sys.Fs.read_text(path) ?? "[]\n"
-    let message = "$PIN_MESSAGE_PREFIX$correction as a law"
+    let message = "$PIN_MESSAGE_PREFIX$change"
     std.sys.write_text(path, "${std.json.format_pretty(std.json.encode(laws))?}\n")?
-    push_laws(repository, path, message) catch {
+    push_laws(repository, path, "$message\n\n$SAID_IN_A_COMMIT $said") catch {
         CannotJudge { reason } => {
             let _ = git(repository, ["reset", "--quiet", "origin/main"])?
             std.sys.write_text(path, previous)?
-            fail CannotJudge { reason: "the law was not published: $reason" }
+            fail CannotJudge { reason: "nothing was published: $reason" }
         }
     }
     pin_laws(config, repository, message) catch {
-        CannotJudge { reason } => fail CannotJudge { reason: "the law is live here and pushed, but the other machine waits for its pin: $reason" }
+        CannotJudge { reason } => fail CannotJudge { reason: "the change is live here and pushed, but the other machine waits for its pin: $reason" }
     }
 }
 

@@ -1,6 +1,6 @@
 namespace fleet_kernel
 
-priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel command DIRECTORY [--no-destruction] < shell command\n       fleet-kernel log\n       fleet-kernel laws\n       fleet-kernel enact LAW.json [--live]"
+priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel command DIRECTORY [--no-destruction] < shell command\n       fleet-kernel log\n       fleet-kernel laws\n       fleet-kernel enact LAW.json\n       LUCAS_SAID='his yes' fleet-kernel enact LAW.json --live\n       LUCAS_SAID='his yes' fleet-kernel drop U-000"
 priv const LARGEST_REQUEST_BYTES: u64 = 1048576
 priv const LISTED_DECISIONS: u64 = 20
 
@@ -54,8 +54,33 @@ priv fn print_laws(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fai
     }
 }
 
-priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
+priv fn words_of_lucas() -> Option<str> needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let said = (std.sys.Env.var(SAID_BY_LUCAS) ?? "").trim().clone()
+    if !said.is_empty() { return .Some(said) }
+    std.sys.Stdio.write_out("Only Lucas changes the laws. Show him what this one does, then put his answer first: $SAID_BY_LUCAS='his words'\n")?
+    .None
+}
+
+priv fn drop_law(config: KernelConfig, id: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, CannotJudge } {
+    let .Some(said) = words_of_lucas()? else { return 1 }
+    let repository = refreshed_repository(config)?
+    let laws = read_laws(config)?
+    let kept = laws.filter { law => law.correction != id }
+    if kept.len() == laws.len() {
+        std.sys.Stdio.write_out("$id has no law.\n")?
+        return 1
+    }
+    publish_laws(config, repository, kept, "$id as no longer a law", said)?
+    std.sys.Stdio.write_out("$id is no longer a law here, and that is pushed. Its correction stays written.\n")?
+    0
+}
+
+priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
     let draft = std.json.decode<CorrectionLaw>(std.sys.Fs.read_text(draft_path)?)?
+    let said = if goes_live {
+        let .Some(words) = words_of_lucas()? else { return 1 }
+        words
+    } else { "" }
     let repository = if goes_live { refreshed_repository(config)? } else { "" }
     let laws = read_laws(config)?
     let corrections = corrections_on_file(config) ?? []
@@ -71,10 +96,10 @@ priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 need
     }
     std.sys.Stdio.write_out(report)?
     if goes_live {
-        publish_laws(config, repository, laws_with(draft, laws, corrections), draft.correction)?
+        publish_laws(config, repository, laws_with(draft, laws, corrections), "${draft.correction} as a law", said)?
         std.sys.Stdio.write_out("In force here and pushed.\n")?
     } else {
-        std.sys.Stdio.write_out("Not in force. Show Lucas this list, then run it again with --live.\n")?
+        std.sys.Stdio.write_out("$THE_CUT\nNot in force. On three yeses, show Lucas this list and run it with --live on his answer.\n")?
     }
     0
 }
@@ -84,7 +109,7 @@ priv fn run(arguments: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.
         return answer_command(arguments[1], !arguments.contains("--no-destruction"))?
     }
     if arguments.len() == 2 && arguments[0] == "enact" && arguments[1] == "--help" {
-        std.sys.Stdio.write_out("$USAGE\n\n$LAW_FORMAT")?
+        std.sys.Stdio.write_out("$USAGE\n\n$THE_CUT\n$LAW_FORMAT")?
         return 0
     }
     let config = read_config()?
@@ -92,13 +117,14 @@ priv fn run(arguments: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.
     if arguments.len() == 1 && arguments[0] == "log" { print_log(config)?; return 0 }
     if arguments.len() == 1 && arguments[0] == "laws" { print_laws(config)?; return 0 }
     if arguments.len() >= 2 && arguments[0] == "enact" { return enact(config, arguments[1], arguments.contains("--live"))? }
+    if arguments.len() == 2 && arguments[0] == "drop" { return drop_law(config, arguments[1])? }
     std.sys.Stdio.eprintln(USAGE)
     2
 }
 
 priv fn report_failure(arguments: Vec<str>, reason: str) -> u8 needs { std.sys.Stdio } {
-    if arguments.contains("enact") {
-        std.sys.Stdio.eprintln("fleet-kernel did not enact this law: $reason")
+    if arguments.contains("enact") || arguments.contains("drop") {
+        std.sys.Stdio.eprintln("fleet-kernel stopped: $reason")
         return 1
     }
     std.sys.Stdio.eprintln("fleet-kernel could not run, so nothing was judged and CI decides: $reason")
