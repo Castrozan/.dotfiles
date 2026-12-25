@@ -15,6 +15,7 @@ in
     ./home/chrome-default-browser.nix
     ./home/home-assistant.nix
     ../../../agent-harness/harnesses/clawde/agents/steward.nix
+    ./home/ril-agent.nix
     ./home/ril-watcher.nix
     ./home/max-map.nix
 
