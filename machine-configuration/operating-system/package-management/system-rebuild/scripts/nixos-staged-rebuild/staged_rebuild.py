@@ -51,6 +51,8 @@ def run_staged_rebuild(action, request_path, temporary):
     run_command(
         "realization",
         [
+            os.environ["REFUSE_KNOWN_BUILD_FAILURES"],
+            derivation,
             "nix-store",
             "--realise",
             derivation,
