@@ -8,6 +8,11 @@
   "build": [],
   "cache": [],
   "checkout": [],
+  "chise": [
+    "GC",
+    "Chisa",
+    "Xiz"
+  ],
   "Claude Code": [
     "cloud code"
   ],
@@ -29,6 +34,7 @@
   "index": [],
   "interface": [],
   "JSON": [],
+  "kira": [],
   "Kubernetes": [],
   "lint": [],
   "lockfile": [],
