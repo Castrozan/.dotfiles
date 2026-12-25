@@ -12,6 +12,7 @@ priv fn prepare_tree(config: KernelConfig, name: str, commits: TreeCommits, othe
     let submodule_source = "${config.superproject}/${config.submodule}"
     let submodule_sources: Vec<str> = [submodule_source.clone(), "$pusher/${config.submodule}", pusher.clone(), "origin"]
     clone_once(submodule_source, submodule_tree)?
+    let _ = git(tree, ["config", "submodule.${config.submodule}.active", "true"])?
     bring_commit(submodule_tree, submodule_sources, others.submodule)?
     bring_commit(submodule_tree, submodule_sources, commits.submodule)?
     check_out(submodule_tree, commits.submodule)?
