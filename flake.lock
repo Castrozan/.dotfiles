@@ -2014,16 +2014,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798165920,
-        "narHash": "sha256-3HY3A8cSNxn8C3I8dIXje327gwddrJfWlh6yWhfWncw=",
+        "lastModified": 1798168177,
+        "narHash": "sha256-fKvopmPXN46izro2U/oXZMFdn9ASFmcL/UiSa3k8G64=",
         "ref": "refs/heads/main",
-        "rev": "3cc43a166e6ced491758df19e619ce0173e8cd30",
-        "revCount": 12,
+        "rev": "0524d88c1ddcb4c7ab2503e28ab24690722c5567",
+        "revCount": 13,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/read-it-later"
       },
       "original": {
-        "rev": "3cc43a166e6ced491758df19e619ce0173e8cd30",
+        "rev": "0524d88c1ddcb4c7ab2503e28ab24690722c5567",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/read-it-later"
       }
