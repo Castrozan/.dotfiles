@@ -4,7 +4,7 @@
   hexSource,
 }:
 let
-  version = "3.8.1";
+  version = "3.9.1";
   dynamicallyLoadedLibraries = with pkgs; [
     vulkan-loader
     openblas
