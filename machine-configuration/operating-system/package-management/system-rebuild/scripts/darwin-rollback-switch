@@ -10,10 +10,13 @@ export HOME=~root
 export NIX_REMOTE="${NIX_REMOTE:-daemon}"
 
 echo "building the system configuration..." >&2
-system_derivation="$(nix --extra-experimental-features "nix-command flakes" eval \
+system_derivation="$("$REBUILD_MEMORY_REPORTER" run evaluation \
+	nix --extra-experimental-features "nix-command flakes" eval \
 	--raw "$@" -- "${ACTIVATABLE_SYSTEM_INSTALLABLE}.drvPath")"
-activatable_system="$("$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
+activatable_system="$("$REBUILD_MEMORY_REPORTER" run realization \
+	"$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
 	nix --extra-experimental-features "nix-command flakes" build \
 	--no-link --print-out-paths "$@" -- "${system_derivation}^*")"
 
-exec "$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"
+exec "$REBUILD_MEMORY_REPORTER" run activation \
+	"$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"
