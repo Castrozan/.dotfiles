@@ -17,7 +17,11 @@ unstable.buildGo127Module {
   doCheck = false;
 
   postInstall = ''
-    install -Dm444 cmd/rexdiff/rexdiff_toggle.lua $out/share/rexdiff/rexdiff_toggle.lua
+    mkdir -p $out/share/rexdiff
+    {
+      echo "local BIN = \"$out/bin/rexdiff\""
+      cat cmd/rexdiff/rexdiff_toggle.lua
+    } > $out/share/rexdiff/rexdiff_toggle.lua
   '';
 
   meta.mainProgram = "rexdiff";
