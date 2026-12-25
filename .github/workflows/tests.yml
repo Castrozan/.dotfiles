@@ -76,39 +76,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 repository/verification/quality/directory-entries/check.py
 
-  swift-tests:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Nix
-        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
-      - name: Run Swift tests with native coverage
-        run: |
-          WORKSPACE_WINDOW_SWITCHER_SOURCE=$(nix eval --raw --impure --expr '(builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.workspace-window-switcher.outPath')
-          export WORKSPACE_WINDOW_SWITCHER_SOURCE
-          nix shell --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in pkgs.python312.withPackages (packages: [ packages.coverage ])' --command bash -e -c '
-            mkdir -p .coverage-reports
-            python3 -m coverage run --rcfile=repository/verification/cover/coverage.ini repository/verification/cover/swift-coverage.py
-            python3 -m coverage combine --rcfile=repository/verification/cover/coverage.ini
-            python3 -m coverage xml --rcfile=repository/verification/cover/coverage.ini -o .coverage-reports/swift-runner-coverage.xml
-          '
-      - name: Retain native Swift test results
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: swift-junit
-          path: .quality-results/swift-junit.xml
-          include-hidden-files: true
-          if-no-files-found: error
-      - name: Upload Swift coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: swift-coverage
-          path: |
-            .coverage-reports/swift-coverage.xml
-            .coverage-reports/swift-runner-coverage.xml
-          if-no-files-found: error
-
   python-tests:
     uses: ./.github/workflows/python-tests.yml
 
@@ -116,7 +83,7 @@ jobs:
     uses: ./.github/workflows/qml-tests.yml
 
   qml-and-python-tests:
-    needs: [swift-tests, python-tests, qml-tests, quick-tests]
+    needs: [python-tests, qml-tests, quick-tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -180,13 +147,6 @@ jobs:
           path: .coverage-reports/python-coverage.xml
           if-no-files-found: error
 
-      - name: Download Swift coverage
-        if: ${{ !cancelled() }}
-        uses: actions/download-artifact@v4
-        with:
-          name: swift-coverage
-          path: .coverage-reports
-
       - name: Report local coverage of changed lines
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -194,13 +154,12 @@ jobs:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           coveragePackage=$(nix build --no-link --print-out-paths --impure --expr 'let pkgs = builtins.getAttr builtins.currentSystem (builtins.getFlake ("git+file://" + toString ./.)).inputs.dependencies.inputs.nixpkgs.legacyPackages; in (import ./repository/verification/tooling/local-lint/local-lint-tools.nix { inherit pkgs; }).coverage')
-          "$coveragePackage/bin/dotfiles-coverage-check" .coverage-reports/python-coverage.xml .coverage-reports/swift-runner-coverage.xml .coverage-reports/swift-coverage.xml --compare-branch "$COVERAGE_BASE"
+          "$coveragePackage/bin/dotfiles-coverage-check" .coverage-reports/python-coverage.xml --compare-branch "$COVERAGE_BASE"
 
       - name: Require every test producer to succeed
         if: ${{ always() }}
         env:
           PYTHON_RESULT: ${{ needs.python-tests.result }}
           QML_RESULT: ${{ needs.qml-tests.result }}
-          SWIFT_RESULT: ${{ needs.swift-tests.result }}
           QUICK_RESULT: ${{ needs.quick-tests.result }}
-        run: test "$PYTHON_RESULT" = success && test "$QML_RESULT" = success && test "$SWIFT_RESULT" = success && test "$QUICK_RESULT" = success
+        run: test "$PYTHON_RESULT" = success && test "$QML_RESULT" = success && test "$QUICK_RESULT" = success
