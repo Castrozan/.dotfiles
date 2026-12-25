@@ -8,6 +8,7 @@ relatorio: agent-harness/quality/evaluations/resultado/relatorio.html
 paginas: agent-harness/quality/evaluations/public
 sujeito:
   cliente: claude
+  instrucoes: [agent-harness/agent-instructions/core-rules/core.md]
   ambiente:
     OBSIDIAN_HOME: "{sessao}/vault"
   ambiente_removido:
@@ -27,7 +28,7 @@ sujeito:
     - CODEX_SESSION_SOCKET_PATH
 modelo_padrao:
   codex: gpt-6.1-sol
-  claude: haiku
+  claude: sonnet
 esforco_padrao:
   codex: high
   claude: high
