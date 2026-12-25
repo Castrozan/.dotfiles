@@ -164,44 +164,44 @@
         ]
       },
       "locked": {
-        "lastModified": 1798145413,
-        "narHash": "sha256-F2kfBmM/Ds0Gq1PoJg3qzN13CkpHRwo+TQt6e3/mfG4=",
+        "lastModified": 1798167415,
+        "narHash": "sha256-XKkrCzSKbIrnb2arnpFkHKXq++0URkeRklLMFi1GJcc=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "c6280c90155d201a8ff73fcc125d90fcdcc69d79",
+        "rev": "829792fd86b2caeeab49c769a53113e69bc78e30",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "c6280c90155d201a8ff73fcc125d90fcdcc69d79",
+        "rev": "829792fd86b2caeeab49c769a53113e69bc78e30",
         "type": "github"
       }
     },
     "avatar-release-aarch64-darwin": {
       "flake": false,
       "locked": {
-        "lastModified": 1798146372,
-        "narHash": "sha256-EA7NSAkN/ZitAydPwz7fIz2sIDgJNGa/qihNmkG8mXM=",
+        "lastModified": 1798168514,
+        "narHash": "sha256-FNzi8K59bd1Mkv+InuoAMoSbJeT7gAemKPY1dfkLGIA=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c6280c90155d201a8ff73fcc125d90fcdcc69d79/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-829792fd86b2caeeab49c769a53113e69bc78e30/avatar-aarch64-apple-darwin.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c6280c90155d201a8ff73fcc125d90fcdcc69d79/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-829792fd86b2caeeab49c769a53113e69bc78e30/avatar-aarch64-apple-darwin.tar.gz"
       }
     },
     "avatar-release-x86_64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1798145835,
-        "narHash": "sha256-I5qAEoLtPxZOyS3nI21YB3Q8xklVB8mTK/ExTesSzv4=",
+        "lastModified": 1798167715,
+        "narHash": "sha256-WDZVoOvCH6uDMjZYig5y9zAmqrKjQrSiRcLCgNF6tBw=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c6280c90155d201a8ff73fcc125d90fcdcc69d79/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-829792fd86b2caeeab49c769a53113e69bc78e30/avatar-x86_64-unknown-linux-gnu.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c6280c90155d201a8ff73fcc125d90fcdcc69d79/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-829792fd86b2caeeab49c769a53113e69bc78e30/avatar-x86_64-unknown-linux-gnu.tar.gz"
       }
     },
     "base16": {
