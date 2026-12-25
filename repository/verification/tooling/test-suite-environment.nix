@@ -7,6 +7,7 @@ pkgs.buildEnv {
   paths = [
     pythonTestEnvironment
     inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-ffmpeg
+    pkgs.ast-grep
     pkgs.neovim
     pkgs.nodejs_22
     pkgs.pyright
