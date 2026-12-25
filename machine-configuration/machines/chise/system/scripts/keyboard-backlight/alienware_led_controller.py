@@ -1,7 +1,6 @@
 import sys
 import subprocess
 import usb.core
-import usb.util
 
 ALIENWARE_LED_CONTROLLER_VENDOR_ID = 0x187C
 ALIENWARE_LED_CONTROLLER_PRODUCT_ID = 0x0550

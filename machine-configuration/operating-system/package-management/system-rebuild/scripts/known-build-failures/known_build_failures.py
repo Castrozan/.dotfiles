@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+BUILD_PLAN_TIMEOUT_SECONDS = 600
+STORE_QUERY_TIMEOUT_SECONDS = 60
 PLANNED_DERIVATION = re.compile(r"^\s+(/nix/store/\S+\.drv)$", re.MULTILINE)
 FAILED_BUILDER = re.compile(
     r"Cannot build '(/nix/store/[^']+\.drv)'\.\s+Reason: builder failed with exit code"
@@ -19,6 +21,7 @@ def planned_derivations(system_derivation: str) -> list[str]:
         capture_output=True,
         text=True,
         check=True,
+        timeout=BUILD_PLAN_TIMEOUT_SECONDS,
     )
     return PLANNED_DERIVATION.findall(plan.stderr)
 
@@ -29,6 +32,7 @@ def is_download(derivation: str) -> bool:
         capture_output=True,
         text=True,
         check=False,
+        timeout=STORE_QUERY_TIMEOUT_SECONDS,
     )
     return query.returncode == 0 and bool(query.stdout.strip())
 

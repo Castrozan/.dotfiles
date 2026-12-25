@@ -14,6 +14,7 @@ from github_actions import GitHubActions
 REPOSITORY = "Castrozan/avatar"
 HOSTED_TRIES = 3
 POLL_SECONDS = 30
+POWER_QUERY_TIMEOUT_SECONDS = 10
 
 
 def default_state_directory():
@@ -111,24 +112,30 @@ def unblock(github, run_id, state_directory):
 
 def this_mac_is_plugged_in():
     power = subprocess.run(
-        ["/usr/bin/pmset", "-g", "batt"], capture_output=True, text=True, check=True
+        ["/usr/bin/pmset", "-g", "batt"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=POWER_QUERY_TIMEOUT_SECONDS,
     )
     return "'AC Power'" in power.stdout
+
+
+def unfinished_jobs(github, run):
+    return [
+        job
+        for job in github.jobs(run["id"])
+        if job["conclusion"] in ("failure", "cancelled")
+    ]
 
 
 def failed_only_for_lack_of_a_machine(github, run):
     if run["status"] != "completed" or run["conclusion"] == "success":
         return False
-    unfinished = [
-        job
-        for job in github.jobs(run["id"])
-        if job["conclusion"] in ("failure", "cancelled")
-    ]
+    unfinished = unfinished_jobs(github, run)
     without_a_machine = [job for job in unfinished if github.never_got_a_machine(job)]
-    return bool(without_a_machine) and all(
-        job["conclusion"] == "cancelled" or job in without_a_machine
-        for job in unfinished
-    )
+    failed = [job for job in unfinished if job["conclusion"] != "cancelled"]
+    return bool(without_a_machine) and all(job in without_a_machine for job in failed)
 
 
 def advance(github, run_id, state_directory):

@@ -3,8 +3,6 @@ from unittest.mock import patch
 
 import benchmark_desktop
 import desktop_benchmarks.baseline
-import desktop_benchmarks.catalog
-import desktop_benchmarks.results
 import pytest
 from benchmark_core import BenchmarkTarget
 
