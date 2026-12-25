@@ -1,0 +1,24 @@
+{ unstable }:
+unstable.buildGo127Module {
+  pname = "rexdiff";
+  version = "0.7.0";
+
+  src = unstable.fetchFromGitHub {
+    owner = "rednafi";
+    repo = "rexdiff";
+    rev = "b74ab91e9063e868c207d0535dff02ccd67ed1e6";
+    hash = unstable.lib.fakeHash;
+  };
+
+  vendorHash = "sha256-cuONUZGA6fuR+JRMeOgj280Zamg08JQP8yB2mEIoYgs=";
+
+  subPackages = [ "cmd/rexdiff" ];
+  env.CGO_ENABLED = 0;
+  doCheck = false;
+
+  postInstall = ''
+    install -Dm444 cmd/rexdiff/rexdiff_toggle.lua $out/share/rexdiff/rexdiff_toggle.lua
+  '';
+
+  meta.mainProgram = "rexdiff";
+}
