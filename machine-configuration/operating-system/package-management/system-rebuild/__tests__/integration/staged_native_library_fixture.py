@@ -1,5 +1,13 @@
+import shutil
 import sys
 from pathlib import Path
+
+
+def write_build_everything_fixture(directory):
+    build_everything = directory / "build-everything"
+    build_everything.write_text(f'#!{shutil.which("bash")}\nshift\nexec "$@"\n')
+    build_everything.chmod(0o755)
+    return build_everything
 
 
 def write_rollback_activation_fixture(directory):
