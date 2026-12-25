@@ -174,6 +174,8 @@
 
   system.defaults.CustomUserPreferences."com.apple.screensaver".idleTime = 0;
 
+  nix.daemonProcessType = "Interactive";
+
   nix.settings = {
     max-jobs = 2;
     cores = 2;
