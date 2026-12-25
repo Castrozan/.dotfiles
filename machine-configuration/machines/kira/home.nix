@@ -7,6 +7,8 @@ in
   imports = [
     ../shared-darwin-home-manager.nix
 
+    ./home/ril-agent.nix
+
     ../../../machine-configuration/development/version-control/gitlab-contribution-heatmap-refresh-home-manager.nix
 
     ../../../machine-configuration/development/continuous-integration/mac-ci-fallback-home-manager.nix

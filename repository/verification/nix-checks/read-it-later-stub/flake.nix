@@ -12,6 +12,16 @@
             type = lib.types.attrsOf lib.types.anything;
           };
         };
+      agent =
+        { config, ... }:
+        {
+          clawde.agents.ril = {
+            harness = "claude";
+            model = "opus";
+            personality = "Read-it-later agent stub for public CI.";
+            inherit (config.programs.ril.agent) skillDirectories;
+          };
+        };
       watcher =
         { config, ... }:
         {
