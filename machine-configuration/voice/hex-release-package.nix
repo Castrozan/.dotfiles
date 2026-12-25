@@ -39,7 +39,7 @@ pkgs.stdenv.mkDerivation {
 
   src = pkgs.fetchurl {
     url = "https://github.com/anomalyco/hex/releases/download/v${version}/hex-${version}-linux-x64";
-    hash = "sha256-lfi1AGkb6QjJ5QHyuiDMh13r1ymr2fdLqyqkV8ssx+U=";
+    hash = "sha256-yVSv36nMWW/lbEuM1PfEinJUT/YsRTwauFZpotiliJ4=";
   };
 
   dontUnpack = true;
