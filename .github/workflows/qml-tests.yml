@@ -6,6 +6,7 @@ on:
 jobs:
   qml:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       DOTFILES_TEST_REPORT_DIRECTORY: ${{ github.workspace }}/.quality-results
     steps:
