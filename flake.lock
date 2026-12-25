@@ -2125,17 +2125,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798165174,
-        "narHash": "sha256-HyYC22ykxjRdYqjybX+yQhsm1/yNglP1eS68cpIrpGE=",
+        "lastModified": 1798166462,
+        "narHash": "sha256-Ufgft+vhtg3IzhGqDqq5IVPP6W4Knm+p/5sJekkI38A=",
         "owner": "Castrozan",
         "repo": "shorts-automation",
-        "rev": "453911d5b50592ca2aedd414edae2f3457bf0a9b",
+        "rev": "a8e40574d5ea38d20ccd2bd4bc2fc9c4653708bc",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "shorts-automation",
-        "rev": "453911d5b50592ca2aedd414edae2f3457bf0a9b",
+        "rev": "a8e40574d5ea38d20ccd2bd4bc2fc9c4653708bc",
         "type": "github"
       }
     },
