@@ -1,13 +1,15 @@
 { pkgs, inputs }:
 let
-  binaryCache = builtins.fromJSON (builtins.readFile ./devenv-cache.json);
+  pin = builtins.fromJSON (builtins.readFile ./devenv-cache.json);
+  inherit (pkgs.stdenv.hostPlatform) system;
+  binaryCache = removeAttrs pin [ "systems" ] // pin.systems.${system} // { inherit system; };
   cachedPackage = builtins.appendContext binaryCache.storePath {
     ${binaryCache.storePath}.path = true;
   };
 in
 assert pkgs.lib.assertMsg (
-  binaryCache.system == pkgs.stdenv.hostPlatform.system
-) "The Devenv binary-cache pin must match the target system";
+  pin.systems ? ${system}
+) "The Devenv binary-cache pin has no build for ${system}";
 assert pkgs.lib.assertMsg (
   binaryCache.sourceNarHash == inputs.devenv.narHash
 ) "Update devenv-cache.json when changing the Devenv flake input";
