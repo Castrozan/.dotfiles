@@ -22,7 +22,10 @@ def metadata():
         Path(__file__).resolve().parents[5]
         / "development/development-environments/devenv-cache.json"
     )
-    return json.loads(path.read_text())
+    pin = json.loads(path.read_text())
+    return {key: value for key, value in pin.items() if key != "systems"} | pin[
+        "systems"
+    ]["x86_64-linux"]
 
 
 def install_transport(monkeypatch, module, metadata, responses=None):
