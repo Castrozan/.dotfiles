@@ -45,7 +45,7 @@
     memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=fdd08a0c35173361aa1db80c6ffbd3f245f05ea6";
 
     shorts-automation = {
-      url = "github:Castrozan/shorts-automation/474fe7883cfa477fa0dbdd7a96841c8187e45659";
+      url = "github:Castrozan/shorts-automation/453911d5b50592ca2aedd414edae2f3457bf0a9b";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

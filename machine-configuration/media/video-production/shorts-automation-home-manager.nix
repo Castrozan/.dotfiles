@@ -19,7 +19,7 @@ let
         15
         21
       ];
-      model = "gpt-6.2-sol";
+      model = "claude-opus-5-6";
       publisher = "youtube-studio";
       browser_profile = "shorts";
       browser_profile_id = "prof_474a744f";
@@ -70,7 +70,7 @@ let
         ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.systemd ]
       )
     }:"${config.home.profileDirectory}/bin:$PATH"
-    export SHORTS_CODEX=${config.codex.unwrappedPackage}/bin/codex
+    export SHORTS_CLAUDE=${config.claude.unwrappedPackage}/bin/claude
     export SHORTS_OPENCLI=${opencli.command}/bin/opencli
     export SHORTS_GOAL_PROMPT=${directory}/goal.txt
     export SHORTS_CONFIGURATION=${configuration}
