@@ -29,6 +29,7 @@ let
     export PYTHONNOUSERSITE=true
     export REBUILD_COMMAND_TIME=${pkgs.time}/bin/time
     export ROLLBACK_ACTIVATION=${import ./rollback-activation-package.nix { inherit pkgs; }}
+    export REFUSE_KNOWN_BUILD_FAILURES=${import ./known-build-failures-package.nix { inherit pkgs; }}
   '';
   lockingEnvironment = ''
     export SYSTEM_REBUILD_LOCK_GUARD=${systemRebuildLockGuard}
