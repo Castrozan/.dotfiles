@@ -1,0 +1,68 @@
+namespace fleet_kernel
+
+priv const OPTIONS_WITH_A_VALUE: str = "-k -m -c -p -o -r -W -n --maxfail --pdbcls --capture --lfnf --last-failed-no-failures --deselect --confcutdir --import-mode --durations --durations-min --verbosity --tb --show-capture --color --code-highlight --pastebin --junit-xml --junitxml --junit-prefix --junitprefix --pythonwarnings --ignore --ignore-glob --config-file --rootdir --basetemp --override-ini --assert --log-level --doctest-report --doctest-glob --log-format --log-date-format --log-cli-level --log-cli-format --log-cli-date-format --log-file --log-file-mode --log-file-level --log-file-format --log-file-date-format --log-auto-indent --log-disable --cov-report --cov-config --cov-fail-under --cov-precision --cov-context --numprocesses --maxprocesses --max-worker-restart --dist --tx --rsyncdir --rsyncignore"
+priv const OPTIONS_WITH_A_MAYBE_VALUE: str = "--debug --cov"
+priv const QUESTIONS: str = "-h --help -V --version --fixtures --funcargs --markers --cache-show --collect-only --co"
+
+pub fn collects_a_whole_tier(run: Invocation) -> bool {
+    if is_outside_the_dotfiles(run.directory) { return false }
+    let paths: Vec<str> = []
+    let index: u64 = 0
+    while index < run.arguments.len() {
+        let argument = run.arguments[index].clone()
+        let name = (argument.split("=")).get(0) ?? ""
+        if is_listed(QUESTIONS, name) { return false }
+        if argument == "--" {
+            paths.append_move(words_from(run.arguments, index + 1))
+            break
+        }
+        if argument.starts_with("-") {
+            index += option_width(argument, run.arguments.get(index + 1) ?? "-")
+        } else {
+            paths.push(argument)
+            index += 1
+        }
+    }
+    if paths.is_empty() { return true }
+    for path in paths {
+        if is_a_whole_tier(run.directory, path) { return true }
+    }
+    false
+}
+
+priv fn option_width(option: str, following: str) -> u64 {
+    if option.contains("=") { return 1 }
+    if is_listed(OPTIONS_WITH_A_VALUE, option) { return 2 }
+    if is_listed(OPTIONS_WITH_A_MAYBE_VALUE, option) { return if following.starts_with("-") { 1 } else { 2 } }
+    if option.starts_with("--") || option.len() <= 2 { return 1 }
+    let last = std.text.floor_char_boundary(option, option.len() - 1)
+    let takes_value = is_listed(OPTIONS_WITH_A_VALUE, "-${option[last..option.len()]}")
+    for index in 1..last {
+        let end = std.text.floor_char_boundary(option, index + 1)
+        if end > index && is_listed(OPTIONS_WITH_A_VALUE, "-${option[index..end]}") { return 1 }
+    }
+    if takes_value { 2 } else { 1 }
+}
+
+priv fn is_outside_the_dotfiles(directory: str) -> bool {
+    is_readable(directory) && (directory.starts_with("/") || directory.starts_with("~")) &&
+        !directory.contains("dotfiles")
+}
+
+priv fn is_a_whole_tier(directory: str, path: str) -> bool {
+    if path == "." || path == "./" { return true }
+    if !is_readable(base_name(path)) { return false }
+    let segments: Vec<str> = []
+    for segment in path_from(directory, path).split("/") {
+        if !segment.is_empty() { segments.push(segment.clone()) }
+    }
+    while segments.len() > 0 && matches_any_test(segments[segments.len() - 1]) { let _ = try { segments.pop()? } catch { NotFound => "" } }
+    if segments.len() > 0 && is_listed("unit integration", segments[segments.len() - 1]) {
+        let _ = try { segments.pop()? } catch { NotFound => "" }
+    }
+    let last = if segments.is_empty() { "" } else { segments[segments.len() - 1].clone() }
+    last == "__tests__" || std.text.join(segments, "/").ends_with("agent-harness/quality/evaluations") ||
+        path.trim_end() == "agents" || path == "agents/" || path == "./agents"
+}
+
+priv fn matches_any_test(segment: str) -> bool { is_listed("* ** *.py test_* test_*.py", segment) }

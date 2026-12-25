@@ -1,0 +1,40 @@
+namespace fleet_kernel
+
+pub enum Piece {
+    Text { text: str, quoted: bool }
+    Variable { name: str, quoted: bool }
+    Output { script: Vec<Node>, quoted: bool }
+    Stream { script: Vec<Node> }
+    Unreadable
+}
+
+pub struct Word {
+    pub pieces: Vec<Piece>
+}
+
+pub struct Assignment {
+    pub name: str
+    pub values: Vec<Word>
+    pub appends: bool
+}
+
+pub enum Input {
+    Inherited
+    Typed { text: Word }
+    File { path: Word }
+}
+
+pub struct Plumbing {
+    pub input: Input
+    pub destination: Option<Word>
+}
+
+pub enum Node {
+    Simple { assignments: Vec<Assignment>, words: Vec<Word>, plumbing: Plumbing }
+    Check { words: Vec<Word> }
+    Pipeline { stages: Vec<Node> }
+    Group { body: Vec<Node>, plumbing: Plumbing }
+    Subshell { body: Vec<Node>, plumbing: Plumbing }
+    Loop { variable: str, items: Vec<Word>, body: Vec<Node>, plumbing: Plumbing }
+    Function { name: str, body: Vec<Node> }
+}

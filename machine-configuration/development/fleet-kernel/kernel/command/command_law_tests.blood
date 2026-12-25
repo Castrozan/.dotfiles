@@ -1,0 +1,262 @@
+namespace fleet_kernel.command_law_tests
+
+priv const CHECKOUT: str = "/home/someone/.dotfiles"
+
+priv struct Example {
+    law: fleet_kernel.CommandLaw
+    breaking: Vec<str>
+    respecting: Vec<str>
+}
+
+priv fn suite_example() -> Example {
+    Example {
+        law: .CiOwnsTheSuite,
+        breaking: [
+            "repository/verification/run.sh",
+            "./repository/verification/run.sh --quick",
+            "~/.dotfiles/repository/verification/run.sh --nix",
+            "source ./repository/verification/run.sh --quick",
+            "cd repository/verification && ./run.sh",
+            "(cd repository && bash verification/run.sh)",
+            "./repository/verification/ru\\\nn.sh --quick",
+            "name=run.sh; ./repository/verification/\"$$name\"",
+            "directory=repository/verification; runner=run; ./$$directory/$$runner.sh --quick",
+            "bash -lc \"$$(printf './repository/verification/%s --quick' run.sh)\"",
+            "cd repository/verification; ./`printf run`.`printf sh` --quick",
+            "cat repository/verification/run.sh | bash",
+            "bash -lc \"$$(cat repository/verification/run.sh)\"",
+            "eval \"$$(cat repository/verification/run.sh)\"",
+            "bash <(cat repository/verification/run.sh)",
+            "echo starting | xargs repository/verification/run.sh",
+            "cat > /tmp/go.sh <<'E'\nrepository/verification/run.sh --ci\nE\nbash /tmp/go.sh",
+            "check() { ./repository/verification/run.sh $$1; }; check --quick",
+            "for tier in quick nix; do repository/verification/run.sh --$$tier; done",
+            "if true; then repository/verification/run.sh; fi",
+            "case x in x) repository/verification/run.sh ;; esac",
+        ],
+        respecting: [
+            "cat repository/verification/run.sh",
+            "sed -n 1,20p ~/.dotfiles/repository/verification/run.sh",
+            "git log -- repository/verification/run.sh",
+            "T=/tmp/tasks; cat $$T/one.output; sed -n 5p repository/verification/run.sh",
+            "ls agent-harness/hooks/runtime/__tests__/unit/*",
+            "for f in agent-harness/__tests__/*; do wc -l \"$$f\"; done",
+            "repository/verification/run.sh --help",
+            "scripts/contests/run.sh",
+            "check() { ./repository/verification/run.sh; }; echo defined",
+            "git commit -F- -- a.py <<'M'\nRunning repository/verification/run.sh locally stays prohibited.\nM",
+            "cat > tests.blood <<'E'\ncat <<'M'\nrepository/verification/run.sh\nM\nrepository/verification/run.sh\nE",
+        ],
+    }
+}
+
+priv fn pytest_example() -> Example {
+    Example {
+        law: .CiOwnsTheTestTiers,
+        breaking: [
+            "pytest",
+            "pytest -q",
+            "python3 -m pytest .",
+            "uv run pytest -q 2>&1 | tail -6",
+            "pytest -k 'one or two' -m slow",
+            "pytest --cov ignored.py --cov-report=term",
+            "pytest agent-harness/quality/evaluations/__tests__/unit//",
+            "pytest agent-harness/quality/evaluations/integration",
+            "pytest agent-harness/hooks/runtime/__tests__/unit/*",
+            "pytest -q a.py agent-harness/hooks/runtime/__tests__ > results.log",
+            "cd __tests__; pytest ../agent-harness/hooks/runtime/__tests__/unit",
+            "cd agent-harness/hooks/runtime/__tests__ && pytest unit",
+            "nix-shell -p python3 --run 'python3 -m pytest -q'",
+        ],
+        respecting: [
+            "pytest -q repository/verification/__tests__/unit/test_one.py",
+            "pytest -q a.py::TestOne::test_two -k three",
+            "pytest --version",
+            "pytest --collect-only -q",
+            "pytest --cov a.py --cov-report term b.py",
+            "command -v pytest",
+            "which pytest",
+            "python3 -c 'import pytest; print(pytest.__version__)'",
+            "python3 - <<'E'\nimport pytest\nE",
+            "git ls-files '*test*' | xargs python3 -m pytest -q",
+            "cd /home/someone/other-project && pytest -q",
+            "cd /home/someone/work/agent-harness && uv run pytest -q",
+            "cd ~/repo/other-project && bash -c 'poetry run pytest -q'",
+            "cd $$HOME/repo/other-project; pytest",
+            "pip install pytest",
+        ],
+    }
+}
+
+priv fn herdr_examples() -> Vec<Example> {
+    [
+        Example {
+            law: .HerdrClosesAreLiteral,
+            breaking: [
+                "herdr tab close",
+                "herdr tab close \"$$HERDR_TAB_ID\"",
+                "herdr tab close $$(herdr tab list)",
+                "herdr pane close --all",
+                "herdr tab close w2F:",
+            ],
+            respecting: [
+                "herdr tab close w2F:t3",
+                "herdr workspace close w2F",
+                "herdr agent start demo --kind claude --pane w1:p1",
+                "target=w2F:t3; herdr tab close $$target",
+                "echo 'herdr tab close'",
+            ],
+        },
+    ]
+}
+
+priv fn local_operation_examples() -> Vec<Example> {
+    [
+        Example {
+            law: .CiOwnsTheFlakeCheck,
+            breaking: ["nix flake check", "nix flake check --keep-going --print-build-logs", "true || nix flake check"],
+            respecting: ["nix flake check --help", "nix flake show", "grep -rn 'nix flake check' agents", "nix build .#x"],
+        },
+        Example {
+            law: .DatesNameTheirZone,
+            breaking: [
+                "date -d '2026-08-13 23:10:05 America/Sao_Paulo' +%s",
+                "echo \"$$(date --date='today 23:10 Etc/UTC' +%s)\"",
+            ],
+            respecting: [
+                "TZ=America/Sao_Paulo date -d 'today 23:10' +%s",
+                "echo \"wait; date -d 'today 23:10 Etc/UTC' +%s\"",
+                "date -d 08/13/2026",
+            ],
+        },
+        Example {
+            law: .ClocksAreLocal,
+            breaking: [
+                "date -u",
+                "date +%H:%M -u",
+                "TZ=UTC date",
+                "env TZ=UTC date +%s",
+                "export TZ=Etc/UTC; date",
+                "x=$$(date -u +%FT%TZ)",
+            ],
+            respecting: [
+                "date",
+                "TZ=America/Sao_Paulo date",
+                "date -u -d '2026-09-02T18:53:47Z'",
+                "date -u -r 1756843200",
+                "cat <<'E'\ndate -u\nE",
+                "git log --date=iso-strict -1",
+            ],
+        },
+        Example {
+            law: .GitAddNamesFiles,
+            breaking: [
+                "git add -A",
+                "git add --all",
+                "git add -Av",
+                "git add -A -- .",
+                "git -C elsewhere add .",
+                "ssh chise 'cd .dotfiles && git add -A'",
+            ],
+            respecting: [
+                "git add one.py two.py",
+                "git add -A -- core package.json",
+                "echo 'git add -A is prohibited here'",
+                "git commit -m 'stop git add -A'",
+                "digit add -A",
+                "./release.sh git add .",
+            ],
+        },
+        Example {
+            law: .DotfilesAreNotCloned,
+            breaking: [
+                "git clone https://github.com/castrozan/.dotfiles",
+                "git clone git@github.com:Castrozan/dotfiles.git",
+                "gh repo clone castrozan/.dotfiles",
+            ],
+            respecting: [
+                "git clone https://github.com/castrozan/rex",
+                "gh api repos/castrozan/.dotfiles",
+                "echo git clone castrozan/.dotfiles",
+            ],
+        },
+        Example {
+            law: .DirenvIsNotUsed,
+            breaking: ["direnv allow", "eval \"$$(direnv hook bash)\"", "cd project && direnv exec . make"],
+            respecting: ["git commit -m 'remove direnv allow'", "grep direnv config.fish", "devenv shell -- make build"],
+        },
+        Example {
+            law: .LaunchctlSubmitIsForever,
+            breaking: [
+                "sudo launchctl submit -l label -- script.sh",
+                "launchctl remove $$label || true\nlaunchctl submit -l $$label -- /bin/bash validate.sh",
+            ],
+            respecting: ["launchctl list", "grep 'launchctl submit' steward.log"],
+        },
+        Example {
+            law: .HeadlessClaudeIsSanctioned,
+            breaking: ["claude -p hello", "cd project && claude --model x -p 'hi'", "x=$$(timeout 60 claude --print hi)"],
+            respecting: [
+                "CLAUDE_HEADLESS_SANCTIONED=1 claude -p hello",
+                "export CLAUDE_HEADLESS_SANCTIONED=1; claude -p a",
+                "claude --resume",
+                "grep -p claude config.fish",
+            ],
+        },
+        Example {
+            law: .DestructionIsForHumans,
+            breaking: [
+                "rm f.txt",
+                "sudo systemctl restart herdr",
+                "ls -la && rm -rf /tmp/somewhere",
+                "mkfs.ext4 /dev/sda1",
+                "$$(rm -rf /tmp/somewhere)",
+            ],
+            respecting: ["git rm --cached f.txt", "npm rm left-pad", "echo 'rm -rf /tmp/somewhere'", "grep -rn reboot ."],
+        },
+    ]
+}
+
+priv fn examples() -> Vec<Example> {
+    let examples: Vec<Example> = [suite_example(), pytest_example()]
+    examples.append_move(herdr_examples())
+    examples.append_move(local_operation_examples())
+    examples
+}
+
+priv fn law_broken_by(command: str, may_destroy: bool) -> Option<fleet_kernel.CommandLaw> {
+    let .Some(refusal) = fleet_kernel.judge_command(command, CHECKOUT, may_destroy) else { return .None }
+    .Some(refusal.law)
+}
+
+test "every law has examples of breaking and respecting it" {
+    for law in fleet_kernel.EVERY_COMMAND_LAW {
+        let is_shown = false
+        for example in examples() {
+            if example.law == law { is_shown = true }
+        }
+        assert is_shown
+    }
+}
+
+test "running a forbidden command is refused by its own law" {
+    let missed: Vec<str> = []
+    for example in examples() {
+        let may_destroy = example.law != .DestructionIsForHumans
+        for command in example.breaking {
+            if !(law_broken_by(command, may_destroy) is .Some(law) && law == example.law) { missed.push(command.clone()) }
+        }
+    }
+    assert std.text.join(missed, "\n---\n") == ""
+}
+
+test "naming or reading a forbidden command is allowed" {
+    let refused: Vec<str> = []
+    for example in examples() {
+        let may_destroy = example.law != .DestructionIsForHumans
+        for command in example.respecting {
+            if law_broken_by(command, may_destroy) is .Some(_) { refused.push(command.clone()) }
+        }
+    }
+    assert std.text.join(refused, "\n---\n") == ""
+}

@@ -1,0 +1,254 @@
+namespace fleet_kernel
+
+@derive(Eq, Copy)
+pub enum CommandLaw {
+    CiOwnsTheSuite
+    CiOwnsTheFlakeCheck
+    CiOwnsTheTestTiers
+    DatesNameTheirZone
+    ClocksAreLocal
+    GitAddNamesFiles
+    DotfilesAreNotCloned
+    DirenvIsNotUsed
+    LaunchctlSubmitIsForever
+    HerdrClosesAreLiteral
+    HeadlessClaudeIsSanctioned
+    DestructionIsForHumans
+}
+
+pub const EVERY_COMMAND_LAW: [CommandLaw; 12] = [
+    .CiOwnsTheSuite,
+    .CiOwnsTheFlakeCheck,
+    .CiOwnsTheTestTiers,
+    .DatesNameTheirZone,
+    .ClocksAreLocal,
+    .GitAddNamesFiles,
+    .DotfilesAreNotCloned,
+    .DirenvIsNotUsed,
+    .LaunchctlSubmitIsForever,
+    .HerdrClosesAreLiteral,
+    .HeadlessClaudeIsSanctioned,
+    .DestructionIsForHumans,
+]
+
+@derive(Eq)
+pub struct CommandRefusal {
+    pub law: CommandLaw
+    pub command: str
+}
+
+pub fn CommandLaw.reason(law: CommandLaw) -> str {
+    match law {
+        .CiOwnsTheSuite => "repository/verification/run.sh belongs to CI after push. Run the affected test file directly instead."
+        .CiOwnsTheFlakeCheck => "nix flake check runs in CI after push. Use 'rebuild' as the local check. Read the nix skill for more information."
+        .CiOwnsTheTestTiers => "This pytest run collects a whole test tier that CI runs after push. Name a specific test file instead."
+        .DatesNameTheirZone => "date needs the timezone as a TZ=Area/Location prefix, not inside -d/--date, to avoid a silently wrong time."
+        .ClocksAreLocal => "date -u and a TZ=UTC prefix read the clock in UTC, not the user's zone. Run plain date instead; it prints the user's zone."
+        .GitAddNamesFiles => "git add needs specific files by name, not -A/--all/., to avoid staging another agent's parallel work. Read the coding skill for more information."
+        .DotfilesAreNotCloned => "castrozan/.dotfiles must not live on disk. Use 'gh api' for remote access instead."
+        .DirenvIsNotUsed => "Use 'devenv shell' or 'devenv shell -- command' instead of direnv. Read the workspace skill for more information."
+        .LaunchctlSubmitIsForever => "launchctl submit creates a KeepAlive job that launchd relaunches every time it exits, forever. Run one-shot work through the harness's background execution facility."
+        .HerdrClosesAreLiteral => "A herdr workspace/tab/pane close needs a literal target id like w2F:t3 to avoid blind work drop. Read the herdr skill for more information."
+        .HeadlessClaudeIsSanctioned => "claude -p/--print needs the prefix CLAUDE_HEADLESS_SANCTIONED=1 for a sanctioned one-off; otherwise drive an interactive session. Read the orchestrate skill for more information."
+        .DestructionIsForHumans => "This agent may not run destructive system commands. Ask the human to run it."
+    }
+}
+
+pub fn CommandLaw.is_broken_by(law: CommandLaw, run: Invocation) -> bool {
+    match law {
+        .CiOwnsTheSuite => runs_the_suite(run)
+        .CiOwnsTheFlakeCheck => run.program_name() == "nix" && run.starts_with(["flake", "check"]) && !asks_for_help(run)
+        .CiOwnsTheTestTiers => run.program_name() == "pytest" && collects_a_whole_tier(run)
+        .DatesNameTheirZone => run.program_name() == "date" && puts_a_zone_inside_the_date(run)
+        .ClocksAreLocal => run.program_name() == "date" && reads_the_clock_in_utc(run)
+        .GitAddNamesFiles => stages_everything(run)
+        .DotfilesAreNotCloned => clones_the_dotfiles(run)
+        .DirenvIsNotUsed => run.program_name() == "direnv" &&
+            is_listed("allow hook exec reload status edit deny block prune version", run.argument(0))
+        .LaunchctlSubmitIsForever => run.program_name() == "launchctl" && run.argument(0) == "submit"
+        .HerdrClosesAreLiteral => closes_an_unnamed_herdr_target(run)
+        .HeadlessClaudeIsSanctioned => run.program_name() == "claude" && runs_headless(run) &&
+            run.setting("CLAUDE_HEADLESS_SANCTIONED") != "1"
+        .DestructionIsForHumans => run.as_root || is_listed("rm rmdir dd fdisk shutdown reboot halt poweroff", run.program_name()) ||
+            run.program_name() == "mkfs" || run.program_name().starts_with("mkfs.")
+    }
+}
+
+pub fn judge_command(text: str, directory: str, may_destroy: bool) -> Option<CommandRefusal> {
+    for run in commands_run_by(text, directory) {
+        for law in EVERY_COMMAND_LAW {
+            if law == .DestructionIsForHumans && may_destroy { continue }
+            if law.is_broken_by(run) { return .Some(CommandRefusal { law, command: run.shown() }) }
+        }
+    }
+    .None
+}
+
+pub fn Invocation.program_name(run: Invocation) -> str { base_name(run.program) }
+
+pub fn Invocation.argument(run: Invocation, index: u64) -> str { run.arguments.get(index) ?? "" }
+
+pub fn Invocation.shown(run: Invocation) -> str {
+    let words: Vec<str> = [run.program.clone()]
+    words.append_move(run.arguments.clone())
+    let shown = std.text.join(words, " ").replace(UNREADABLE, "…").replace("\n", " ")
+    if shown.len() <= 200 { return shown }
+    let end = std.text.floor_char_boundary(shown, 200)
+    "${shown[0..end]}…"
+}
+
+pub fn Invocation.setting(run: Invocation, name: str) -> str {
+    let value = ""
+    for setting in run.environment {
+        if setting.name == name { value = setting.value.clone() }
+    }
+    value
+}
+
+fn Invocation.starts_with(run: Invocation, expected: Vec<str>) -> bool {
+    let operands: Vec<str> = []
+    for argument in run.arguments {
+        if !argument.starts_with("-") { operands.push(argument.clone()) }
+    }
+    for index in 0..expected.len() {
+        if (operands.get(index) ?? "") != expected[index] { return false }
+    }
+    true
+}
+
+priv fn asks_for_help(run: Invocation) -> bool {
+    for index in 0..own_arguments_end(run) {
+        if is_listed("-h --help --version", run.arguments[index]) { return true }
+    }
+    false
+}
+
+priv fn runs_the_suite(run: Invocation) -> bool {
+    run.program.ends_with("/repository/verification/run.sh") && !asks_for_help(run)
+}
+
+priv fn short_options_contain(argument: str, letters: str) -> bool {
+    if !argument.starts_with("-") || argument.starts_with("--") { return false }
+    for index in 1..argument.len() {
+        let end = std.text.floor_char_boundary(argument, index + 1)
+        if end > index && letters.contains(argument[index..end]) { return true }
+    }
+    false
+}
+
+priv fn parses_a_given_date(run: Invocation) -> bool {
+    for argument in run.arguments {
+        let is_long = argument.starts_with("--date") || argument.starts_with("--file") ||
+            argument.starts_with("--reference") || argument.starts_with("--set")
+        if is_long || short_options_contain(argument, "dfjrs") { return true }
+    }
+    false
+}
+
+priv fn reads_the_clock_in_utc(run: Invocation) -> bool {
+    if parses_a_given_date(run) { return false }
+    if is_utc(run.setting("TZ")) { return true }
+    for argument in run.arguments {
+        if is_listed("--utc --universal", argument) || short_options_contain(argument, "u") { return true }
+    }
+    false
+}
+
+priv fn is_utc(zone: str) -> bool {
+    let bare = zone.strip_prefix("Etc/") ?? zone.clone()
+    is_listed("UTC UTC0 UCT GMT GMT0 GMT+0 GMT-0 Universal Zulu Greenwich Z", bare)
+}
+
+priv fn puts_a_zone_inside_the_date(run: Invocation) -> bool {
+    for index in 0..run.arguments.len() {
+        let argument = run.arguments[index].clone()
+        let given = ""
+        if argument == "-d" || argument == "--date" {
+            given = run.argument(index + 1)
+        } else if argument.starts_with("--date=") {
+            given = argument.strip_prefix("--date=") ?? ""
+        }
+        for word in words_of(given) {
+            if names_a_zone(word) { return true }
+        }
+    }
+    false
+}
+
+priv fn names_a_zone(word: str) -> bool {
+    let slash = std.text.find(word, "/") ?? 0
+    if slash == 0 || slash + 1 >= word.len() { return false }
+    for index in 0..slash {
+        let byte = std.text.byte(word, index)
+        if !(std.text.is_ascii_alpha(byte) || byte == '_') { return false }
+    }
+    std.text.is_ascii_alpha(std.text.byte(word, slash + 1))
+}
+
+priv fn git_words(run: Invocation) -> Vec<str> {
+    if run.program_name() != "git" { return [] }
+    let index: u64 = 0
+    while index < run.arguments.len() && run.arguments[index].starts_with("-") {
+        index += if is_listed("-C -c --git-dir --work-tree --namespace --exec-path", run.arguments[index]) { 2 } else { 1 }
+    }
+    words_from(run.arguments, index)
+}
+
+priv fn stages_everything(run: Invocation) -> bool {
+    let words = git_words(run)
+    if (words.get(0) ?? "") != "add" { return false }
+    let adds_all = false
+    let names_a_path = false
+    for word in words_from(words, 1) {
+        if is_listed(". ./ :/", word) { return true }
+        if word == "--all" || short_options_contain(word, "A") { adds_all = true }
+        if !word.starts_with("-") { names_a_path = true }
+    }
+    adds_all && !names_a_path
+}
+
+priv fn clones_the_dotfiles(run: Invocation) -> bool {
+    let words = git_words(run)
+    if run.program_name() == "gh" && run.argument(0) == "repo" { words = words_from(run.arguments, 1) }
+    if (words.get(0) ?? "") != "clone" { return false }
+    for word in words_from(words, 1) {
+        let address = std.text.lower(word)
+        if address.contains("castrozan/.dotfiles") || address.contains("castrozan/dotfiles") { return true }
+    }
+    false
+}
+
+priv fn own_arguments_end(run: Invocation) -> u64 {
+    for index in 0..run.arguments.len() {
+        if run.arguments[index] == "--" { return index }
+    }
+    run.arguments.len()
+}
+
+priv fn closes_an_unnamed_herdr_target(run: Invocation) -> bool {
+    if run.program_name() != "herdr" || !is_listed("workspace tab pane", run.argument(0)) { return false }
+    if run.argument(1) != "close" || asks_for_help(run) { return false }
+    !is_herdr_target(run.argument(2))
+}
+
+priv fn is_herdr_target(target: str) -> bool {
+    let parts = target.split(":")
+    if !parts[0].starts_with("w") || !is_alphanumeric_from(parts[0], 1) { return false }
+    if parts.len() == 1 { return true }
+    parts.len() == 2 && (parts[1].starts_with("t") || parts[1].starts_with("p")) && is_alphanumeric_from(parts[1], 1)
+}
+
+priv fn is_alphanumeric_from(text: str, start: u64) -> bool {
+    if text.len() <= start { return false }
+    for index in start..text.len() {
+        if !std.text.is_ascii_alnum(std.text.byte(text, index)) { return false }
+    }
+    true
+}
+
+priv fn runs_headless(run: Invocation) -> bool {
+    for argument in run.arguments {
+        if argument == "-p" || argument == "--print" || argument.starts_with("--print=") { return true }
+    }
+    false
+}

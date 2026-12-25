@@ -1,0 +1,596 @@
+namespace fleet_kernel
+
+priv struct ShellReader {
+    text: str
+    at: u64
+    after_heredocs: u64
+}
+
+priv fn ShellReader.over(text: str) -> ShellReader {
+    ShellReader { text: text.clone(), at: 0, after_heredocs: 0 }
+}
+
+priv fn ShellReader.is_done(r: ShellReader) -> bool { r.at >= r.text.len() }
+
+priv fn ShellReader.byte_ahead(r: ShellReader, distance: u64) -> u8 {
+    if r.at + distance < r.text.len() { std.text.byte(r.text, r.at + distance) } else { '\n' }
+}
+
+priv fn ShellReader.is_at(r: ShellReader, expected: str) -> bool {
+    std.text.matches_at(r.text, r.at, expected)
+}
+
+priv fn ShellReader.take(mut r: ShellReader, expected: str) -> bool {
+    if !r.is_at(expected) { return false }
+    r.at += expected.len()
+    true
+}
+
+priv fn ShellReader.take_line_break(mut r: ShellReader) {
+    r.at = if r.after_heredocs > r.at { r.after_heredocs } else { r.at + 1 }
+}
+
+priv fn ShellReader.skip_blanks(mut r: ShellReader) {
+    while !r.is_done() {
+        let byte = r.byte_ahead(0)
+        if byte == ' ' || byte == '\t' || byte == '\r' {
+            r.at += 1
+        } else if byte == '\\' && r.at + 1 < r.text.len() && r.byte_ahead(1) == '\n' {
+            r.at += 2
+        } else {
+            return
+        }
+    }
+}
+
+priv fn ShellReader.skip_comment(mut r: ShellReader) {
+    while !r.is_done() && r.byte_ahead(0) != '\n' { r.at += 1 }
+}
+
+priv fn ShellReader.skip_blank_lines(mut r: ShellReader) {
+    while !r.is_done() {
+        r.skip_blanks()
+        if r.is_done() { return }
+        if r.byte_ahead(0) == '\n' {
+            r.take_line_break()
+        } else if r.byte_ahead(0) == '#' {
+            r.skip_comment()
+        } else {
+            return
+        }
+    }
+}
+
+priv fn ShellReader.reaches_a_command(mut r: ShellReader) -> bool {
+    while true {
+        r.skip_blank_lines()
+        if r.is_done() || r.is_at(")") || r.is_at(";;") || r.is_at(";&") { return false }
+        if r.is_at("&>") || !(r.is_at(";") || r.is_at("&") || r.is_at("|")) { return true }
+        r.at += 1
+    }
+    false
+}
+
+priv fn ends_word(byte: u8) -> bool {
+    byte == ' ' || byte == '\t' || byte == '\r' || byte == '\n' || byte == ';' || byte == '&' ||
+        byte == '|' || byte == '(' || byte == ')' || byte == '<' || byte == '>'
+}
+
+priv fn interrupts_plain_text(byte: u8) -> bool {
+    ends_word(byte) || byte == '\'' || byte == '"' || byte == '\\' || byte == '$' || byte == '`'
+}
+
+priv fn starts_name(byte: u8) -> bool { std.text.is_ascii_alpha(byte) || byte == '_' }
+
+priv fn continues_name(byte: u8) -> bool { starts_name(byte) || std.text.is_ascii_digit(byte) }
+
+pub fn is_name(text: str) -> bool {
+    if text.is_empty() || !starts_name(std.text.byte(text, 0)) { return false }
+    for index in 1..text.len() {
+        if !continues_name(std.text.byte(text, index)) { return false }
+    }
+    true
+}
+
+priv fn ShellReader.upcoming_plain_word(r: ShellReader) -> str {
+    let end = r.at
+    while end < r.text.len() && !interrupts_plain_text(std.text.byte(r.text, end)) { end += 1 }
+    if end < r.text.len() && !ends_word(std.text.byte(r.text, end)) { return "" }
+    r.text[r.at..end].clone()
+}
+
+priv fn character_width(first_byte: u8) -> u64 {
+    if first_byte < 128 { 1 } else if first_byte < 224 { 2 } else if first_byte < 240 { 3 } else { 4 }
+}
+
+priv fn ShellReader.take_character(mut r: ShellReader) -> str {
+    let start = r.at
+    r.at = std.num.min(r.at + character_width(r.byte_ahead(0)), r.text.len())
+    r.text[start..r.at].clone()
+}
+
+priv fn ShellReader.skip_balanced(mut r: ShellReader, opener: u8, closer: u8) {
+    let depth: u64 = 1
+    while !r.is_done() && depth > 0 {
+        let byte = r.byte_ahead(0)
+        if byte == '\\' {
+            r.at += 1
+        } else if byte == '\'' {
+            r.at = std.text.find_from(r.text, "'", r.at + 1) ?? r.at
+        } else if byte == opener {
+            depth += 1
+        } else if byte == closer {
+            depth -= 1
+        }
+        r.at += 1
+    }
+    r.at = std.num.min(r.at, r.text.len())
+}
+
+priv fn ShellReader.read_enclosed(mut r: ShellReader) -> Vec<Node> {
+    let nodes: Vec<Node> = []
+    while !r.is_done() && !r.is_at(")") {
+        nodes.append_move(r.read_list([]))
+        if !r.is_done() && !r.is_at(")") { r.at += 1 }
+    }
+    let _ = r.take(")")
+    nodes
+}
+
+priv fn ShellReader.read_backquoted(mut r: ShellReader, mut pieces: Vec<Piece>, quoted: bool) {
+    r.at += 1
+    let script = ""
+    while !r.is_done() && !r.is_at("`") {
+        if r.is_at("\\`") || r.is_at("\\\\") || r.is_at("\\$") { r.at += 1 }
+        script.push(r.take_character())
+    }
+    let _ = r.take("`")
+    pieces.push(.Output { script: read_shell(script), quoted })
+}
+
+priv fn ShellReader.read_ansi_quoted(mut r: ShellReader, mut pieces: Vec<Piece>) {
+    let text = ""
+    while !r.is_done() && !r.is_at("'") {
+        if r.take("\\n") {
+            text.push("\n")
+        } else if r.take("\\t") {
+            text.push("\t")
+        } else {
+            let _ = r.take("\\")
+            text.push(r.take_character())
+        }
+    }
+    let _ = r.take("'")
+    pieces.push(.Text { text, quoted: true })
+}
+
+priv fn ShellReader.read_braced_variable(mut r: ShellReader, mut pieces: Vec<Piece>, quoted: bool) {
+    let start = r.at
+    r.skip_balanced('{', '}')
+    let end = std.num.max(start, r.at - 1)
+    let inside = r.text[start..end].clone()
+    let name = inside.strip_suffix("[@]") ?? (inside.strip_suffix("[*]") ?? inside.clone())
+    if is_name(name) || is_special_variable(inside) {
+        pieces.push(.Variable { name, quoted })
+    } else {
+        pieces.push(.Unreadable)
+    }
+}
+
+priv fn is_special_variable(name: str) -> bool {
+    name.len() == 1 && (std.text.is_ascii_digit(std.text.byte(name, 0)) || "@*#?$!-".contains(name))
+}
+
+priv fn ShellReader.read_dollar(mut r: ShellReader, mut pieces: Vec<Piece>, quoted: bool) {
+    if r.take("$((") {
+        r.skip_balanced('(', ')')
+        let _ = r.take(")")
+        pieces.push(.Unreadable)
+    } else if r.take("$(") {
+        pieces.push(.Output { script: r.read_enclosed(), quoted })
+    } else if r.take("$${") {
+        r.read_braced_variable(mut pieces, quoted)
+    } else if !quoted && r.take("$'") {
+        r.read_ansi_quoted(mut pieces)
+    } else if !quoted && r.is_at("$\"") {
+        r.at += 1
+    } else {
+        r.at += 1
+        let start = r.at
+        while !r.is_done() && continues_name(r.byte_ahead(0)) { r.at += 1 }
+        let name = r.text[start..r.at].clone()
+        if is_name(name) {
+            pieces.push(.Variable { name, quoted })
+            return
+        }
+        r.at = start
+        if !r.is_done() && is_special_variable(r.text[start..start + character_width(r.byte_ahead(0))]) {
+            pieces.push(.Variable { name: r.take_character(), quoted })
+        } else {
+            pieces.push(.Text { text: "$", quoted: true })
+        }
+    }
+}
+
+priv fn ShellReader.read_expanding(mut r: ShellReader, mut pieces: Vec<Piece>, closes_with_quote: bool) {
+    let text = ""
+    while !r.is_done() {
+        if closes_with_quote && r.is_at("\"") { break }
+        if r.is_at("$") || r.is_at("`") {
+            pieces.push(.Text { text: text.clone(), quoted: true })
+            text = ""
+            if r.is_at("$") { r.read_dollar(mut pieces, true) } else { r.read_backquoted(mut pieces, true) }
+        } else if r.take("\\\n") {
+            continue
+        } else {
+            let escapes = r.is_at("\\$") || r.is_at("\\`") || r.is_at("\\\\") || (closes_with_quote && r.is_at("\\\""))
+            if escapes { r.at += 1 }
+            let start = r.at
+            r.at += character_width(r.byte_ahead(0))
+            while !r.is_done() && !stops_expanding_text(r.byte_ahead(0)) { r.at += 1 }
+            r.at = std.num.min(r.at, r.text.len())
+            text.push(r.text[start..r.at])
+        }
+    }
+    if closes_with_quote { let _ = r.take("\"") }
+    pieces.push(.Text { text, quoted: true })
+}
+
+priv fn stops_expanding_text(byte: u8) -> bool { byte == '$' || byte == '`' || byte == '\\' || byte == '"' }
+
+priv fn ShellReader.read_word(mut r: ShellReader) -> Word {
+    let pieces: Vec<Piece> = []
+    while !r.is_done() {
+        let byte = r.byte_ahead(0)
+        if byte == '\'' {
+            let end = std.text.find_from(r.text, "'", r.at + 1) ?? r.text.len()
+            pieces.push(.Text { text: r.text[r.at + 1..end].clone(), quoted: true })
+            r.at = std.num.min(end + 1, r.text.len())
+        } else if byte == '"' {
+            r.at += 1
+            r.read_expanding(mut pieces, true)
+        } else if byte == '\\' {
+            r.at += 1
+            if r.is_done() { break }
+            if r.take("\n") { continue }
+            pieces.push(.Text { text: r.take_character(), quoted: true })
+        } else if byte == '$' {
+            r.read_dollar(mut pieces, false)
+        } else if byte == '`' {
+            r.read_backquoted(mut pieces, false)
+        } else if r.take("<(") || r.take(">(") {
+            pieces.push(.Stream { script: r.read_enclosed() })
+        } else if ends_word(byte) {
+            break
+        } else {
+            let start = r.at
+            while !r.is_done() && !interrupts_plain_text(r.byte_ahead(0)) { r.at += 1 }
+            pieces.push(.Text { text: r.text[start..r.at].clone(), quoted: false })
+        }
+    }
+    Word { pieces }
+}
+
+priv fn line_break_after(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() {
+        let byte = std.text.byte(text, at)
+        if byte == '\n' { return at }
+        if byte == '\\' {
+            at += 1
+        } else if byte == '\'' {
+            at = std.text.find_from(text, "'", at + 1) ?? at
+        } else if byte == '"' {
+            at += 1
+            while at < text.len() && std.text.byte(text, at) != '"' {
+                at += if std.text.byte(text, at) == '\\' { 2 } else { 1 }
+            }
+        }
+        at += 1
+    }
+    text.len()
+}
+
+priv fn literal_text(word: Word) -> str {
+    let text = ""
+    for piece in word.pieces {
+        if piece is .Text { text: part, .. } { text.push(part) }
+    }
+    text
+}
+
+priv fn has_quotes(word: Word) -> bool {
+    for piece in word.pieces {
+        if piece is .Text { quoted, .. } && quoted { return true }
+    }
+    false
+}
+
+priv fn ShellReader.read_heredoc(mut r: ShellReader) -> Word {
+    let strips_tabs = r.take("-")
+    r.skip_blanks()
+    let delimiter_word = r.read_word()
+    let delimiter = literal_text(delimiter_word)
+    let start = if r.after_heredocs > r.at { r.after_heredocs } else { line_break_after(r.text, r.at) + 1 }
+    let body = ""
+    let at = start
+    while at < r.text.len() {
+        let end = std.text.find_from(r.text, "\n", at) ?? r.text.len()
+        let line = r.text[at..end].clone()
+        while strips_tabs && line.starts_with("\t") { line = line[1..line.len()].clone() }
+        at = end + 1
+        if line == delimiter { break }
+        body.push(line)
+        body.push("\n")
+    }
+    r.after_heredocs = std.num.min(at, r.text.len())
+    if has_quotes(delimiter_word) { return Word { pieces: [.Text { text: body, quoted: true }] } }
+    let pieces: Vec<Piece> = []
+    let inside = ShellReader.over(body)
+    inside.read_expanding(mut pieces, false)
+    Word { pieces }
+}
+
+priv fn ShellReader.starts_redirection(r: ShellReader) -> bool {
+    let at = r.at
+    while at < r.text.len() && std.text.is_ascii_digit(std.text.byte(r.text, at)) { at += 1 }
+    if at >= r.text.len() { return false }
+    let byte = std.text.byte(r.text, at)
+    if at == r.at && r.is_at("&>") { return true }
+    if byte != '<' && byte != '>' { return false }
+    at + 1 >= r.text.len() || std.text.byte(r.text, at + 1) != '('
+}
+
+priv fn ShellReader.read_redirection(mut r: ShellReader, mut plumbing: Plumbing) {
+    let start = r.at
+    while !r.is_done() && std.text.is_ascii_digit(r.byte_ahead(0)) { r.at += 1 }
+    let stream = r.text[start..r.at].clone()
+    if r.take("<<<") {
+        r.skip_blanks()
+        plumbing.input = .Typed { text: r.read_word() }
+    } else if r.take("<<") {
+        plumbing.input = .Typed { text: r.read_heredoc() }
+    } else if r.is_at("<") {
+        let _ = r.take("<&") || r.take("<>") || r.take("<")
+        r.skip_blanks()
+        let path = r.read_word()
+        if stream.is_empty() || stream == "0" { plumbing.input = .File { path } }
+    } else {
+        let _ = r.take("&>>") || r.take("&>") || r.take(">>") || r.take(">|") || r.take(">&") || r.take(">")
+        r.skip_blanks()
+        let path = r.read_word()
+        if stream.is_empty() || stream == "1" { plumbing.destination = .Some(path) }
+    }
+}
+
+priv fn ShellReader.read_plumbing(mut r: ShellReader) -> Plumbing {
+    let plumbing = Plumbing { input: .Inherited, destination: .None }
+    while true {
+        r.skip_blanks()
+        if !r.starts_redirection() { break }
+        r.read_redirection(mut plumbing)
+    }
+    plumbing
+}
+
+priv fn assignment_in(word: Word) -> Option<Assignment> {
+    let .Some(first) = word.pieces.get_view(0) else { return .None }
+    let .Text { text, quoted } = first else { return .None }
+    if quoted { return .None }
+    let equals = std.text.find(text, "=") ?? 0
+    let target = text[0..equals].clone()
+    let appends = target.ends_with("+")
+    if appends { target = target.strip_suffix("+") ?? "" }
+    let bracket = std.text.find(target, "[") ?? target.len()
+    let name = target[0..bracket].clone()
+    if !is_name(name) { return .None }
+    let pieces: Vec<Piece> = [.Text { text: text[equals + 1..text.len()].clone(), quoted: false }]
+    for index in 1..word.pieces.len() { pieces.push(word.pieces[index].clone()) }
+    .Some(Assignment { name, values: [Word { pieces }], appends })
+}
+
+priv fn ShellReader.read_array(mut r: ShellReader) -> Vec<Word> {
+    let values: Vec<Word> = []
+    r.at += 1
+    while true {
+        r.skip_blank_lines()
+        if r.is_done() || r.take(")") { break }
+        let before = r.at
+        values.push(r.read_word())
+        if r.at == before { r.at += 1 }
+    }
+    values
+}
+
+priv fn ShellReader.read_simple(mut r: ShellReader) -> Node {
+    let assignments: Vec<Assignment> = []
+    let words: Vec<Word> = []
+    let plumbing = Plumbing { input: .Inherited, destination: .None }
+    while true {
+        r.skip_blanks()
+        if r.is_done() || r.is_at("#") { break }
+        if r.starts_redirection() {
+            r.read_redirection(mut plumbing)
+            continue
+        }
+        let before = r.at
+        let word = r.read_word()
+        if r.at == before { break }
+        if words.is_empty() && assignment_in(word) is .Some(assignment) {
+            if r.is_at("(") { assignment.values = r.read_array() }
+            assignments.push(assignment)
+            continue
+        }
+        words.push(word)
+        if words.len() == 1 && assignments.is_empty() && r.names_a_function() {
+            r.skip_blank_lines()
+            return .Function { name: literal_text(words[0]), body: [r.read_command()] }
+        }
+    }
+    .Simple { assignments, words, plumbing }
+}
+
+priv fn ShellReader.names_a_function(mut r: ShellReader) -> bool {
+    let before = r.at
+    r.skip_blanks()
+    if r.take("(") {
+        r.skip_blanks()
+        if r.take(")") { return true }
+    }
+    r.at = before
+    false
+}
+
+priv fn ShellReader.read_clauses(mut r: ShellReader, keywords: Vec<str>, last: str) -> Vec<Node> {
+    let body: Vec<Node> = []
+    while !r.is_done() {
+        body.append_move(r.read_list(keywords))
+        let keyword = r.upcoming_plain_word()
+        if !keywords.contains(keyword) { break }
+        r.at += keyword.len()
+        if keyword == last { break }
+    }
+    body
+}
+
+priv fn ShellReader.read_for(mut r: ShellReader) -> Node {
+    r.skip_blanks()
+    let variable = ""
+    let items: Vec<Word> = []
+    if r.take("((") {
+        r.skip_balanced('(', ')')
+        let _ = r.take(")")
+    } else {
+        variable = literal_text(r.read_word())
+        r.skip_blank_lines()
+        if r.upcoming_plain_word() == "in" {
+            r.at += 2
+            while true {
+                r.skip_blanks()
+                let before = r.at
+                let item = r.read_word()
+                if r.at == before { break }
+                items.push(item)
+            }
+        }
+    }
+    let body = r.read_clauses(["do", "done"], "done")
+    .Loop { variable, items, body, plumbing: r.read_plumbing() }
+}
+
+priv fn ShellReader.skip_case_pattern(mut r: ShellReader) {
+    let _ = r.take("(")
+    while true {
+        r.skip_blanks()
+        let before = r.at
+        let _ = r.read_word()
+        r.skip_blanks()
+        if r.take(")") || !(r.take("|") || r.at > before) { return }
+    }
+}
+
+priv fn ShellReader.read_case(mut r: ShellReader) -> Node {
+    r.skip_blanks()
+    let body: Vec<Node> = [.Check { words: [r.read_word()] }]
+    r.skip_blank_lines()
+    if r.upcoming_plain_word() == "in" { r.at += 2 }
+    while !r.is_done() {
+        r.skip_blank_lines()
+        if r.take(";") || r.take("&") { continue }
+        if r.upcoming_plain_word() == "esac" {
+            r.at += 4
+            break
+        }
+        let before = r.at
+        r.skip_case_pattern()
+        body.append_move(r.read_list(["esac"]))
+        if r.at == before { r.at += 1 }
+    }
+    .Group { body, plumbing: r.read_plumbing() }
+}
+
+priv fn ShellReader.read_check(mut r: ShellReader) -> Node {
+    let words: Vec<Word> = []
+    while true {
+        r.skip_blank_lines()
+        if r.is_done() || r.take("]]") { break }
+        let before = r.at
+        words.push(r.read_word())
+        if r.at == before { r.at += 1 }
+    }
+    .Check { words }
+}
+
+priv fn ShellReader.read_group(mut r: ShellReader, keywords: Vec<str>, last: str) -> Node {
+    let body = r.read_clauses(keywords, last)
+    .Group { body, plumbing: r.read_plumbing() }
+}
+
+priv fn ShellReader.read_command(mut r: ShellReader) -> Node {
+    r.skip_blanks()
+    if r.take("((") {
+        r.skip_balanced('(', ')')
+        let _ = r.take(")")
+        return .Check { words: [] }
+    }
+    if r.take("(") {
+        let body = r.read_enclosed()
+        return .Subshell { body, plumbing: r.read_plumbing() }
+    }
+    let keyword = r.upcoming_plain_word()
+    let start = r.at
+    r.at += keyword.len()
+    match keyword {
+        "!" | "coproc" => return r.read_command()
+        "{" => return r.read_group(["}"], "}")
+        "if" => return r.read_group(["then", "elif", "else", "fi"], "fi")
+        "while" | "until" => return r.read_group(["do", "done"], "done")
+        "for" | "select" => return r.read_for()
+        "case" => return r.read_case()
+        "[[" => return r.read_check()
+        "function" => {
+            r.skip_blanks()
+            let name = literal_text(r.read_word())
+            let _ = r.names_a_function()
+            r.skip_blank_lines()
+            return .Function { name, body: [r.read_command()] }
+        }
+        _ => r.at = start
+    }
+    r.read_simple()
+}
+
+priv fn ShellReader.read_pipeline(mut r: ShellReader) -> Node {
+    let stages: Vec<Node> = [r.read_command()]
+    while true {
+        r.skip_blanks()
+        if !r.is_at("|") || r.is_at("||") { break }
+        r.at += 1
+        let _ = r.take("&")
+        r.skip_blank_lines()
+        stages.push(r.read_command())
+    }
+    if stages.len() == 1 { return stages.pop() ?? .Check { words: [] } }
+    .Pipeline { stages }
+}
+
+priv fn ShellReader.read_list(mut r: ShellReader, endings: Vec<str>) -> Vec<Node> {
+    let nodes: Vec<Node> = []
+    while r.reaches_a_command() {
+        if endings.contains(r.upcoming_plain_word()) { break }
+        let before = r.at
+        nodes.push(r.read_pipeline())
+        if r.at == before { r.at += 1 }
+    }
+    nodes
+}
+
+pub fn read_shell(text: str) -> Vec<Node> {
+    let r = ShellReader.over(text)
+    let nodes: Vec<Node> = []
+    while !r.is_done() {
+        nodes.append_move(r.read_list([]))
+        if !r.is_done() { r.at += 1 }
+    }
+    nodes
+}

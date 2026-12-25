@@ -1,6 +1,6 @@
 namespace fleet_kernel
 
-priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel log"
+priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel command DIRECTORY [--no-destruction] < shell command\n       fleet-kernel log"
 priv const LARGEST_REQUEST_BYTES: u64 = 1048576
 priv const LISTED_DECISIONS: u64 = 20
 
@@ -28,7 +28,17 @@ priv fn print_log(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fail
     }
 }
 
+priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let command = std.sys.Stdio.read_all_bytes(LARGEST_REQUEST_BYTES)?.to_str()?
+    let .Some(refusal) = judge_command(command, directory, may_destroy) else { return 0 }
+    std.sys.Stdio.write_out("${refusal.law.reason()}\nIt would run: ${refusal.command}\n")?
+    1
+}
+
 priv fn run(arguments: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
+    if arguments.len() >= 2 && arguments[0] == "command" {
+        return answer_command(arguments[1], !arguments.contains("--no-destruction"))?
+    }
     let config = read_config()?
     if arguments.len() == 3 && arguments[0] == "push" { return answer_push(config, arguments[2])? }
     if arguments.len() == 1 && arguments[0] == "log" { print_log(config)?; return 0 }

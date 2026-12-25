@@ -1,0 +1,141 @@
+namespace fleet_kernel.bash_agreement_tests
+
+priv const PROBE: str = "#!/bin/sh\nprintf '<%s>' \"$$@\" >> \"$$PROBE_LOG\"\necho >> \"$$PROBE_LOG\"\n"
+priv const DRIVER: str = "ls | grep '^case-' | xargs -P 8 -I % sh -c 'mkdir in-% && cd in-% && PROBE_LOG=../runs-% bash ../% > /dev/null 2>&1 < /dev/null'"
+
+priv fn probes() -> Vec<str> {
+    [
+        "probe one",
+        "probe 'tab at the end\t\nof a line'",
+        "probe 'two words' \"and three\" es\\ caped",
+        "name=four; probe \"$$name\" $$name.txt",
+        "probe $$(echo five six) \"$$(printf '%s-%s' seven eight)\"",
+        "program=probe; $$program \"it's\" 'a \"quoted\" word'",
+        "pro\\\nbe nine > /dev/null 2>&1",
+        "list=(ten 'eleven twelve'); probe \"$${list[@]}\"",
+        "echo probe never",
+        "PROBE_MODE=x probe thirteen # probe comment",
+        "echo fourteen fifteen | xargs probe",
+        "probe $$'a\\tb' \"\" ''",
+        "greet() { probe \"$$1\" \"$$2\" $$#; probe \"$$@\"; }; greet a 'b c'",
+        "bash -c 'probe \"$$0\" \"$$1\"; probe \"$$@\"' zero one 'two three'",
+        "probe {a,b}c x{1,2} 'q{3,4}' {solo} {5,}",
+        "count=1; count+=2; (count=9; probe $$count); probe $$count",
+        "export shared=s1; bash -c 'probe \"$$shared\"'; own=o1 bash -c 'probe $$own'",
+        "set -- p1 'p2 p3'; probe \"$$@\"; shift; probe \"$$1\"",
+        "cat <<E | xargs probe\n$$(echo from) heredoc\nE\n",
+        "pieces='sixteen seventeen'; probe $$pieces; probe \"$$pieces\"",
+    ]
+}
+
+priv fn single_quoted(command: str) -> str { "'${command.replace("'", "'\\''")}'" }
+
+priv fn placements() -> Vec<str> {
+    [
+        "bare", "after", "before", "and", "or", "subshell", "group", "substitution", "quoted substitution", "backquotes",
+        "if", "for", "while", "case", "child shell", "login shell", "eval", "piped to a shell", "heredoc to a shell",
+        "script file", "function", "background", "wrapped", "process substitution", "sourced", "expanding heredoc",
+        "uncalled function", "echoed", "comment", "literal heredoc", "searched", "commit message", "assigned", "tested",
+        "tabbed heredoc to a shell", "else", "until", "negated", "function keyword",
+    ]
+}
+
+priv fn placed(placement: str, command: str, depth: u64) -> str {
+    let quoted = single_quoted(command)
+    let escaped = command.replace("\\", "\\\\").replace("`", "\\`").replace("$$", "\\$$")
+    match placement {
+        "after" => "true; true\n$command"
+        "before" => "$command\ntrue"
+        "and" => "true && $command"
+        "or" => "false || $command"
+        "subshell" => "(\n$command\n)"
+        "group" => "{\n$command\n} 2>/dev/null"
+        "substitution" => "x=$$(\n$command\n)"
+        "quoted substitution" => "echo \"and $$(\n$command\n) text\""
+        "backquotes" => "echo `\n$escaped\n`"
+        "if" => "if true; then\n$command\nfi"
+        "for" => "for item in 1 2; do\n$command\ndone"
+        "while" => "while true; do\n$command\nbreak\ndone"
+        "case" => "case word in (other) echo no ;; w*) \n$command\n;; esac"
+        "child shell" => "bash -c $quoted"
+        "login shell" => "env A=1 bash --norc -ec $quoted first second"
+        "eval" => "eval $quoted"
+        "piped to a shell" => "printf '%s\\n' $quoted | bash"
+        "heredoc to a shell" => "bash -s <<'E$depth'\n$command\nE$depth\n"
+        "tabbed heredoc to a shell" => "bash <<-'E$depth'\n\t${command.replace("\n", "\n\t")}\n\tE$depth\n"
+        "else" => "if false; then :; else\n$command\nfi"
+        "until" => "until false; do\n$command\nbreak\ndone"
+        "negated" => "! {\n$command\n}"
+        "function keyword" => "function run_$depth {\n$command\n}\nrun_$depth"
+        "script file" => "cat > script-$depth <<'E$depth'\n$command\nE$depth\nbash script-$depth"
+        "function" => "act_$depth() {\n$command\n}\nact_$depth"
+        "background" => "{\n$command\n} & wait"
+        "wrapped" => "nohup nice -n 5 bash -c $quoted"
+        "process substitution" => "cat <(\n$command\n)"
+        "sourced" => "echo $quoted > sourced-$depth; . ./sourced-$depth"
+        "expanding heredoc" => "cat <<E$depth\nprobe text $$(\n$command\n)\nE$depth\n"
+        "uncalled function" => "never_$depth() {\n$command\n}\ntrue"
+        "echoed" => "echo $quoted"
+        "comment" => "true # ${command.replace("\n", " ")}"
+        "literal heredoc" => "cat > /dev/null <<'E$depth'\n$command\nE$depth\n"
+        "searched" => "echo text | grep -c $quoted"
+        "commit message" => "cat <<'E$depth' | tee /dev/null\n$command\nE$depth\n"
+        "assigned" => "kept=$quoted; echo \"$$kept\""
+        "tested" => "[[ word == $quoted ]] || [ -f $quoted ]"
+        _ => command.clone()
+    }
+}
+
+priv fn cases() -> Vec<str> {
+    let cases: Vec<str> = []
+    let probes = probes()
+    for placement in placements() {
+        for probe in probes { cases.push(placed(placement, probe, 1)) }
+    }
+    let turn: u64 = 0
+    for outer in placements() {
+        for inner in placements() {
+            cases.push(placed(outer, placed(inner, probes[turn % probes.len()], 1), 2))
+            turn += 1
+        }
+    }
+    cases
+}
+
+priv fn probes_expected_from(command: str, directory: str) -> str {
+    let lines: Vec<str> = []
+    for run in fleet_kernel.commands_run_by(command, directory) {
+        if run.program != "probe" { continue }
+        let line = ""
+        for argument in run.arguments { line.push("<$argument>") }
+        if run.arguments.is_empty() { line.push("<>") }
+        lines.push(line)
+    }
+    std.text.join(lines, "\n")
+}
+
+test "every way of writing or wrapping a command runs exactly what bash runs" {
+    provide { std.sys.Host } {
+        let folder = std.test.TempDir.with_prefix("bash-agreement")?
+        defer std.test.TempDir.close_quiet(move folder)
+        let directory = folder.path()
+        std.sys.write_text("$directory/probe", PROBE)?
+        let cases = cases()
+        for index in 0..cases.len() { std.sys.write_text("$directory/case-$index", cases[index])? }
+        let command = std.sys.command("bash")
+        for argument in ["-c", "chmod +x probe; PATH=$$PWD:$$PATH; $DRIVER"] { std.sys.arg(mut command, argument) }
+        std.sys.in_dir(mut command, directory)
+        let _ = std.sys.Process.run_status(command)?
+        let disagreements: Vec<str> = []
+        let scripts_that_ran: u64 = 0
+        for index in 0..cases.len() {
+            let ran = (std.sys.Fs.read_text("$directory/runs-case-$index") catch { _ => "" }).trim()
+            let expected = probes_expected_from(cases[index], directory).trim()
+            if !ran.is_empty() { scripts_that_ran += 1 }
+            if ran != expected { disagreements.push("${cases[index]}\n=> bash ran:\n$ran\n=> read as:\n$expected") }
+        }
+        assert scripts_that_ran > 900
+        assert cases.len() - scripts_that_ran > 300
+        assert std.text.join(disagreements, "\n==========\n") == ""
+    }
+}

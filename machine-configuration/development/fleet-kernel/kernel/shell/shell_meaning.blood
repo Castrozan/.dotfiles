@@ -1,0 +1,343 @@
+namespace fleet_kernel
+
+pub const UNREADABLE: str = "\0"
+priv const FILE_CONTENTS: str = "\x01"
+priv const LONGEST_WALK: u64 = 20000
+priv const DEEPEST_WALK: u64 = 40
+
+@derive(Eq)
+pub struct Setting {
+    pub name: str
+    pub value: str
+}
+
+@derive(Eq)
+pub struct Invocation {
+    pub program: str
+    pub arguments: Vec<str>
+    pub environment: Vec<Setting>
+    pub directory: str
+    pub as_root: bool
+}
+
+pub struct Scope {
+    pub directory: str
+    pub variables: Map<str, Vec<str>>
+    pub exported: Vec<Setting>
+    pub functions: Map<str, Vec<Node>>
+}
+
+pub struct Walk {
+    pub found: Vec<Invocation>
+    pub written: Map<str, str>
+    pub steps: u64
+    pub depth: u64
+}
+
+pub struct Request {
+    pub words: Vec<str>
+    pub environment: Vec<Setting>
+    pub input: str
+    pub as_root: bool
+}
+
+pub fn commands_run_by(text: str, directory: str) -> Vec<Invocation> {
+    let walk = Walk { found: [], written: Map.new(), steps: 0, depth: 0 }
+    let scope = Scope.starting_in(directory)
+    let _ = walk.run_nodes(mut scope, read_shell(text), UNREADABLE)
+    walk.found
+}
+
+pub fn Scope.starting_in(directory: str) -> Scope {
+    Scope { directory: directory.clone(), variables: Map.new(), exported: [], functions: Map.new() }
+}
+
+pub fn is_readable(value: str) -> bool { !value.contains(UNREADABLE) }
+
+pub fn path_from(directory: str, path: str) -> str {
+    if path.starts_with("/") || path.starts_with("~") || path.starts_with(UNREADABLE) { return std.path.normalize(path) }
+    std.path.normalize("$directory/$path")
+}
+
+priv fn file_contents(path: str) -> str { "${FILE_CONTENTS}${path}${FILE_CONTENTS}" }
+
+priv fn file_behind(contents: str) -> Option<str> {
+    let trimmed = contents.trim()
+    let inside = trimmed.strip_prefix(FILE_CONTENTS) ?? ""
+    let path = inside.strip_suffix(FILE_CONTENTS) ?? ""
+    if path.is_empty() || path.contains(FILE_CONTENTS) { .None } else { .Some(path) }
+}
+
+pub fn words_of(text: str) -> Vec<str> {
+    let words: Vec<str> = []
+    let start: u64 = 0
+    for at in 0..=text.len() {
+        if at == text.len() || std.text.is_ascii_space(std.text.byte(text, at)) {
+            if at > start { words.push(text[start..at].clone()) }
+            start = at + 1
+        }
+    }
+    words
+}
+
+pub fn Scope.values_of(scope: Scope, name: str) -> Vec<str> {
+    if name == "PWD" { return [scope.directory.clone()] }
+    scope.variables.get(name) ?? [if name == "HOME" { "~" } else { UNREADABLE.clone() }]
+}
+
+fn Scope.assign(mut scope: Scope, name: str, move values: Vec<str>) {
+    let updated: Vec<Setting> = []
+    for setting in scope.exported {
+        let value = if setting.name == name { std.text.join(values, " ") } else { setting.value.clone() }
+        updated.push(Setting { name: setting.name.clone(), value })
+    }
+    scope.exported = updated
+    let _ = scope.variables.insert(name.clone(), values)
+}
+
+fn Scope.assign_text(mut scope: Scope, assignment: str) -> bool {
+    let equals = std.text.find(assignment, "=") ?? 0
+    let name = assignment[0..equals].clone()
+    if !is_name(name) { return false }
+    scope.assign(name, [assignment[equals + 1..assignment.len()].clone()])
+    true
+}
+
+pub fn Scope.set_positional(mut scope: Scope, arguments: Vec<str>) {
+    let _ = scope.variables.insert("#", ["${arguments.len()}"])
+    let _ = scope.variables.insert("@", arguments.clone())
+    let _ = scope.variables.insert("*", arguments.clone())
+    for index in 0..arguments.len() {
+        let _ = scope.variables.insert("${index + 1}", [arguments[index].clone()])
+    }
+}
+
+priv fn brace_alternatives(word: Word) -> Vec<Word> {
+    for index in 0..word.pieces.len() {
+        let .Text { text, quoted } = word.pieces[index] else { continue }
+        if quoted { continue }
+        let opening = std.text.find(text, "{") ?? text.len()
+        let closing = std.text.find_from(text, "}", opening) ?? text.len()
+        if closing == text.len() || !text[opening..closing].contains(",") { continue }
+        let before = text[0..opening].clone()
+        let after = text[closing + 1..text.len()].clone()
+        let options: Vec<str> = text[opening + 1..closing].clone().split(",")
+        let alternatives: Vec<Word> = []
+        for option in options {
+            let changed = word.clone()
+            changed.pieces[index] = .Text { text: "$before$option$after", quoted: false }
+            alternatives.append_move(brace_alternatives(changed))
+        }
+        return alternatives
+    }
+    [word.clone()]
+}
+
+priv struct Fields {
+    complete: Vec<str>
+    current: str
+    is_open: bool
+}
+
+priv fn Fields.extend(mut fields: Fields, text: str) {
+    fields.current.push(text)
+    fields.is_open = true
+}
+
+priv fn Fields.close(mut fields: Fields) {
+    if fields.is_open { fields.complete.push(fields.current.clone()) }
+    fields.current = ""
+    fields.is_open = false
+}
+
+priv fn Fields.extend_with(mut fields: Fields, values: Vec<str>, splits: bool) {
+    let parts: Vec<str> = []
+    for value in values {
+        if splits { parts.append_move(words_of(value)) } else { parts.push(value.clone()) }
+    }
+    for index in 0..parts.len() {
+        if index > 0 { fields.close() }
+        fields.extend(parts[index])
+    }
+}
+
+fn Walk.expand(mut walk: Walk, mut scope: Scope, word: Word, may_split: bool) -> Vec<str> {
+    let fields = Fields { complete: [], current: "", is_open: false }
+    for piece in word.pieces {
+        match piece {
+            .Text { text, quoted } => { if quoted || !text.is_empty() { fields.extend(text) } }
+            .Variable { name, quoted } => fields.extend_with(scope.values_of(name), may_split && !quoted)
+            .Output { script, quoted } => {
+                let inner = scope.clone()
+                let printed = walk.run_nodes(mut inner, script, UNREADABLE)
+                fields.extend_with([std.text.trim_end(printed)], may_split && !quoted)
+            }
+            .Stream { script } => {
+                let inner = scope.clone()
+                let printed = walk.run_nodes(mut inner, script, UNREADABLE)
+                fields.extend(if file_behind(printed) is .Some(path) { path } else { UNREADABLE.clone() })
+            }
+            .Unreadable => fields.extend(UNREADABLE)
+        }
+    }
+    fields.close()
+    fields.complete
+}
+
+fn Walk.expand_whole(mut walk: Walk, mut scope: Scope, word: Word) -> str {
+    std.text.join(walk.expand(mut scope, word, false), " ")
+}
+
+fn Walk.expand_all(mut walk: Walk, mut scope: Scope, words: Vec<Word>) -> Vec<str> {
+    let fields: Vec<str> = []
+    for word in words {
+        for alternative in brace_alternatives(word) { fields.append_move(walk.expand(mut scope, alternative, true)) }
+    }
+    fields
+}
+
+fn Walk.input_from(mut walk: Walk, mut scope: Scope, plumbing: Plumbing, inherited: str) -> str {
+    match plumbing.input {
+        .Inherited => inherited.clone()
+        .Typed { text } => {
+            let typed = walk.expand_whole(mut scope, text)
+            typed.push("\n")
+            typed
+        }
+        .File { path } => {
+            let expanded = walk.expand_whole(mut scope, path)
+            file_contents(path_from(scope.directory, expanded))
+        }
+    }
+}
+
+fn Walk.deliver(mut walk: Walk, mut scope: Scope, plumbing: Plumbing, printed: str) -> str {
+    let .Some(destination) = plumbing.destination else { return printed.clone() }
+    let path = path_from(scope.directory, walk.expand_whole(mut scope, destination))
+    let _ = walk.written.insert(path, printed.clone())
+    ""
+}
+
+pub fn Walk.run_nodes(mut walk: Walk, mut scope: Scope, nodes: Vec<Node>, input: str) -> str {
+    if walk.depth >= DEEPEST_WALK { return UNREADABLE.clone() }
+    walk.depth += 1
+    let printed = ""
+    for node in nodes { printed.push(walk.run_node(mut scope, node, input)) }
+    walk.depth -= 1
+    printed
+}
+
+fn Walk.run_node(mut walk: Walk, mut scope: Scope, node: Node, input: str) -> str {
+    walk.steps += 1
+    if walk.steps > LONGEST_WALK { return UNREADABLE.clone() }
+    match node {
+        .Simple { assignments, words, plumbing } => walk.run_simple(mut scope, assignments, words, plumbing, input)
+        .Check { words } => {
+            let _ = walk.expand_all(mut scope, words)
+            ""
+        }
+        .Pipeline { stages } => {
+            let passed = input.clone()
+            for stage in stages {
+                let inner = scope.clone()
+                passed = walk.run_node(mut inner, stage, passed)
+            }
+            passed
+        }
+        .Group { body, plumbing } => {
+            let typed = walk.input_from(mut scope, plumbing, input)
+            let printed = walk.run_nodes(mut scope, body, typed)
+            walk.deliver(mut scope, plumbing, printed)
+        }
+        .Subshell { body, plumbing } => {
+            let inner = scope.clone()
+            let typed = walk.input_from(mut inner, plumbing, input)
+            let printed = walk.run_nodes(mut inner, body, typed)
+            walk.deliver(mut inner, plumbing, printed)
+        }
+        .Loop { variable, items, body, plumbing } => {
+            let typed = walk.input_from(mut scope, plumbing, input)
+            let values = walk.expand_all(mut scope, items)
+            if values.is_empty() { values.push(UNREADABLE.clone()) }
+            let printed = ""
+            for value in values {
+                if is_name(variable) { scope.assign(variable, [value.clone()]) }
+                printed.push(walk.run_nodes(mut scope, body, typed))
+            }
+            walk.deliver(mut scope, plumbing, printed)
+        }
+        .Function { name, body } => {
+            let _ = scope.functions.insert(name.clone(), body.clone())
+            ""
+        }
+    }
+}
+
+fn Walk.run_simple(
+    mut walk: Walk,
+    mut scope: Scope,
+    assignments: Vec<Assignment>,
+    words: Vec<Word>,
+    plumbing: Plumbing,
+    input: str,
+) -> str {
+    let settings: Vec<Setting> = []
+    let fields = walk.expand_all(mut scope, words)
+    for assignment in assignments {
+        let values: Vec<str> = []
+        if assignment.appends { values = scope.values_of(assignment.name) }
+        if assignment.values.len() == 1 {
+            let value = walk.expand_whole(mut scope, assignment.values[0])
+            if assignment.appends { value = "${std.text.join(values, " ")}$value" }
+            values = [value]
+        } else {
+            values.append_move(walk.expand_all(mut scope, assignment.values))
+        }
+        if fields.is_empty() {
+            scope.assign(assignment.name, values)
+        } else {
+            settings.push(Setting { name: assignment.name.clone(), value: std.text.join(values, " ") })
+        }
+    }
+    let typed = walk.input_from(mut scope, plumbing, input)
+    let printed = walk.run_words(mut scope, Request { words: fields, environment: settings, input: typed, as_root: false })
+    walk.deliver(mut scope, plumbing, printed)
+}
+
+pub fn Walk.run_text(mut walk: Walk, mut scope: Scope, text: str, request: Request) -> str {
+    if file_behind(text) is .Some(path) {
+        return walk.run_file(mut scope, path, request.with_words([]))
+    }
+    walk.run_nodes(mut scope, read_shell(text), request.input)
+}
+
+pub fn Walk.run_file(mut walk: Walk, mut scope: Scope, path: str, request: Request) -> str {
+    let program = path_from(scope.directory, path)
+    walk.record(scope, program, request.words, request)
+    if walk.written.lookup(program) is .Some(script) {
+        scope.set_positional(request.words)
+        return walk.run_nodes(mut scope, read_shell(script), request.input)
+    }
+    UNREADABLE.clone()
+}
+
+pub fn Walk.record(mut walk: Walk, scope: Scope, program: str, arguments: Vec<str>, request: Request) {
+    let environment = scope.exported.clone()
+    environment.append_move(request.environment.clone())
+    walk.found.push(Invocation {
+        program: program.clone(),
+        arguments: arguments.clone(),
+        environment,
+        directory: scope.directory.clone(),
+        as_root: request.as_root,
+    })
+}
+
+pub fn Request.with_words(request: Request, words: Vec<str>) -> Request {
+    Request {
+        words: words.clone(),
+        environment: request.environment.clone(),
+        input: request.input.clone(),
+        as_root: request.as_root,
+    }
+}

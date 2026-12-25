@@ -1,0 +1,305 @@
+namespace fleet_kernel
+
+priv struct Wrapper {
+    options_with_value: str
+    operands: u64
+}
+
+priv fn wrapper_named(name: str) -> Option<Wrapper> {
+    match name {
+        "nohup" | "setsid" | "builtin" | "command" | "noglob" | "chronic" | "unbuffer" | "rtk" | "proxy" =>
+            .Some(Wrapper { options_with_value: "", operands: 0 })
+        "exec" => .Some(Wrapper { options_with_value: "-a", operands: 0 })
+        "nice" => .Some(Wrapper { options_with_value: "-n --adjustment", operands: 0 })
+        "ionice" => .Some(Wrapper { options_with_value: "-c -n", operands: 0 })
+        "time" => .Some(Wrapper { options_with_value: "-f -o", operands: 0 })
+        "timeout" | "gtimeout" => .Some(Wrapper { options_with_value: "-s -k --signal --kill-after", operands: 1 })
+        "stdbuf" => .Some(Wrapper { options_with_value: "-i -o -e", operands: 0 })
+        "caffeinate" => .Some(Wrapper { options_with_value: "-t -w", operands: 0 })
+        "watch" => .Some(Wrapper { options_with_value: "-n --interval", operands: 0 })
+        "env" => .Some(Wrapper { options_with_value: "-u -C --unset --chdir", operands: 0 })
+        "sudo" | "doas" => .Some(Wrapper { options_with_value: "-u -g -h -p -C -D -R -T -U --user --group", operands: 0 })
+        "systemd-run" => .Some(Wrapper { options_with_value: "-p -M -E -u -H --unit --property --slice", operands: 0 })
+        _ => .None
+    }
+}
+
+priv const SHELLS: str = "bash sh zsh dash ksh fish"
+priv const DECLARATIONS: str = "export declare local readonly typeset"
+
+pub fn is_listed(words: str, word: str) -> bool { words_of(words).contains(word) }
+
+pub fn base_name(program: str) -> str {
+    let parts = program.split("/")
+    parts.get(parts.len() - 1) ?? ""
+}
+
+pub fn words_from(words: Vec<str>, start: u64) -> Vec<str> {
+    let rest: Vec<str> = []
+    for index in start..std.num.max(start, words.len()) { rest.push(words[index].clone()) }
+    rest
+}
+
+priv fn first_operand(words: Vec<str>, start: u64, options_with_value: str) -> u64 {
+    let index = start
+    while index < words.len() {
+        if words[index] == "--" { return index + 1 }
+        if !words[index].starts_with("-") || words[index] == "-" { return index }
+        index += if is_listed(options_with_value, words[index]) { 2 } else { 1 }
+    }
+    words.len()
+}
+
+pub fn Walk.run_words(mut walk: Walk, mut scope: Scope, request: Request) -> str {
+    if request.words.is_empty() { return "" }
+    walk.steps += 1
+    if walk.steps > LONGEST_WALK || walk.depth >= DEEPEST_WALK { return UNREADABLE.clone() }
+    let program = request.words[0].clone()
+    let arguments = words_from(request.words, 1)
+    if scope.functions.lookup(program) is .Some(body) {
+        scope.set_positional(arguments)
+        return walk.run_nodes(mut scope, body, request.input)
+    }
+    walk.depth += 1
+    let printed = walk.run_program(mut scope, program, arguments, request)
+    walk.depth -= 1
+    printed
+}
+
+fn Walk.run_program(mut walk: Walk, mut scope: Scope, program: str, arguments: Vec<str>, request: Request) -> str {
+    let name = base_name(program)
+    if name == "command" && arguments.len() > 0 && (arguments[0] == "-v" || arguments[0] == "-V") {
+        return UNREADABLE.clone()
+    }
+    if wrapper_named(name) is .Some(wrapper) { return walk.run_wrapped(mut scope, name, wrapper, request) }
+    if is_listed(SHELLS, name) { return walk.run_shell(mut scope, arguments, request) }
+    if is_listed(DECLARATIONS, name) {
+        for argument in arguments { scope.declare(name, argument) }
+        return ""
+    }
+    match name {
+        "eval" => return walk.run_text(mut scope, std.text.join(arguments, " "), request)
+        "source" | "." => {
+            if arguments.is_empty() { return "" }
+            return walk.run_file(mut scope, arguments[0], request.with_words(words_from(arguments, 1)))
+        }
+        "trap" => {
+            if arguments.len() < 2 { return "" }
+            return walk.run_text(mut scope, arguments[0], request)
+        }
+        "cd" | "pushd" => {
+            scope.directory = destination_of(scope.directory, arguments)
+            return ""
+        }
+        "read" | "mapfile" | "readarray" | "unset" => {
+            for argument in arguments {
+                if is_name(argument) { scope.assign(argument, [UNREADABLE.clone()]) }
+            }
+            return ""
+        }
+        "set" => {
+            let start = first_operand(arguments, 0, "-o +o")
+            if arguments.contains("--") || start < arguments.len() { scope.set_positional(words_from(arguments, start)) }
+            return ""
+        }
+        "shift" => {
+            scope.set_positional(words_from(scope.values_of("@"), 1))
+            return ""
+        }
+        "ssh" => return walk.run_remotely(arguments, request)
+        "xargs" => return walk.run_from_list(mut scope, arguments, request)
+        "find" | "fd" => {
+            let launched = command_after_marker(arguments, "-exec -execdir -ok -okdir -x --exec -X --exec-batch")
+            if !launched.is_empty() { return walk.run_words(mut scope, request.with_words(launched)) }
+        }
+        "devenv" => {
+            let start = if arguments.contains("--") { first_operand(arguments, 1, "") } else { 1 }
+            if arguments.len() > start && arguments[0] == "shell" {
+                return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
+            }
+        }
+        "nix" => {
+            let launched = command_after_marker(arguments, "-c --command")
+            if !launched.is_empty() { return walk.run_words(mut scope, request.with_words(launched)) }
+        }
+        "nix-shell" => {
+            let launched = command_after_marker(arguments, "--run --command")
+            if !launched.is_empty() { return walk.run_text(mut scope, launched[0], request) }
+        }
+        "uv" | "poetry" | "pipx" => {
+            if arguments.len() > 1 && arguments[0] == "run" {
+                let start = first_operand(arguments, 1, "-p --python --with --project --directory --extra --group --from --env-file")
+                return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
+            }
+        }
+        "uvx" => {
+            let start = first_operand(arguments, 0, "-p --python --with --from")
+            return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
+        }
+        _ => {}
+    }
+    if name.starts_with("python") { return walk.run_python(mut scope, arguments, request) }
+    let resolved = if program.contains("/") { path_from(scope.directory, program) } else { program.clone() }
+    if walk.written.contains(resolved) { return walk.run_file(mut scope, program, request.with_words(arguments)) }
+    walk.record(scope, resolved, arguments, request)
+    printed_by(scope, name, arguments, request.input)
+}
+
+fn Scope.declare(mut scope: Scope, declaration: str, argument: str) {
+    let _ = scope.assign_text(argument)
+    let equals = std.text.find(argument, "=") ?? argument.len()
+    let name = argument[0..equals].clone()
+    if declaration == "export" && is_name(name) {
+        scope.exported.push(Setting { name, value: std.text.join(scope.values_of(name), " ") })
+    }
+}
+
+priv fn destination_of(directory: str, arguments: Vec<str>) -> str {
+    let index = first_operand(arguments, 0, "")
+    if index >= arguments.len() { return "~" }
+    if arguments[index] == "-" { return UNREADABLE.clone() }
+    path_from(directory, arguments[index])
+}
+
+priv fn command_after_marker(arguments: Vec<str>, markers: str) -> Vec<str> {
+    let command: Vec<str> = []
+    let is_launched = false
+    for argument in arguments {
+        if is_launched {
+            if argument == ";" || argument == "+" { break }
+            command.push(argument.replace("{}", UNREADABLE))
+        } else if is_listed(markers, argument) {
+            is_launched = true
+        }
+    }
+    command
+}
+
+fn Walk.run_wrapped(mut walk: Walk, mut scope: Scope, name: str, wrapper: Wrapper, request: Request) -> str {
+    let index = first_operand(request.words, 1, wrapper.options_with_value)
+    let environment = request.environment.clone()
+    while index < request.words.len() && (name == "env" || name == "sudo" || name == "doas") {
+        let equals = std.text.find(request.words[index], "=") ?? 0
+        let variable = request.words[index][0..equals].clone()
+        if !is_name(variable) { break }
+        environment.push(Setting {
+            name: variable,
+            value: request.words[index][equals + 1..request.words[index].len()].clone(),
+        })
+        index += 1
+    }
+    walk.run_words(mut scope, Request {
+        words: words_from(request.words, index + wrapper.operands),
+        environment,
+        input: request.input.clone(),
+        as_root: request.as_root || name == "sudo" || name == "doas",
+    })
+}
+
+fn Walk.run_shell(mut walk: Walk, mut scope: Scope, arguments: Vec<str>, request: Request) -> str {
+    let inner = Scope.starting_in(scope.directory)
+    inner.exported = scope.exported.clone()
+    inner.exported.append_move(request.environment.clone())
+    for setting in inner.exported { let _ = inner.variables.insert(setting.name.clone(), [setting.value.clone()]) }
+    let index: u64 = 0
+    let runs_text = false
+    while index < arguments.len() {
+        let option = arguments[index].clone()
+        if !(option.starts_with("-") || option.starts_with("+")) || option.len() < 2 { break }
+        if !option.starts_with("--") && option.contains("c") { runs_text = true }
+        index += if is_listed("-o -O +o +O --rcfile --init-file", option) { 2 } else { 1 }
+    }
+    let inside = request.with_words([])
+    if index >= arguments.len() || arguments[index] == "-" {
+        return walk.run_text(mut inner, request.input, inside)
+    }
+    if runs_text {
+        inner.set_positional(words_from(arguments, index + 2))
+        if index + 1 < arguments.len() { let _ = inner.variables.insert("0", [arguments[index + 1].clone()]) }
+        return walk.run_text(mut inner, arguments[index], inside)
+    }
+    walk.run_file(mut inner, arguments[index], request.with_words(words_from(arguments, index + 1)))
+}
+
+fn Walk.run_remotely(mut walk: Walk, arguments: Vec<str>, request: Request) -> str {
+    let destination = first_operand(
+        arguments,
+        0,
+        "-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -P -p -Q -R -S -W -w",
+    )
+    let words = words_from(arguments, destination + 1)
+    let remote = Scope.starting_in(UNREADABLE)
+    if words.is_empty() { return walk.run_text(mut remote, request.input, request.with_words([])) }
+    walk.run_text(mut remote, std.text.join(words, " "), request.with_words([]))
+}
+
+fn Walk.run_from_list(mut walk: Walk, mut scope: Scope, arguments: Vec<str>, request: Request) -> str {
+    let start = first_operand(arguments, 0, "-n -I -P -L -d -a -s -E -J -R --max-args --max-procs --delimiter --arg-file")
+    let placeholder = ""
+    for index in 0..start {
+        if arguments[index] == "-I" && index + 1 < start { placeholder = arguments[index + 1].clone() }
+    }
+    let listed = words_of(request.input)
+    let words: Vec<str> = []
+    for word in words_from(arguments, start) {
+        words.push(if placeholder.is_empty() { word.clone() } else { word.replace(placeholder, UNREADABLE) })
+    }
+    if words.is_empty() { return request.input.clone() }
+    if placeholder.is_empty() { words.append_move(listed) }
+    walk.run_words(mut scope, request.with_words(words))
+}
+
+fn Walk.run_python(mut walk: Walk, mut scope: Scope, arguments: Vec<str>, request: Request) -> str {
+    let index = first_operand(arguments, 0, "-X -W -m -c")
+    for position in 0..std.num.min(index, arguments.len()) {
+        if arguments[position] == "-c" { return UNREADABLE.clone() }
+        if arguments[position] == "-m" && position + 1 < arguments.len() {
+            return walk.run_words(mut scope, request.with_words(words_from(arguments, position + 1)))
+        }
+    }
+    if index < arguments.len() && arguments[index] != "-" {
+        walk.record(scope, path_from(scope.directory, arguments[index]), words_from(arguments, index + 1), request)
+    }
+    UNREADABLE.clone()
+}
+
+priv fn printed_by(scope: Scope, name: str, arguments: Vec<str>, input: str) -> str {
+    match name {
+        "echo" => {
+            let printed = std.text.join(words_from(arguments, first_operand(arguments, 0, "")), " ")
+            printed.push("\n")
+            printed
+        }
+        "printf" => printed_by_printf(arguments)
+        "pwd" => scope.directory.clone()
+        "cat" => {
+            if arguments.is_empty() { return input.clone() }
+            if arguments.len() > 1 || arguments[0].starts_with("-") { return UNREADABLE.clone() }
+            file_contents(path_from(scope.directory, arguments[0]))
+        }
+        "tee" => input.clone()
+        "true" | ":" | "false" | "test" | "[" | "sleep" | "mkdir" | "rm" | "cp" | "mv" | "touch" | "chmod" | "set" | "shopt" => ""
+        _ => UNREADABLE.clone()
+    }
+}
+
+priv fn printed_by_printf(arguments: Vec<str>) -> str {
+    if arguments.is_empty() { return "" }
+    let format = arguments[0].replace("\\n", "\n").replace("\\t", "\t")
+    let holes = format.count("%s")
+    if format.count("%") != holes { return UNREADABLE.clone() }
+    let printed = ""
+    let next: u64 = 1
+    while true {
+        let pieces = format.split("%s")
+        for index in 0..pieces.len() {
+            printed.push(pieces[index])
+            if index + 1 < pieces.len() {
+                printed.push(arguments.get(next) ?? "")
+                next += 1
+            }
+        }
+        if holes == 0 || next >= arguments.len() { break }
+    }
+    printed
+}
