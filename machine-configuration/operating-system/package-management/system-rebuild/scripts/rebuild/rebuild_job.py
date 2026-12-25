@@ -7,6 +7,7 @@ import sys
 import time
 
 from rebuild_job_record import (
+    LIVENESS_POLL_SECONDS,
     RebuildJob,
     describe,
     exclusive_job_record,
@@ -17,11 +18,10 @@ from rebuild_job_record import (
     write_job,
 )
 from rebuild_supervisor import launch_supervisor
+from rebuild_wait import UNRECORDED_EXIT_STATUS, wait_for_first_build_from_now
 
 LOG_TAIL_LINE_COUNT = 40
-LIVENESS_POLL_SECONDS = 0.5
 CANCELLED_EXIT_STATUS = 130
-UNRECORDED_EXIT_STATUS = 1
 NO_JOB_EXIT_STATUS = 3
 CANCEL_GRACE_SECONDS = 10.0
 
@@ -45,7 +45,7 @@ def start(rebuild_executable: str, arguments: list[str]) -> int:
 def print_inspection_commands() -> None:
     print("  rebuild status   state and elapsed time")
     print("  rebuild log      last lines of output; --follow streams it")
-    print("  rebuild wait     block until it ends, exit with its status")
+    print("  rebuild wait     block until your build ends, exit with its status")
     print("  rebuild cancel   stop it")
     print(f"  log file: {job_log_path()}")
 
@@ -68,7 +68,8 @@ def log_tail() -> str:
 
 
 def log_is_complete(job: RebuildJob) -> bool:
-    return read_job() != job or not job.is_running()
+    latest_job = read_job() or job
+    return not latest_job.is_same_run_as(job) or not latest_job.is_running()
 
 
 def stream_log_until_finished(job: RebuildJob) -> None:
@@ -94,26 +95,18 @@ def log(follow: bool) -> int:
     return 0
 
 
-def ended_without_a_verdict(job: RebuildJob) -> bool:
-    with exclusive_job_record():
-        return read_job() == job and not job.is_running()
-
-
-def settled_job(job: RebuildJob) -> RebuildJob:
-    while job.exit_status is None and not ended_without_a_verdict(job):
-        time.sleep(LIVENESS_POLL_SECONDS)
-        job = read_job() or job
-    return job
-
-
 def wait() -> int:
     recorded_job = read_job()
     if recorded_job is None:
         return status()
-    job = settled_job(recorded_job)
+    job, exit_status = wait_for_first_build_from_now(recorded_job)
     print(log_tail())
-    print(f"rebuild {describe(job)}.")
-    return UNRECORDED_EXIT_STATUS if job.exit_status is None else job.exit_status
+    if job.is_running():
+        verdict = "succeeded" if exit_status == 0 else "failed"
+        print(f"rebuild {verdict} with exit status {exit_status}; another is running.")
+    else:
+        print(f"rebuild {describe(job)}.")
+    return exit_status
 
 
 def process_group_ended(process_group_id: int) -> bool:

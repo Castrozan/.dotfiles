@@ -33,9 +33,9 @@ def run_every_requested_build(rebuild_executable: str, job: RebuildJob) -> None:
     while arguments is not None:
         exit_status = run_build(rebuild_executable, arguments)
         with exclusive_job_record():
+            job = job.with_ended_build(exit_status)
             arguments = take_requested_build()
-            if arguments is None:
-                write_job(job.finished_with(exit_status))
+            write_job(job.finished_with(exit_status) if arguments is None else job)
         if arguments is not None:
             print(
                 "Another rebuild was requested meanwhile; building again.", flush=True
@@ -57,17 +57,18 @@ def supervise(rebuild_executable: str, job: RebuildJob, record_is_written: int) 
 def launch_supervisor(rebuild_executable: str, arguments: list[str]) -> int:
     sys.stdout.flush()
     supervisor_lock = hold_supervisor_lock()
+    started_at = time.time()
     record_is_written, record_writer = os.pipe()
     supervisor_process_id = os.fork()
     if supervisor_process_id == 0:
         os.close(record_writer)
         supervise(
             rebuild_executable,
-            RebuildJob(os.getpid(), time.time(), arguments),
+            RebuildJob(os.getpid(), started_at, arguments),
             record_is_written,
         )
     os.close(record_is_written)
-    write_job(RebuildJob(supervisor_process_id, time.time(), arguments))
+    write_job(RebuildJob(supervisor_process_id, started_at, arguments))
     os.close(record_writer)
     os.close(supervisor_lock)
     return supervisor_process_id

@@ -35,31 +35,38 @@ def job_control(environment, *arguments):
     )
 
 
-def test_start_during_a_rebuild_builds_again_before_wait_reports_the_exit_status(
+def test_a_waiter_gets_its_own_build_while_a_later_request_keeps_building(
     tmp_path, job_environment
 ):
     release = tmp_path / "release"
     executable = fake_rebuild(
         tmp_path,
-        f'echo "arguments: $*"; until [ -e {release} ]; do read -rt 0.05 _; done; exit 4',
+        f'echo "arguments: $*"; until [ -e {release} ]; do read -rt 0.05 _; done; '
+        f"rm {release}; exit 4",
     )
 
     started = job_control(job_environment, "start", executable, "boot", "--flag")
-    running = job_control(job_environment, "status")
+    first_waiter = subprocess.Popen(
+        [sys.executable, str(JOB_CONTROL), "wait"],
+        env=job_environment,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert first_waiter.stdout.readline() == "waiting for the running build.\n"
     second_start = job_control(job_environment, "start", executable)
     release.touch()
+    first_output, _ = first_waiter.communicate(timeout=COMMAND_TIMEOUT_SECONDS)
+    still_building = job_control(job_environment, "status")
+    release.touch()
     waited = job_control(job_environment, "wait")
-    finished = job_control(job_environment, "status")
 
-    assert started.returncode == 0
-    assert "rebuild status" in started.stdout
-    assert "running for" in running.stdout
-    assert second_start.returncode == 0
+    assert started.returncode == second_start.returncode == 0
     assert "builds again when done" in second_start.stdout
-    assert waited.returncode == 4
+    assert first_waiter.returncode == waited.returncode == 4
+    assert "failed with exit status 4; another is running" in first_output
+    assert "running for" in still_building.stdout
     assert "arguments: --foreground boot --flag\n" in waited.stdout
     assert "arguments: --foreground\n" in waited.stdout
-    assert "failed with exit status 4" in finished.stdout
 
 
 def test_inspecting_reports_no_rebuild_before_one_and_its_output_after(

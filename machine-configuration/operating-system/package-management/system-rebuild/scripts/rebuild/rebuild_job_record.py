@@ -6,7 +6,7 @@ import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 JOB_RECORD_NAME = "job.json"
@@ -14,6 +14,7 @@ JOB_LOCK_NAME = "job.lock"
 JOB_LOG_NAME = "rebuild.log"
 REQUESTED_BUILD_NAME = "requested-build.json"
 SUPERVISOR_LOCK_NAME = "supervisor.lock"
+LIVENESS_POLL_SECONDS = 0.5
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class RebuildJob:
     arguments: list[str]
     exit_status: int | None = None
     finished_at_epoch_seconds: float | None = None
+    build_exit_statuses: list[int] = field(default_factory=list)
 
     def is_running(self) -> bool:
         return self.exit_status is None and supervisor_is_alive()
@@ -31,13 +33,20 @@ class RebuildJob:
         finished_at = self.finished_at_epoch_seconds or time.time()
         return int(finished_at - self.started_at_epoch_seconds)
 
+    def is_same_run_as(self, other: RebuildJob) -> bool:
+        return (self.supervisor_process_id, self.started_at_epoch_seconds) == (
+            other.supervisor_process_id,
+            other.started_at_epoch_seconds,
+        )
+
+    def with_ended_build(self, exit_status: int) -> RebuildJob:
+        return replace(
+            self, build_exit_statuses=[*self.build_exit_statuses, exit_status]
+        )
+
     def finished_with(self, exit_status: int) -> RebuildJob:
-        return RebuildJob(
-            **{
-                **asdict(self),
-                "exit_status": exit_status,
-                "finished_at_epoch_seconds": time.time(),
-            }
+        return replace(
+            self, exit_status=exit_status, finished_at_epoch_seconds=time.time()
         )
 
 
@@ -101,6 +110,10 @@ def exclusive_job_record() -> Iterator[None]:
 
 def request_another_build(arguments: list[str]) -> None:
     (state_directory() / REQUESTED_BUILD_NAME).write_text(json.dumps(arguments))
+
+
+def another_build_is_requested() -> bool:
+    return (state_directory() / REQUESTED_BUILD_NAME).exists()
 
 
 def take_requested_build() -> list[str] | None:
