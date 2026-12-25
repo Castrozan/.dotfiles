@@ -23,8 +23,27 @@ priv fn failures_in(checks: str, tree: str, changed_paths_file: str) -> Vec<Find
     read_findings(run_in(tree, ["python3", checks.clone(), tree.clone(), changed_paths_file.clone()])?)
 }
 
+priv fn git_succeeds(directory: str, words: Vec<str>) -> bool needs { std.sys.Process } {
+    try { git(directory, words)?; true } catch { CannotJudge { .. } => false }
+}
+
 priv fn keeps_landed_work(moved: BranchMove) -> bool needs { std.sys.Process } {
-    try { git(".", ["merge-base", "--is-ancestor", moved.base.clone(), moved.tip.clone()])?; true } catch { CannotJudge { .. } => false }
+    git_succeeds(".", ["merge-base", "--is-ancestor", moved.base.clone(), moved.tip.clone()])
+}
+
+priv fn is_published(config: KernelConfig, submodule_commit: str) -> bool needs { std.sys.Process } {
+    let submodule = "${config.superproject}/${config.submodule}"
+    let is_on_the_branch: Vec<str> = ["merge-base", "--is-ancestor", submodule_commit.clone(), "refs/remotes/origin/${config.branch}"]
+    if git_succeeds(submodule, is_on_the_branch.clone()) { return true }
+    let _ = git_succeeds(submodule, ["fetch", "--quiet", "origin", config.branch.clone()])
+    git_succeeds(submodule, is_on_the_branch)
+}
+
+priv fn unpublished_pin(config: KernelConfig, submodule_commit: str) -> Finding {
+    Finding {
+        key: "unpublished ${config.submodule} commit",
+        message: "it pins ${config.submodule} at $submodule_commit, which is not on its ${config.branch} yet; push ${config.submodule} first",
+    }
 }
 
 pub layer LandingEvidence.FromGit(config: view KernelConfig): LandingEvidence needs { std.sys.Fs, std.sys.Process } {
@@ -32,6 +51,9 @@ pub layer LandingEvidence.FromGit(config: view KernelConfig): LandingEvidence ne
         if !keeps_landed_work(moved) { return Evidence<Finding> { keeps_landed_work: false, before: [], after: [] } }
         let landed = tree_commits(config, repository, moved.base)?
         let pushed = pushed_commits(config, repository, moved.tip)?
+        if repository is .Superproject && pushed.submodule != landed.submodule && !is_published(config, pushed.submodule) {
+            return Evidence<Finding> { keeps_landed_work: true, before: [], after: [unpublished_pin(config, pushed.submodule)] }
+        }
         let pushed_tree = prepare_tree(config, "after", pushed, landed)?
         let checks = "$pushed_tree/${config.checks}"
         let changed_paths_file = "${config.state_directory}/changed-paths"
