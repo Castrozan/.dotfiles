@@ -14,6 +14,10 @@ if ! loaded_launch_agent="$(launchctl print "$launch_agent_domain/$launch_agent_
 	exit 0
 fi
 
+if ! grep -qE '^[[:space:]]*pid = [0-9]+$' <<<"$loaded_launch_agent"; then
+	exit 0
+fi
+
 while IFS= read -r loaded_store_path; do
 	if [[ -z "$loaded_store_path" ]]; then
 		continue
