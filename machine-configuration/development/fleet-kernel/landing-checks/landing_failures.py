@@ -14,6 +14,13 @@ OVER_BUDGET = re.compile(r"(\w+) has (\d+) tests and its budget is (\d+)")
 LISTED_FILE = re.compile(r"^  (\S+)  (\(.*)$", re.MULTILINE)
 STORE_PATH = re.compile(r"/nix/store/[a-z0-9]{32}-")
 NUMBER = re.compile(r"\d+")
+BROKEN_TEST = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.MULTILINE)
+TESTS_RAN_EXIT_CODES = {0, 1, 2}
+REPOSITORY_WIDE_TESTS = (
+    "agent-harness/hooks/runtime/__tests__/unit/dispatch/test_hook_subprocess_timeouts_are_shared.py",
+    "agent-harness/hooks/runtime/__tests__/unit/dispatcher-performance/test_dispatcher_import_hygiene.py",
+    "agent-harness/quality/evaluations/__tests__/unit/suites/test_skill_routing_suite.py",
+)
 
 
 class Failure(NamedTuple):
@@ -97,11 +104,30 @@ def instruction_failures(tree: Path) -> Iterator[Failure]:
     yield from map(failure_named, completed.stdout.splitlines())
 
 
+def repository_wide_test_failures(tree: Path) -> Iterator[Failure]:
+    present_tests = [path for path in REPOSITORY_WIDE_TESTS if (tree / path).is_file()]
+    if not present_tests:
+        return
+    completed = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "-rfE", "-p", "no:cacheprovider"]
+        + present_tests,
+        cwd=tree,
+        capture_output=True,
+        text=True,
+        timeout=CHECK_TIMEOUT_SECONDS,
+    )
+    if completed.returncode not in TESTS_RAN_EXIT_CODES:
+        completed.check_returncode()
+    for test in BROKEN_TEST.findall(completed.stdout):
+        yield Failure(f"test {test}", f"{test} fails")
+
+
 def tree_failures(tree: Path, changed_paths: list[str]) -> Iterator[Failure]:
     present_paths = [path for path in changed_paths if (tree / path).is_file()]
     yield from lint_failures(tree, present_paths)
     yield from formatting_failures(tree, present_paths)
     yield from instruction_failures(tree)
+    yield from repository_wide_test_failures(tree)
 
 
 def main() -> None:
