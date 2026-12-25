@@ -18,7 +18,7 @@ def get_benchmark_commands(target: benchmark_core.BenchmarkTarget) -> dict[str, 
         "eval": f"nix eval {configuration}.drvPath --raw",
         "dry-run": f"nix build {configuration} --dry-run",
         "build": f"nix build {configuration}",
-        "rebuild": "rebuild",
+        "rebuild": "rebuild --foreground",
     }
 
 
