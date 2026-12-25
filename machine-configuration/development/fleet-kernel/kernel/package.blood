@@ -1,0 +1,5 @@
+Package {
+    name: "fleet_kernel"
+    entry: "fleet_kernel.main"
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

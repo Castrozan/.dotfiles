@@ -1,0 +1,83 @@
+namespace fleet_kernel
+
+@derive(std.Show)
+pub struct CannotJudge { pub reason: str }
+
+pub service LandingEvidence {
+    fn evidence(repository: GovernedRepository, moved: BranchMove) -> Evidence<Finding> fails { CannotJudge }
+    fn signer(moved: BranchMove) -> str
+}
+
+@derive(std.Json)
+pub struct Decision {
+    pub at: str
+    pub signer: str
+    pub base: str
+    pub tip: str
+    pub answer: str
+    pub details: Vec<str>
+    pub seconds: f64
+}
+
+priv fn answer_name(answer: LandingAnswer<Finding>) -> str {
+    match answer {
+        .Allowed => "allowed",
+        .DropsLandedWork => "refused: drops landed work",
+        .AddsFailures { .. } => "refused: adds failures",
+    }
+}
+
+priv fn report_refusal(answer: LandingAnswer<Finding>, branch: str) needs { std.sys.Stdio } {
+    match answer {
+        .Allowed => {},
+        .DropsLandedWork => {
+            std.sys.Stdio.eprintln("fleet-kernel refused this push: $branch would lose commits that already landed.")
+            std.sys.Stdio.eprintln("Rebase onto origin/$branch and push again.")
+        },
+        .AddsFailures { added } => {
+            std.sys.Stdio.eprintln("fleet-kernel refused this push. It adds failures that $branch does not have:")
+            for failure in added { std.sys.Stdio.eprintln("  ${failure.message}") }
+            std.sys.Stdio.eprintln("Fix them, commit and push again. Failures already on $branch are not held against you.")
+        },
+    }
+}
+
+pub fn judge_push(config: KernelConfig, repository: GovernedRepository, moved: BranchMove) -> Decision needs { LandingEvidence, std.sys.Clock, std.sys.Stdio } {
+    let started = std.sys.Clock.now()
+    let (answer, details) = try {
+        let answer = judge_landing(LandingEvidence.evidence(repository, moved)?)
+        report_refusal(answer, config.branch)
+        let details: Vec<str> = []
+        if answer is .AddsFailures { added } {
+            for failure in added { details.push(failure.message.clone()) }
+        }
+        (answer_name(answer), details)
+    } catch {
+        CannotJudge { reason } => {
+            std.sys.Stdio.eprintln("fleet-kernel could not judge this push, so it goes through and CI decides: $reason")
+            let details: Vec<str> = [reason]
+            ("not judged", details)
+        }
+    }
+    Decision {
+        at: std.time.format_rfc3339(std.sys.Clock.wall()),
+        signer: LandingEvidence.signer(moved),
+        base: moved.base.clone(),
+        tip: moved.tip.clone(),
+        answer,
+        details,
+        seconds: (std.sys.Clock.now() - started).to_f64() / 1000000000.0,
+    }
+}
+
+pub fn Decision.stops_push(decision: Decision) -> bool { decision.answer.starts_with("refused") }
+
+pub fn answer_request(config: KernelConfig, repository: GovernedRepository, request: str) -> u8 needs { LandingEvidence, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let status: u8 = 0
+    for moved in branch_moves(request, config.branch) {
+        let decision = judge_push(config, repository, moved)
+        record(config, decision)?
+        if decision.stops_push() { status = 1 }
+    }
+    status
+}

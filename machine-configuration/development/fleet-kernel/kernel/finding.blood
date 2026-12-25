@@ -1,0 +1,28 @@
+namespace fleet_kernel
+
+pub struct Finding {
+    pub key: str
+    pub message: str
+}
+
+impl std.Eq for Finding {
+    fn eq(a: Self, b: Self) -> bool { a.key == b.key }
+}
+
+pub fn read_findings(report: str) -> Vec<Finding> {
+    let findings: Vec<Finding> = []
+    for line in report.lines() {
+        let fields = line.split("\t")
+        if fields.len() != 2 { continue }
+        findings.push(Finding { key: fields[0].clone(), message: fields[1].clone() })
+    }
+    findings
+}
+
+test "a finding is the same failure when only its numbers moved" {
+    let before = read_findings("a.py has # lines\ta.py has 210 lines\n")
+    let after = read_findings("a.py has # lines\ta.py has 215 lines\nb.py has # lines\tb.py has 201 lines\n")
+    let added = added_failures(before, after)
+    assert added.len() == 1
+    assert added[0].message == "b.py has 201 lines"
+}

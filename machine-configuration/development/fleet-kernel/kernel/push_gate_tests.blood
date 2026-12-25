@@ -1,0 +1,108 @@
+namespace fleet_kernel.push_gate_tests
+
+priv fn commit_name(s: fleet_kernel.landing_model.LandingState, changes: u8) -> str {
+    "c-${s.broken}-${if s.changes_clash { "1" } else { "0" }}-${if s.main_was_red { "1" } else { "0" }}-$changes"
+}
+
+priv fn failures_named(commit: str) -> Vec<fleet_kernel.Finding> {
+    let parts = commit.split("-")
+    let world = pretend_world(
+        std.num.parse_u64(parts[1]) ?? 0,
+        parts[2] == "1",
+        parts[3] == "1",
+    )
+    let failures: Vec<fleet_kernel.Finding> = []
+    for failure in fleet_kernel.landing_model.failures_with(world, changes_in(commit)) { failures.push(fleet_kernel.Finding { key: "failure $failure", message: "failure $failure" }) }
+    failures
+}
+
+priv fn changes_in(commit: str) -> u8 { (std.num.parse_u64(commit.split("-")[4]) ?? 0).to_u8() }
+
+priv fn pretend_world(broken: u64, changes_clash: bool, main_was_red: bool) -> fleet_kernel.landing_model.LandingState {
+    fleet_kernel.landing_model.untouched_world(broken.to_u8(), changes_clash, main_was_red)
+}
+
+priv layer PretendEvidence: fleet_kernel.LandingEvidence {
+    fn evidence(_repository: fleet_kernel.GovernedRepository, moved: fleet_kernel.BranchMove) -> fleet_kernel.Evidence<fleet_kernel.Finding> fails { fleet_kernel.CannotJudge } {
+        fleet_kernel.Evidence<fleet_kernel.Finding> {
+            keeps_landed_work: changes_in(moved.base) & changes_in(moved.tip) == changes_in(moved.base),
+            before: failures_named(moved.base),
+            after: failures_named(moved.tip),
+        }
+    }
+    fn signer(_moved: fleet_kernel.BranchMove) -> str { "pretend session" }
+}
+
+priv layer BlindEvidence: fleet_kernel.LandingEvidence {
+    fn evidence(_repository: fleet_kernel.GovernedRepository, _moved: fleet_kernel.BranchMove) -> fleet_kernel.Evidence<fleet_kernel.Finding> fails { fleet_kernel.CannotJudge } {
+        fail fleet_kernel.CannotJudge { reason: "the linter is missing" }
+    }
+    fn signer(_moved: fleet_kernel.BranchMove) -> str { "pretend session" }
+}
+
+priv fn pretend_config() -> fleet_kernel.KernelConfig {
+    fleet_kernel.KernelConfig {
+        superproject: "/super",
+        superproject_remote: "owner/super",
+        submodule: "sub",
+        submodule_remote: "owner/sub",
+        branch: "main",
+        checks: "checks.py",
+        state_directory: "/state",
+    }
+}
+
+priv struct RunningKernel {
+    world: fleet_kernel.landing_model.LandingState
+    state: fleet_kernel.landing_model.LandingState
+}
+
+priv fn kernel_model(world: fleet_kernel.landing_model.LandingState) -> fleet_kernel.landing_model.LandingModel {
+    fleet_kernel.landing_model.LandingModel { rule: .FleetKernel, law: .MainGainsNoFailure, world: .Some(world) }
+}
+
+priv fn exit_status_for(s: fleet_kernel.landing_model.LandingState, session: u8) -> u8 {
+    let tip = s.base[session.to_u64()] | fleet_kernel.landing_model.change_of(session)
+    let request = "refs/heads/main ${commit_name(s, tip)} refs/heads/main ${commit_name(s, s.main)}\n"
+    provide { PretendEvidence, std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Stdio.Capture } {
+        try {
+            std.sys.Fs.make_dir_all("/state")?
+            fleet_kernel.answer_request(pretend_config(), .Superproject, request)?
+        } catch { std.sys.IoError { .. } => 9 }
+    }
+}
+
+impl verify.Sut<fleet_kernel.landing_model.LandingState, fleet_kernel.landing_model.LandingAction> for RunningKernel {
+    fn reset(mut kernel: Self) { kernel.state = kernel.world }
+    fn apply(mut kernel: Self, a: fleet_kernel.landing_model.LandingAction) fails { verify.Refused } {
+        let .Some(next) = fleet_kernel.landing_model.apply(kernel_model(kernel.world), kernel.state, a) else { fail verify.Refused {} }
+        if a.event is .AskToPush {
+            next.progress[a.session.to_u64()] = match exit_status_for(kernel.state, a.session) {
+                0 => .Allowed,
+                1 => .Refused,
+                _ => fail verify.Refused {},
+            }
+        }
+        kernel.state = next
+    }
+    fn observe(kernel: Self) -> fleet_kernel.landing_model.LandingState { kernel.state }
+}
+
+test "the running program answers every reachable push as the proved law does" {
+    for world in fleet_kernel.landing_model.every_world() {
+        let spec = verify.spec<fleet_kernel.landing_model.LandingModel, fleet_kernel.landing_model.LandingState, fleet_kernel.landing_model.LandingAction>(kernel_model(world))
+        let kernel = RunningKernel { world, state: world }
+        assert spec.try_conform(spec.try_explore(.{ name: "kernel" }).space, mut kernel, .{ name: "kernel" }) is verify.Proof.Proved { .. }
+    }
+}
+
+test "a kernel that cannot judge lets the push through and records why" {
+    provide { BlindEvidence, std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/state")?
+        assert fleet_kernel.answer_request(pretend_config(), .Superproject, "refs/heads/main c1 refs/heads/main c2\n")? == 0
+        let decisions = fleet_kernel.recorded_decisions(pretend_config())
+        assert decisions.len() == 1
+        assert decisions[0].answer == "not judged"
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("the linter is missing")
+    }
+}

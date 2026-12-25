@@ -1,0 +1,27 @@
+namespace fleet_kernel
+
+pub struct Evidence<Failure> {
+    pub keeps_landed_work: bool
+    pub before: Vec<Failure>
+    pub after: Vec<Failure>
+}
+
+pub enum LandingAnswer<Failure> {
+    Allowed
+    DropsLandedWork
+    AddsFailures { added: Vec<Failure> }
+}
+
+pub fn added_failures<Failure: Eq + Clone>(before: Vec<Failure>, after: Vec<Failure>) -> Vec<Failure> {
+    let added: Vec<Failure> = []
+    for failure in after {
+        if !before.contains(failure) { added.push(failure.clone()) }
+    }
+    added
+}
+
+pub fn judge_landing<Failure: Eq + Clone>(evidence: Evidence<Failure>) -> LandingAnswer<Failure> {
+    if !evidence.keeps_landed_work { return .DropsLandedWork }
+    let added = added_failures(evidence.before, evidence.after)
+    if added.is_empty() { .Allowed } else { .AddsFailures { added } }
+}

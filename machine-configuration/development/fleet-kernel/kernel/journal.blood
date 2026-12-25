@@ -1,0 +1,19 @@
+namespace fleet_kernel
+
+priv fn journal_path(config: KernelConfig) -> str { "${config.state_directory}/decisions.jsonl" }
+
+pub fn record(config: KernelConfig, decision: Decision) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let line = "${std.json.encode(decision)}\n"
+    let journal = std.sys.Fs.open(journal_path(config), .Append)?
+    defer std.sys.close_quiet(move journal)
+    std.sys.Fs.write_all(journal, line)?
+}
+
+pub fn recorded_decisions(config: KernelConfig) -> Vec<Decision> needs { std.sys.Fs } {
+    let decisions: Vec<Decision> = []
+    let journal = std.sys.Fs.read_text(journal_path(config)) ?? ""
+    for line in journal.lines() {
+        try { decisions.push(std.json.decode<Decision>(line.clone())?) } catch { std.json.Bad { .. } => {} }
+    }
+    decisions
+}

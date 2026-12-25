@@ -1,0 +1,50 @@
+namespace fleet_kernel
+
+priv fn prepare_tree(config: KernelConfig, name: str, commits: TreeCommits, others: TreeCommits) -> str needs { std.sys.Fs, std.sys.Process } fails { CannotJudge } {
+    let tree = "${config.state_directory}/trees/$name"
+    let pusher = git(".", ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+    let superproject_sources: Vec<str> = [config.superproject.clone(), pusher.clone()]
+    clone_once(config.superproject, tree)?
+    bring_commit(tree, superproject_sources, others.superproject)?
+    bring_commit(tree, superproject_sources, commits.superproject)?
+    check_out(tree, commits.superproject)?
+    let submodule_tree = "$tree/${config.submodule}"
+    let submodule_source = "${config.superproject}/${config.submodule}"
+    let submodule_sources: Vec<str> = [submodule_source.clone(), "$pusher/${config.submodule}", pusher.clone(), "origin"]
+    clone_once(submodule_source, submodule_tree)?
+    bring_commit(submodule_tree, submodule_sources, others.submodule)?
+    bring_commit(submodule_tree, submodule_sources, commits.submodule)?
+    check_out(submodule_tree, commits.submodule)?
+    tree
+}
+
+priv fn failures_in(checks: str, tree: str, changed_paths_file: str) -> Vec<Finding> needs { std.sys.Process } fails { CannotJudge } {
+    read_findings(run_in(tree, ["python3", checks.clone(), tree.clone(), changed_paths_file.clone()])?)
+}
+
+priv fn keeps_landed_work(moved: BranchMove) -> bool needs { std.sys.Process } {
+    try { git(".", ["merge-base", "--is-ancestor", moved.base.clone(), moved.tip.clone()])?; true } catch { CannotJudge { .. } => false }
+}
+
+pub layer LandingEvidence.FromGit(config: view KernelConfig): LandingEvidence needs { std.sys.Fs, std.sys.Process } {
+    fn evidence(repository: GovernedRepository, moved: BranchMove) -> Evidence<Finding> fails { CannotJudge } {
+        if !keeps_landed_work(moved) { return Evidence<Finding> { keeps_landed_work: false, before: [], after: [] } }
+        let landed = tree_commits(config, repository, moved.base)?
+        let pushed = tree_commits(config, repository, moved.tip)?
+        let pushed_tree = prepare_tree(config, "after", pushed, landed)?
+        let checks = "$pushed_tree/${config.checks}"
+        let changed_paths_file = "${config.state_directory}/changed-paths"
+        let paths = changed_paths(pushed_tree, config.submodule, landed, pushed)?
+        std.sys.write_text(changed_paths_file, paths) catch {
+            std.sys.IoError { kind, .. } => fail CannotJudge { reason: "cannot write $changed_paths_file: $kind" }
+        }
+        let after = failures_in(checks, pushed_tree, changed_paths_file)?
+        if after.is_empty() { return Evidence<Finding> { keeps_landed_work: true, before: [], after } }
+        let landed_tree = prepare_tree(config, "before", landed, pushed)?
+        let before = failures_in(checks, landed_tree, changed_paths_file)?
+        Evidence<Finding> { keeps_landed_work: true, before, after }
+    }
+    fn signer(moved: BranchMove) -> str {
+        git(".", ["log", "-1", "--format=%(trailers:key=Agent-Name,valueonly,separator=%x2C)", moved.tip.clone()]) ?? ""
+    }
+}

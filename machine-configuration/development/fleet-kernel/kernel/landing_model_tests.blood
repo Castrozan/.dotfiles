@@ -1,0 +1,267 @@
+namespace fleet_kernel.landing_model
+
+priv const SESSION_COUNT: u64 = 3
+priv const INHERITED_FAILURE: u8 = 0
+priv const CLASH_FAILURE: u8 = 4
+priv const CLASHING_CHANGES: u8 = 3
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum LandingRule { LandAnything, RequireCleanMain, JudgeOnceThenMerge, JudgeFailuresOnly, FleetKernel }
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum LandingLaw { MainGainsNoFailure, NobodyPaysForAPeer, NoLandedChangeIsLost }
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum LandingEvent { Commit, AskToPush, Push, Rebase, Repair }
+
+@derive(Eq, Ord, Hash, Copy)
+pub struct LandingAction {
+    pub session: u8
+    pub event: LandingEvent
+}
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum Progress { Editing, Committed, Allowed, Refused, Landed }
+
+@derive(Eq, Ord, Hash, Copy)
+pub struct LandingState {
+    pub progress: [Progress; 3]
+    pub base: [u8; 3]
+    pub observed_main: [u8; 3]
+    pub main: u8
+    pub broken: u8
+    pub changes_clash: bool
+    pub main_was_red: bool
+    pub main_gained_failure: bool
+    pub innocent_refused: bool
+    pub landed_change_lost: bool
+}
+
+@derive(Copy)
+pub struct LandingModel {
+    pub rule: LandingRule
+    pub law: LandingLaw
+    pub world: Option<LandingState>
+}
+
+pub fn change_of(session: u8) -> u8 {
+    match session { 0 => 1, 1 => 2, _ => 4 }
+}
+
+pub fn failures_with(s: LandingState, changes: u8) -> Vec<u8> {
+    let failures: Vec<u8> = []
+    if s.main_was_red { failures.push(INHERITED_FAILURE) }
+    for session in 0..SESSION_COUNT.to_u8() {
+        if changes & s.broken & change_of(session) != 0 { failures.push(session + 1) }
+    }
+    if s.changes_clash && changes & CLASHING_CHANGES == CLASHING_CHANGES { failures.push(CLASH_FAILURE) }
+    failures
+}
+
+priv fn tip_of(s: LandingState, session: u8) -> u8 {
+    s.base[session.to_u64()] | change_of(session)
+}
+
+pub fn evidence_for(s: LandingState, session: u8) -> fleet_kernel.Evidence<u8> {
+    let tip = tip_of(s, session)
+    fleet_kernel.Evidence<u8> {
+        keeps_landed_work: s.main & tip == s.main,
+        before: failures_with(s, s.main),
+        after: failures_with(s, tip),
+    }
+}
+
+priv fn is_allowed(rule: LandingRule, s: LandingState, session: u8) -> bool {
+    let evidence = evidence_for(s, session)
+    match rule {
+        .LandAnything => true,
+        .RequireCleanMain => evidence.keeps_landed_work && evidence.after.is_empty(),
+        .JudgeOnceThenMerge | .JudgeFailuresOnly => fleet_kernel.added_failures(evidence.before, evidence.after).is_empty(),
+        .FleetKernel => fleet_kernel.judge_landing(evidence) is .Allowed,
+    }
+}
+
+priv fn commit(s: LandingState, session: u8) -> Option<LandingState> {
+    let i = session.to_u64()
+    if !(s.progress[i] is .Editing) { return .None }
+    let next = s
+    next.base[i] = s.main
+    next.progress[i] = .Committed
+    .Some(next)
+}
+
+priv fn ask_to_push(m: LandingModel, s: LandingState, session: u8) -> Option<LandingState> {
+    let i = session.to_u64()
+    if !(s.progress[i] is .Committed) { return .None }
+    let next = s
+    next.observed_main[i] = s.main
+    if is_allowed(m.rule, s, session) {
+        next.progress[i] = .Allowed
+        return .Some(next)
+    }
+    next.progress[i] = .Refused
+    let evidence = evidence_for(s, session)
+    let adds_nothing = fleet_kernel.added_failures(evidence.before, evidence.after).is_empty()
+    if evidence.keeps_landed_work && adds_nothing { next.innocent_refused = true }
+    .Some(next)
+}
+
+priv fn push(m: LandingModel, s: LandingState, session: u8) -> Option<LandingState> {
+    let i = session.to_u64()
+    if !(s.progress[i] is .Allowed) { return .None }
+    let merges = m.rule is .JudgeOnceThenMerge
+    if s.observed_main[i] != s.main && !merges { return .None }
+    let next = s
+    next.main = if merges { s.main | change_of(session) } else { tip_of(s, session) }
+    next.progress[i] = .Landed
+    let gained = fleet_kernel.added_failures(failures_with(s, s.main), failures_with(s, next.main))
+    if !gained.is_empty() { next.main_gained_failure = true }
+    if next.main & s.main != s.main { next.landed_change_lost = true }
+    .Some(next)
+}
+
+priv fn rebase(m: LandingModel, s: LandingState, session: u8) -> Option<LandingState> {
+    let i = session.to_u64()
+    if s.progress[i] is .Editing || s.progress[i] is .Landed || s.base[i] == s.main { return .None }
+    if m.rule is .JudgeOnceThenMerge { return .None }
+    let next = s
+    next.base[i] = s.main
+    next.progress[i] = .Committed
+    .Some(next)
+}
+
+priv fn repair(s: LandingState, session: u8) -> Option<LandingState> {
+    let i = session.to_u64()
+    if !(s.progress[i] is .Refused) { return .None }
+    let next = s
+    next.progress[i] = .Committed
+    if s.broken & change_of(session) != 0 {
+        next.broken = s.broken - change_of(session)
+        return .Some(next)
+    }
+    if !s.changes_clash || tip_of(s, session) & CLASHING_CHANGES != CLASHING_CHANGES { return .None }
+    next.changes_clash = false
+    .Some(next)
+}
+
+pub fn apply(m: LandingModel, s: LandingState, a: LandingAction) -> Option<LandingState> {
+    match a.event {
+        .Commit => commit(s, a.session),
+        .AskToPush => ask_to_push(m, s, a.session),
+        .Push => push(m, s, a.session),
+        .Rebase => rebase(m, s, a.session),
+        .Repair => repair(s, a.session),
+    }
+}
+
+pub fn untouched_world(broken: u8, changes_clash: bool, main_was_red: bool) -> LandingState {
+    LandingState {
+        progress: [.Editing, .Editing, .Editing],
+        base: [0, 0, 0],
+        observed_main: [0, 0, 0],
+        main: 0,
+        broken,
+        changes_clash,
+        main_was_red,
+        main_gained_failure: false,
+        innocent_refused: false,
+        landed_change_lost: false,
+    }
+}
+
+pub fn every_world() -> Vec<LandingState> {
+    let worlds: Vec<LandingState> = []
+    for broken in 0..8u8 {
+        for changes_clash in [false, true] {
+            for main_was_red in [false, true] { worlds.push(untouched_world(broken, changes_clash, main_was_red)) }
+        }
+    }
+    worlds
+}
+
+impl verify.Model<LandingState, LandingAction> for LandingModel {
+    fn init(m: Self, mut out: Vec<LandingState>) {
+        if m.world is .Some(world) { out.push(world); return }
+        for world in every_world() { out.push(world) }
+    }
+    fn actions(m: Self, s: LandingState, mut out: Vec<LandingAction>) {
+        let events: Vec<LandingEvent> = [.Commit, .AskToPush, .Push, .Rebase, .Repair]
+        for session in 0..SESSION_COUNT.to_u8() {
+            for event in events {
+                let action = LandingAction { session, event }
+                if apply(m, s, action) is .Some(_) { out.push(action) }
+            }
+        }
+    }
+    fn step(m: Self, s: LandingState, a: LandingAction) -> Option<LandingState> { apply(m, s, a) }
+    fn check(m: Self, s: LandingState, mut broken: Vec<verify.FailureId>) {
+        let kept = match m.law {
+            .MainGainsNoFailure => !s.main_gained_failure,
+            .NobodyPaysForAPeer => !s.innocent_refused,
+            .NoLandedChangeIsLost => !s.landed_change_lost,
+        }
+        if !kept { broken.push(verify.FailureId.invariant("law", verify.FailureKind.Custom("law-broken"))) }
+    }
+}
+
+impl verify.Named<LandingAction> for LandingModel {
+    fn action_name(_m: Self, a: LandingAction) -> str {
+        let event = match a.event {
+            .Commit => "commits",
+            .AskToPush => "asks to push",
+            .Push => "pushes",
+            .Rebase => "rebases",
+            .Repair => "repairs",
+        }
+        "session ${a.session} $event"
+    }
+}
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum LandingGoal { EveryChangeLanded }
+
+impl verify.Temporal<LandingState, LandingAction, LandingGoal, u8> for LandingModel {
+    fn holds(_m: Self, _goal: LandingGoal, s: LandingState) -> bool {
+        s.progress[0] is .Landed && s.progress[1] is .Landed && s.progress[2] is .Landed
+    }
+    fn law(_m: Self, a: LandingAction) -> Option<u8> { .Some(a.session) }
+    fn law_bit(_m: Self, session: u8) -> u8 { session }
+    fn properties(_m: Self, mut properties: Vec<verify.Property<LandingGoal>>, mut fairness: Vec<verify.Fairness<u8>>) {
+        properties.push(verify.Property.Eventually { pred: .EveryChangeLanded })
+        for session in 0..SESSION_COUNT.to_u8() { fairness.push(verify.Fairness.Weak { law: session }) }
+    }
+}
+
+pub fn explore(rule: LandingRule, law: LandingLaw) -> verify.Proof<LandingAction> {
+    verify.spec<LandingModel, LandingState, LandingAction>(LandingModel { rule, law, world: .None }).try_explore(.{ name: "landing" }).verdict
+}
+
+pub fn every_change_lands(rule: LandingRule) -> verify.Proof<LandingAction> {
+    let spec = verify.spec<LandingModel, LandingState, LandingAction>(LandingModel { rule, law: .MainGainsNoFailure, world: .None })
+    let found = spec.try_explore(.{ name: "landing" })
+    spec.try_liveness(found.space, .{ name: "landing" })
+}
+
+test "landing anything lets main gain a failure" {
+    assert explore(.LandAnything, .MainGainsNoFailure) is verify.Proof.Violated { .. }
+}
+
+test "requiring a clean main refuses the innocent and stops them for good" {
+    assert explore(.RequireCleanMain, .NobodyPaysForAPeer) is verify.Proof.Violated { .. }
+    assert every_change_lands(.RequireCleanMain) is verify.Proof.Violated { .. }
+}
+
+test "judging before the merge misses two changes that clash" {
+    assert explore(.JudgeOnceThenMerge, .MainGainsNoFailure) is verify.Proof.Violated { .. }
+}
+
+test "judging failures alone lets a forced push drop landed work" {
+    assert explore(.JudgeFailuresOnly, .NoLandedChangeIsLost) is verify.Proof.Violated { .. }
+}
+
+test "the fleet kernel keeps every law and every change lands" {
+    assert explore(.FleetKernel, .MainGainsNoFailure) is verify.Proof.Proved { .. }
+    assert explore(.FleetKernel, .NobodyPaysForAPeer) is verify.Proof.Proved { .. }
+    assert explore(.FleetKernel, .NoLandedChangeIsLost) is verify.Proof.Proved { .. }
+    assert every_change_lands(.FleetKernel) is verify.Proof.Proved { .. }
+}

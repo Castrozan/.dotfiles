@@ -126,6 +126,9 @@
     orchestrator.url = "github:Castrozan/orchestrator/";
     orchestrator.inputs.nixpkgs.follows = "nixpkgs";
 
+    blood-nix.url = "github:grisetio/blood-nix/1bfef7b63ed3423d69366674909c7d7e302c8fd1";
+    blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
+
     devenv.url = "github:cachix/devenv/v2.2.1";
     hyprland.url = "github:hyprwm/Hyprland/v0.55.2";
     herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";

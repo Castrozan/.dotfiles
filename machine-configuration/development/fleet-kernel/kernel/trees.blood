@@ -1,0 +1,51 @@
+namespace fleet_kernel
+
+pub struct TreeCommits {
+    pub superproject: str
+    pub submodule: str
+}
+
+pub fn tree_commits(config: KernelConfig, repository: GovernedRepository, commit: str) -> TreeCommits needs { std.sys.Process } fails { CannotJudge } {
+    match repository {
+        .Superproject => TreeCommits {
+            superproject: commit.clone(),
+            submodule: git(".", ["rev-parse", "$commit:${config.submodule}"])?,
+        },
+        .Submodule => TreeCommits {
+            superproject: git(config.superproject, ["rev-parse", "refs/remotes/origin/${config.branch}"])?,
+            submodule: commit.clone(),
+        },
+    }
+}
+
+priv fn has_commit(directory: str, commit: str) -> bool needs { std.sys.Process } {
+    try { git(directory, ["cat-file", "-e", "$commit^{commit}"])?; true } catch { CannotJudge { .. } => false }
+}
+
+pub fn bring_commit(clone: str, sources: Vec<str>, commit: str) needs { std.sys.Process } fails { CannotJudge } {
+    for source in sources {
+        if has_commit(clone, commit) { return }
+        try { let _ = git(clone, ["fetch", "--quiet", source.clone(), commit.clone()])? } catch { CannotJudge { .. } => {} }
+    }
+    if !has_commit(clone, commit) { fail CannotJudge { reason: "commit $commit is not on this machine" } }
+}
+
+pub fn clone_once(source: str, clone: str) needs { std.sys.Fs, std.sys.Process } fails { CannotJudge } {
+    if std.sys.Fs.exists("$clone/.git") ?? false { return }
+    let _ = git("/", ["clone", "--quiet", "--shared", "--no-checkout", source.clone(), clone.clone()])?
+}
+
+pub fn check_out(clone: str, commit: str) needs { std.sys.Process } fails { CannotJudge } {
+    let _ = git(clone, ["checkout", "--quiet", "--force", "--detach", commit.clone()])?
+}
+
+pub fn changed_paths(tree: str, submodule: str, before: TreeCommits, after: TreeCommits) -> str needs { std.sys.Process } fails { CannotJudge } {
+    let paths = ""
+    for path in git(tree, ["diff", "--name-only", before.superproject.clone(), after.superproject.clone()])?.lines() {
+        if path != submodule { paths.push("$path\n") }
+    }
+    for path in git("$tree/$submodule", ["diff", "--name-only", before.submodule.clone(), after.submodule.clone()])?.lines() {
+        paths.push("$submodule/$path\n")
+    }
+    paths
+}

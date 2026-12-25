@@ -1,0 +1,27 @@
+namespace fleet_kernel
+
+@derive(Eq)
+pub struct BranchMove {
+    pub base: str
+    pub tip: str
+}
+
+priv fn names_no_commit(commit: str) -> bool {
+    commit.replace("0", "").is_empty()
+}
+
+pub fn branch_moves(request: str, branch: str) -> Vec<BranchMove> {
+    let moves: Vec<BranchMove> = []
+    for line in request.lines() {
+        let words = line.split(" ")
+        if words.len() != 4 || words[2] != "refs/heads/$branch" { continue }
+        if names_no_commit(words[1]) || names_no_commit(words[3]) { continue }
+        moves.push(BranchMove { base: words[3].clone(), tip: words[1].clone() })
+    }
+    moves
+}
+
+test "only a move of the governed branch is judged" {
+    let request = "refs/heads/main aa1 refs/heads/main bb2\nrefs/heads/x aa1 refs/heads/x bb2\n(delete) 0000 refs/heads/main bb2\nrefs/heads/main aa1 refs/heads/main 0000\n"
+    assert branch_moves(request, "main") == [BranchMove { base: "bb2", tip: "aa1" }]
+}

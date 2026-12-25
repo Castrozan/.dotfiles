@@ -1,0 +1,20 @@
+namespace fleet_kernel
+
+@derive(std.Json)
+pub struct KernelConfig {
+    pub superproject: str
+    pub superproject_remote: str
+    pub submodule: str
+    pub submodule_remote: str
+    pub branch: str
+    pub checks: str
+    pub state_directory: str
+}
+
+pub enum GovernedRepository { Superproject, Submodule }
+
+pub fn governed_repository(config: KernelConfig, remote_url: str) -> Option<GovernedRepository> {
+    if remote_url.contains(config.superproject_remote) { return .Some(.Superproject) }
+    if remote_url.contains(config.submodule_remote) { return .Some(.Submodule) }
+    .None
+}

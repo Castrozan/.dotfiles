@@ -1,0 +1,23 @@
+namespace fleet_kernel
+
+priv const COMMAND_TIMEOUT_NANOSECONDS: u64 = 600000000000
+
+pub fn run_in(directory: str, words: Vec<str>) -> str needs { std.sys.Process } fails { CannotJudge } {
+    let command = std.sys.command(words[0])
+    for index in 1..words.len() { std.sys.arg(mut command, words[index]) }
+    std.sys.in_dir(mut command, directory)
+    std.sys.timeout(mut command, COMMAND_TIMEOUT_NANOSECONDS)
+    let output = std.sys.Process.run_status(command) catch {
+        problem => fail CannotJudge { reason: "${words[0]} did not start: $problem" }
+    }
+    if !(output.status is .Code { code: 0 }) {
+        fail CannotJudge { reason: "${std.text.join(words, " ")} failed: ${output.stderr.trim()}" }
+    }
+    output.stdout.trim().clone()
+}
+
+pub fn git(directory: str, words: Vec<str>) -> str needs { std.sys.Process } fails { CannotJudge } {
+    let command: Vec<str> = ["git"]
+    for word in words { command.push(word.clone()) }
+    run_in(directory, command)?
+}

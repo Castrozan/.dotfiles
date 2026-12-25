@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   hostname,
   pkgs,
@@ -23,6 +24,7 @@ let
     export PYTHONPATH="${../../../agent-harness/hooks/runtime/pre-tool-use/prohibited-words-guard}"
     exec ${pkgs.python312}/bin/python3 ${../../../repository/git-hooks/personal-history}/guard_personal_history.py "$@"
   '';
+  fleetKernel = import ../fleet-kernel/fleet-kernel-package.nix { inherit config inputs pkgs; };
 in
 {
   imports = [
@@ -35,8 +37,9 @@ in
     sessionControlPythonPath = ../../../agent-harness/session-control;
   };
 
-  home.packages = with pkgs; [
-    delta
+  home.packages = [
+    pkgs.delta
+    fleetKernel
   ];
 
   home.file = {
@@ -49,7 +52,10 @@ in
     };
     ".githooks/pre-push" = {
       source = pkgs.writeShellScript "pre-push" ''
-        exec ${guardPersonalHistory} pre-push "$@"
+        pushed_references="$(cat; printf .)"
+        printf '%s' "''${pushed_references%.}" | ${guardPersonalHistory} pre-push "$@" || exit 1
+        printf '%s' "''${pushed_references%.}" | ${fleetKernel}/bin/fleet-kernel push "$@"
+        [ "$?" -ne 1 ]
       '';
       executable = true;
     };

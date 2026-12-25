@@ -276,6 +276,28 @@
       "inputs": {
         "nixpkgs": [
           "dependencies",
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798128460,
+        "narHash": "sha256-OEgmAX6UV49Cixf7NpEhojcNMPOFiNbcdeV7lz0WlY8=",
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "type": "github"
+      }
+    },
+    "blood-nix_2": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
           "memory-system",
           "nixpkgs"
         ]
@@ -475,6 +497,7 @@
         "avatar": "avatar",
         "avatar-release-aarch64-darwin": "avatar-release-aarch64-darwin",
         "avatar-release-x86_64-linux": "avatar-release-x86_64-linux",
+        "blood-nix": "blood-nix",
         "chrome-devtools-toolkit": "chrome-devtools-toolkit",
         "clawde": "clawde",
         "cockpit-session-bridge": "cockpit-session-bridge",
@@ -1488,7 +1511,7 @@
     },
     "memory-system": {
       "inputs": {
-        "blood-nix": "blood-nix",
+        "blood-nix": "blood-nix_2",
         "memex": "memex",
         "nixpkgs": "nixpkgs_7",
         "qmd": "qmd",
