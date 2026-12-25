@@ -139,6 +139,13 @@ def write_timeout_fixture(directory):
     return timeout
 
 
+def write_build_everything_fixture(directory):
+    build_everything = directory / "build-everything"
+    build_everything.write_text(f'#!{shutil.which("bash")}\nshift\nexec "$@"\n')
+    build_everything.chmod(0o755)
+    return build_everything
+
+
 def build_staged_environment(managed_environment, directory):
     write_nix_client_fixture(directory)
     systemctl = directory / "systemctl"
