@@ -7,7 +7,7 @@ baseline: agent-harness/quality/evaluations/baseline.json
 relatorio: agent-harness/quality/evaluations/resultado/relatorio.html
 paginas: agent-harness/quality/evaluations/public
 sujeito:
-  cliente: codex
+  cliente: claude
   ambiente:
     OBSIDIAN_HOME: "{sessao}/vault"
   ambiente_removido:
@@ -36,6 +36,10 @@ juiz:
   modelo: gpt-6-luna
   esforco: high
   calibracao: agent-harness/quality/evaluations/calibracao.yaml
+  triagem:
+    modelo: gpt-6-luna
+    certeza: 0.9
+    arquivo_da_chave: ~/.secrets/openai-api-key
 descoberta:
   instrucoes: [AGENTS.md]
   ignorar:
