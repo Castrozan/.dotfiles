@@ -26,6 +26,8 @@ in
     };
   };
 
+  home.file.".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
+
   systemd.user.services.hex.Service.Environment = [
     "GGML_VK_ALLOW_SYSMEM_FALLBACK=1"
   ];
