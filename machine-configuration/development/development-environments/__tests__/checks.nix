@@ -1,7 +1,6 @@
 {
   helpers,
   pkgs,
-  lib,
   inputs,
   ...
 }:
