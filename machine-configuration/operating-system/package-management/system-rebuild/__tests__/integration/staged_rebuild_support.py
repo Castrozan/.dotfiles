@@ -162,6 +162,7 @@ def build_staged_environment(managed_environment, directory):
         "PYTHONNOUSERSITE": "true",
         "REBUILD_COMMAND_TIME": str(timer),
         "ROLLBACK_ACTIVATION": str(activation),
+        "REFUSE_KNOWN_BUILD_FAILURES": str(write_build_everything_fixture(directory)),
         "NIXOS_STAGED_REBUILD_PYTHON": sys.executable,
         "NIXOS_STAGED_REBUILD_SCRIPTS": str(SCRIPTS),
         "TEST_PHASE_DIRECTORY": str(directory),
