@@ -19,6 +19,7 @@ in
   imports = [
     ../../multiplexer/rex/rex-hosts-home-manager.nix
     ../../multiplexer/rex/rex-key-bindings-home-manager.nix
+    ./plugins/rex-plugins-home-manager.nix
   ];
 
   custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
