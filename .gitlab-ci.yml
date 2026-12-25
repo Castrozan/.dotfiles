@@ -23,7 +23,7 @@ agent-forge:
       secrets/secrets.nix
       agent-harness/agent-instructions/interactive-skill-catalog/interactive-agent-skills.nix
       agent-harness/agent-instructions/skills/development/forge/install/default.nix
-      agent-harness/agent-instructions/skills/development/ci-watcher/install/default.nix
+      agent-harness/agent-instructions/skills/development/ci/install/default.nix
       agent-harness/harnesses/clawde/agents/steward.nix
       agent-harness/harnesses/clawde/agents/steward/forge-tools.nix
       || validation_status=1
@@ -32,8 +32,8 @@ agent-forge:
       machine-configuration/development/version-control/__tests__/unit/test_write_glab_configuration.py
       agent-harness/agent-instructions/skills/development/forge/__tests__/unit/test_repository.py
       agent-harness/agent-instructions/skills/development/forge/__tests__/unit/test_native.py
-      agent-harness/agent-instructions/skills/development/ci-watcher/__tests__/unit/test_ci_watcher.py
-      agent-harness/agent-instructions/skills/development/ci-watcher/__tests__/unit/test_gitlab_watcher.py
+      agent-harness/agent-instructions/skills/development/ci/__tests__/unit/test_ci_watcher.py
+      agent-harness/agent-instructions/skills/development/ci/__tests__/unit/test_gitlab_watcher.py
       agent-harness/harnesses/clawde/agents/steward/__tests__/unit/test_forge_ci_status.py
       agent-harness/agent-instructions/skills/development/forge/__tests__/unit/test_proposals.py -q
       || validation_status=1
