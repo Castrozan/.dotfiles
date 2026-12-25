@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-09-20T05:37:00+00:00",
-  "git_commit": "f8178cf33",
+  "generated_at": "2026-12-25T21:56:14+00:00",
+  "git_commit": "015bae6e9",
   "host": "kira",
   "config": "darwin",
   "threshold_percent": 150,
   "measurements": {
     "eval": {
-      "duration_seconds": 98.721,
-      "max_allowed_seconds": 148.082
+      "duration_seconds": 13.363,
+      "max_allowed_seconds": 20.044
     },
     "rebuild": {
-      "duration_seconds": 598.97,
-      "max_allowed_seconds": 898.455
+      "duration_seconds": 52.948,
+      "max_allowed_seconds": 79.422
     }
   }
 }
