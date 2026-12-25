@@ -3,6 +3,8 @@
   "sound_effects": false,
   "recording_audio_behavior": "do_nothing",
   "release_microphone_while_idle": true,
+  "shortcut_mode": "toggle",
+  "labs.tap_or_hold": true,
   "capture.enabled": true,
   "labs.live_text": true,
   "labs.faster_live_text": true,
