@@ -1,12 +1,12 @@
 namespace fleet_kernel
 
-priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel command DIRECTORY [--no-destruction] < shell command\n       fleet-kernel log"
+priv const USAGE: str = "usage: fleet-kernel push REMOTE URL < git's pre-push lines\n       fleet-kernel command DIRECTORY [--no-destruction] < shell command\n       fleet-kernel log\n       fleet-kernel laws\n       fleet-kernel enact LAW.json [--live]"
 priv const LARGEST_REQUEST_BYTES: u64 = 1048576
 priv const LISTED_DECISIONS: u64 = 20
 
-priv fn read_config() -> KernelConfig needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
-    let .Some(path) = std.sys.Env.var("FLEET_KERNEL_CONFIG") else { fail CannotJudge { reason: "FLEET_KERNEL_CONFIG is not set" } }
-    std.json.decode<KernelConfig>(std.sys.Fs.read_text(path)?)?
+priv fn read_config() -> KernelConfig needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    std.json.decode<KernelConfig>(std.sys.Fs.read_text("$home/.config/fleet-kernel/config.json")?)?
 }
 
 priv fn answer_push(config: KernelConfig, remote_url: str) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
@@ -28,36 +28,91 @@ priv fn print_log(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fail
     }
 }
 
-priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
     let command = std.sys.Stdio.read_all_bytes(LARGEST_REQUEST_BYTES)?.to_str()?
-    let .Some(refusal) = judge_command(command, directory, may_destroy) else { return 0 }
-    std.sys.Stdio.write_out("${refusal.law.reason()}\nIt would run: ${refusal.command}\n")?
-    1
+    let runs = commands_run_by(command, directory)
+    if judge_runs(runs, may_destroy) is .Some(refusal) {
+        std.sys.Stdio.write_out("${refusal.law.reason()}\nIt would run: ${refusal.command}\n")?
+        return 1
+    }
+    answer_by_correction(read_config()?, runs)?
+}
+
+priv fn print_laws(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, CannotJudge } {
+    let corrections = corrections_on_file(config)
+    let answers = recorded_answers(config)
+    for law in read_laws(config)? {
+        let refused: u64 = 0
+        let allowed: u64 = 0
+        for answer in answers {
+            if answer.correction != law.correction { continue }
+            if answer.refused { refused += 1 } else { allowed += 1 }
+        }
+        let standing = if is_in_force(law, corrections) { "in force" } else { "off: its correction is no longer active" }
+        let effect = if law.judges_pushes() { "refuses a push" } else { "refused here: $refused, let through on Lucas's words: $allowed; refuses" }
+        std.sys.Stdio.write_out("${law.correction}  $standing  $effect ${law.refuses}\n")?
+    }
+}
+
+priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
+    let draft = std.json.decode<CorrectionLaw>(std.sys.Fs.read_text(draft_path)?)?
+    let repository = if goes_live { refreshed_repository(config)? } else { "" }
+    let laws = read_laws(config)?
+    let corrections = corrections_on_file(config) ?? []
+    let problems = draft_problems(draft, other_laws(draft, laws), corrections)
+    for problem in problems { std.sys.Stdio.write_out("$problem\n")? }
+    if !problems.is_empty() { return 1 }
+    let .Some(correction) = correction_named(corrections, draft.correction) else { return 1 }
+    std.sys.Stdio.write_out("${correction.id} would refuse ${draft.refuses}.\nLucas's words: ${correction.source}\n")?
+    let report = if draft.judges_pushes() {
+        replay_report(replay_history(draft, config)?, "commits", correction)
+    } else {
+        replay_report(replay_commands(draft, config.transcripts)?, "commands", correction)
+    }
+    std.sys.Stdio.write_out(report)?
+    if goes_live {
+        publish_laws(config, repository, laws_with(draft, laws, corrections), draft.correction)?
+        std.sys.Stdio.write_out("In force here and pushed.\n")?
+    } else {
+        std.sys.Stdio.write_out("Not in force. Show Lucas this list, then run it again with --live.\n")?
+    }
+    0
 }
 
 priv fn run(arguments: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
     if arguments.len() >= 2 && arguments[0] == "command" {
         return answer_command(arguments[1], !arguments.contains("--no-destruction"))?
     }
+    if arguments.len() == 2 && arguments[0] == "enact" && arguments[1] == "--help" {
+        std.sys.Stdio.write_out("$USAGE\n\n$LAW_FORMAT")?
+        return 0
+    }
     let config = read_config()?
     if arguments.len() == 3 && arguments[0] == "push" { return answer_push(config, arguments[2])? }
     if arguments.len() == 1 && arguments[0] == "log" { print_log(config)?; return 0 }
+    if arguments.len() == 1 && arguments[0] == "laws" { print_laws(config)?; return 0 }
+    if arguments.len() >= 2 && arguments[0] == "enact" { return enact(config, arguments[1], arguments.contains("--live"))? }
     std.sys.Stdio.eprintln(USAGE)
     2
 }
 
-priv fn report_failure(reason: str) -> u8 needs { std.sys.Stdio } {
+priv fn report_failure(arguments: Vec<str>, reason: str) -> u8 needs { std.sys.Stdio } {
+    if arguments.contains("enact") {
+        std.sys.Stdio.eprintln("fleet-kernel did not enact this law: $reason")
+        return 1
+    }
     std.sys.Stdio.eprintln("fleet-kernel could not run, so nothing was judged and CI decides: $reason")
     0
 }
 
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        run(std.os.args()) catch {
-            CannotJudge { reason } => report_failure(reason),
-            std.sys.IoError { kind, path } => report_failure("$path: $kind"),
-            std.json.Bad { .. } => report_failure("its configuration is not valid JSON"),
-            std.Malformed { .. } => report_failure("the request is not text"),
+        let arguments = std.os.args()
+        run(arguments) catch {
+            CannotJudge { reason } => report_failure(arguments, reason),
+            std.sys.IoError { kind, path } => report_failure(arguments, "$path: $kind"),
+            std.json.Bad { .. } => report_failure(arguments, "it is not the JSON fleet-kernel expects"),
+            std.Malformed { .. } => report_failure(arguments, "it is not text"),
         }
     }
 }

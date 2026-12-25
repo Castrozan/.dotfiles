@@ -1,0 +1,73 @@
+namespace fleet_kernel
+
+pub const SAID_BY_LUCAS: str = "LUCAS_SAID"
+pub const SAID_IN_A_COMMIT: str = "Lucas-said:"
+
+pub struct LawRefusal {
+    pub law: CorrectionLaw
+    pub correction: Option<Correction>
+    pub evidence: str
+}
+
+pub fn laws_path(config: KernelConfig) -> str { "${config.user_model}/LAWS.json" }
+
+pub fn read_laws(config: KernelConfig) -> Vec<CorrectionLaw> needs { std.sys.Fs } fails { CannotJudge } {
+    let path = laws_path(config)
+    if !(std.sys.Fs.exists(path) ?? false) { return [] }
+    let text = std.sys.Fs.read_text(path) catch { _ => fail CannotJudge { reason: "$path cannot be read" } }
+    std.json.decode<Vec<CorrectionLaw>>(text) catch { std.json.Bad { .. } => fail CannotJudge { reason: "$path is not a list of laws" } }
+}
+
+pub fn corrections_on_file(config: KernelConfig) -> Option<Vec<Correction>> needs { std.sys.Fs } {
+    let document = std.sys.Fs.read_text("${config.user_model}/USER.md") catch { _ => return .None }
+    .Some(read_corrections(document))
+}
+
+pub fn is_in_force(law: CorrectionLaw, corrections: Option<Vec<Correction>>) -> bool {
+    let .Some(on_file) = corrections else { return true }
+    let .Some(correction) = correction_named(on_file, law.correction) else { return false }
+    correction.active
+}
+
+pub fn refusal_under(law: CorrectionLaw, corrections: Option<Vec<Correction>>, evidence: str) -> Option<LawRefusal> {
+    if !is_in_force(law, corrections) { return .None }
+    let on_file = corrections ?? []
+    let correction = correction_named(on_file, law.correction)
+    .Some(LawRefusal { law: law.clone(), correction, evidence: evidence.clone() })
+}
+
+pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(LawRefusal, str)> needs { std.sys.Fs } fails { CannotJudge } {
+    for law in read_laws(config)? {
+        for run in runs {
+            if !law.is_broken_by(run) { continue }
+            if refusal_under(law, corrections_on_file(config), run.shown()) is .Some(refusal) {
+                return .Some((refusal, run.setting(SAID_BY_LUCAS).trim()))
+            }
+        }
+    }
+    .None
+}
+
+pub fn LawRefusal.reason(refusal: LawRefusal) -> str {
+    let said = match refusal.correction {
+        .Some(correction) => "${correction.id}: ${correction.rule}.\nLucas's words: ${correction.source}",
+        .None => "${refusal.law.correction}: a correction from Lucas.",
+    }
+    "$said\nRefused: ${refusal.law.refuses}.\nInstead: ${refusal.law.instead}."
+}
+
+pub fn lines_refused(config: KernelConfig, patch: str, messages: str) -> Vec<LawRefusal> needs { std.sys.Fs } fails { CannotJudge } {
+    let refusals: Vec<LawRefusal> = []
+    for message_line in messages.lines() {
+        if message_line.starts_with(SAID_IN_A_COMMIT) { return [] }
+    }
+    let lines = added_lines(patch)
+    for law in read_laws(config)? {
+        for line in lines {
+            if !law.is_broken_by_line(line) { continue }
+            let evidence = "${line.path}: ${line.text.trim()}"
+            if refusal_under(law, corrections_on_file(config), evidence) is .Some(refusal) { refusals.push(refusal) }
+        }
+    }
+    refusals
+}

@@ -1,0 +1,91 @@
+namespace fleet_kernel
+
+@derive(std.Json)
+pub struct CorrectionLaw {
+    pub correction: str
+    pub refuses: str
+    pub instead: str
+    @std.Json(default: true, omit_empty: true) pub runs: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub about: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub files: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub adds: Vec<str>
+    pub breaks: Vec<str>
+    pub respects: Vec<str>
+}
+
+pub struct AddedLine {
+    pub path: str
+    pub text: str
+}
+
+pub fn CorrectionLaw.judges_pushes(law: CorrectionLaw) -> bool { !law.adds.is_empty() }
+
+pub fn CorrectionLaw.is_broken_by(law: CorrectionLaw, run: Invocation) -> bool {
+    if asks_for_help(run) || !is_about(run, law.about) { return false }
+    for shape in law.runs {
+        if takes_shape(run, shape) { return true }
+    }
+    false
+}
+
+pub fn CorrectionLaw.is_broken_by_line(law: CorrectionLaw, line: AddedLine) -> bool {
+    matches_any(law.files, line.path) && matches_any(law.adds, line.text.trim())
+}
+
+pub fn matches_pattern(pattern: str, text: str) -> bool {
+    let pieces = pattern.split("*")
+    if pieces.len() == 1 { return pattern == text }
+    if !text.starts_with(pieces[0]) { return false }
+    let position = pieces[0].len()
+    let last = pieces.len() - 1
+    for index in 1..last {
+        let found = std.text.find_from(text, pieces[index], position) catch { NotFound => return false }
+        position = found + pieces[index].len()
+    }
+    text.len() >= position + pieces[last].len() && text.ends_with(pieces[last])
+}
+
+priv fn matches_any(patterns: Vec<str>, text: str) -> bool {
+    for pattern in patterns {
+        if matches_pattern(pattern, text) { return true }
+    }
+    false
+}
+
+priv fn is_about(run: Invocation, subjects: Vec<str>) -> bool {
+    if subjects.is_empty() || matches_any(subjects, run.directory) { return true }
+    for argument in run.arguments {
+        if matches_any(subjects, argument) { return true }
+    }
+    false
+}
+
+priv fn takes_shape(run: Invocation, shape: str) -> bool {
+    let words = shape.split(" ")
+    if run.program_name() != words[0] { return false }
+    let next: u64 = 1
+    for argument in run.arguments {
+        if next < words.len() && matches_pattern(words[next], argument) { next += 1 }
+    }
+    next == words.len()
+}
+
+pub fn added_lines(patch: str) -> Vec<AddedLine> {
+    let added: Vec<AddedLine> = []
+    let removed: Set<str> = Set.new()
+    let path = ""
+    for line in patch.lines() {
+        if line.starts_with("+++ ") {
+            path = line.strip_prefix("+++ b/") ?? ""
+        } else if line.starts_with("+") {
+            added.push(AddedLine { path: path.clone(), text: line[1..line.len()].clone() })
+        } else if line.starts_with("-") && !line.starts_with("--- ") {
+            removed.insert(line[1..line.len()].trim())
+        }
+    }
+    let new_lines: Vec<AddedLine> = []
+    for line in added {
+        if !removed.contains(line.text.trim()) { new_lines.push(line.clone()) }
+    }
+    new_lines
+}

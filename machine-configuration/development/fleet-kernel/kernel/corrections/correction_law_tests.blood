@@ -1,0 +1,116 @@
+namespace fleet_kernel.correction_law_tests
+
+priv const ACTIVE: str = "- U-007 · active · 2026-12-01 · scope: releases · Never publish a release yourself · source: Lucas: \"i publish\"\n"
+
+priv fn release_law() -> fleet_kernel.CorrectionLaw {
+    fleet_kernel.CorrectionLaw {
+        correction: "U-007",
+        refuses: "publishing a shop release",
+        instead: "hand him the draft",
+        runs: ["gh release create", "gh api *releases"],
+        about: ["*shop*"],
+        files: [],
+        adds: [],
+        breaks: ["gh release create v1 -R owner/shop"],
+        respects: ["gh release view v1 -R owner/shop", "gh release create v1 -R owner/other"],
+    }
+}
+
+priv fn timer_law() -> fleet_kernel.CorrectionLaw {
+    fleet_kernel.CorrectionLaw {
+        correction: "U-007",
+        refuses: "adding a timer",
+        instead: "run it when the tool runs",
+        runs: [],
+        about: [],
+        files: ["*.nix"],
+        adds: ["timers.* = *{"],
+        breaks: ["a.nix: timers.sweep = {"],
+        respects: ["a.nix: packages.sweep = {"],
+    }
+}
+
+priv fn config() -> fleet_kernel.KernelConfig {
+    fleet_kernel.KernelConfig {
+        superproject: "/super",
+        superproject_remote: "owner/super",
+        submodule: "sub",
+        submodule_remote: "owner/sub",
+        branch: "main",
+        checks: "checks.py",
+        state_directory: "/state",
+        user_model: "/model",
+        transcripts: "/transcripts",
+    }
+}
+
+priv fn answer_with(corrections: Option<str>, command: str) -> (u8, str, Vec<fleet_kernel.LawAnswer>) {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Stdio.Capture } {
+        try {
+            std.sys.Fs.make_dir_all("/model")?
+            std.sys.write_text("/model/LAWS.json", std.json.encode<Vec<fleet_kernel.CorrectionLaw>>([release_law()]))?
+            if corrections is .Some(document) { std.sys.write_text("/model/USER.md", document)? }
+            let status = fleet_kernel.answer_by_correction(config(), fleet_kernel.commands_run_by(command, "/work"))?
+            (status, std.sys.Stdio.Capture.stdout_text()?, fleet_kernel.recorded_answers(config()))
+        } catch { _ => (9, "", []) }
+    }
+}
+
+test "a law refuses with the words of its correction" {
+    let (status, shown, answers) = answer_with(.Some(ACTIVE), "cd /tmp/shop && gh release create v2")
+    assert status == 1
+    assert shown.contains("Never publish a release yourself") && shown.contains("i publish")
+    assert answers.len() == 1 && answers[0].refused
+}
+
+test "a law ends when its correction is superseded or deleted" {
+    let superseded = ACTIVE.replace("active", "superseded by U-008")
+    assert answer_with(.Some(superseded), "gh release create v2 -R owner/shop").0 == 0
+    assert answer_with(.Some("# USER\n"), "gh release create v2 -R owner/shop").0 == 0
+}
+
+test "a law still refuses when the corrections cannot be read" {
+    assert answer_with(.None, "gh release create v2 -R owner/shop").0 == 1
+}
+
+test "the words of Lucas let one command through and are kept" {
+    let (status, _, answers) = answer_with(.Some(ACTIVE), "LUCAS_SAID='publish it' gh release create v2 -R owner/shop")
+    assert status == 0
+    assert answers.len() == 1 && !answers[0].refused && answers[0].said == "publish it"
+}
+
+test "a draft is held to its own examples and to every law already in force" {
+    let corrections = fleet_kernel.read_corrections(ACTIVE)
+    assert fleet_kernel.draft_problems(release_law(), [], corrections).is_empty()
+    assert fleet_kernel.draft_problems(timer_law(), [release_law()], corrections).is_empty()
+    let greedy = release_law()
+    greedy.about = []
+    greedy.respects = ["gh release view v1"]
+    assert !fleet_kernel.draft_problems(greedy, [release_law()], corrections).is_empty()
+    let unfounded = release_law()
+    unfounded.correction = "U-999"
+    assert !fleet_kernel.draft_problems(unfounded, [], corrections).is_empty()
+}
+
+test "a line that only moved is not an added line" {
+    let patch = "--- a/a.nix\n+++ b/a.nix\n@@ -1 +0,0 @@\n-  timers.sweep = {\n--- a/b.nix\n+++ b/b.nix\n@@ -0,0 +1,2 @@\n+timers.sweep = {\n+timers.other = {\n"
+    let added = fleet_kernel.added_lines(patch)
+    assert added.len() == 1
+    assert added[0].path == "b.nix" && timer_law().is_broken_by_line(added[0])
+}
+
+priv fn word(mut tape: std.Tape, letters: [str]) -> str {
+    let word = ""
+    for _ in 0..tape.pick(6) { word.push(letters[tape.pick(letters.len())]) }
+    word
+}
+
+test "a star stands for any text and everything else for itself" {
+    verify.property(seed: 105, trials: 300) { mut t =>
+        let before = word(mut t, ["a", "b", " "])
+        let between = word(mut t, ["a", "b", " ", "*", "é"])
+        let after = word(mut t, ["a", "b", " "])
+        fleet_kernel.matches_pattern("$before*$after", "$before$between$after")
+            && fleet_kernel.matches_pattern(before, after) == (before == after)
+    }
+}

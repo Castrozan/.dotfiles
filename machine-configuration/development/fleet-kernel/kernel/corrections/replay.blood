@@ -1,0 +1,100 @@
+namespace fleet_kernel
+
+pub struct Replayed {
+    pub at: str
+    pub shown: str
+}
+
+pub struct Replay {
+    pub judged: u64
+    pub refused: Vec<Replayed>
+}
+
+@derive(std.Json)
+priv struct RecordedInput {
+    @std.Json(default: true) command: str
+}
+
+@derive(std.Json)
+priv struct RecordedPart {
+    @std.Json(default: true) id: str
+    @std.Json(default: true) name: str
+    @std.Json(default: true) input: RecordedInput
+}
+
+@derive(std.Json)
+priv struct RecordedMessage {
+    content: Vec<RecordedPart>
+}
+
+@derive(std.Json)
+priv struct RecordedRow {
+    @std.Json(default: true) cwd: str
+    @std.Json(default: true) timestamp: str
+    message: RecordedMessage
+}
+
+impl std.Default for RecordedInput {
+    fn default() -> Self { RecordedInput { command: "" } }
+}
+
+priv const TRANSCRIPT_MARK: str = "\"name\":\"Bash\""
+priv const HISTORY_WINDOW: str = "--since=60 days ago"
+priv const COMMIT_MARK: str = "\x01"
+
+priv fn transcripts_under(directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = []
+    let waiting: Vec<str> = [directory.clone()]
+    while !waiting.is_empty() {
+        let next = try { waiting.pop()? } catch { NotFound => return found }
+        for entry in std.sys.Fs.list(next)? {
+            let path = "$next/${entry.name}"
+            if entry.kind is .Dir { waiting.push(path) } else if path.ends_with(".jsonl") { found.push(path) }
+        }
+    }
+    found
+}
+
+pub fn replay_commands(law: CorrectionLaw, transcripts: str) -> Replay needs { std.sys.Fs } fails { std.sys.IoError } {
+    let seen: Set<str> = Set.new()
+    let refused: Vec<Replayed> = []
+    for path in transcripts_under(transcripts)? {
+        let text = std.sys.Fs.read_text(path) catch { _ => continue }
+        for line in text.lines() {
+            if !line.contains(TRANSCRIPT_MARK) { continue }
+            let row = std.json.decode<RecordedRow>(line.clone()) catch { std.json.Bad { .. } => continue }
+            for part in row.message.content {
+                if part.name != "Bash" || seen.contains(part.id) { continue }
+                seen.insert(part.id.clone())
+                for run in commands_run_by(part.input.command, row.cwd) {
+                    if law.is_broken_by(run) {
+                        refused.push(Replayed { at: row.timestamp.clone(), shown: run.shown() })
+                        break
+                    }
+                }
+            }
+        }
+    }
+    Replay { judged: seen.len(), refused }
+}
+
+pub fn replay_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs { std.sys.Process } fails { CannotJudge } {
+    let judged: u64 = 0
+    let refused: Vec<Replayed> = []
+    for repository in [config.superproject.clone(), "${config.superproject}/${config.submodule}"] {
+        let request: Vec<str> = ["log", HISTORY_WINDOW, "--no-merges", "-p", "-U0", "-M", "--date=short", "--format=%x01%ad%x09%h %s", "refs/remotes/origin/${config.branch}", "--"]
+        request.append_move(law.files.clone())
+        let history = git(repository, request)?
+        for commit in history.split(COMMIT_MARK) {
+            if commit.is_empty() { continue }
+            judged += 1
+            let title = commit.lines()[0].split("\t")
+            for line in added_lines(commit) {
+                if law.is_broken_by_line(line) {
+                    refused.push(Replayed { at: title[0].clone(), shown: "${title.get(1) ?? ""}\n      ${line.text.trim()}" })
+                }
+            }
+        }
+    }
+    Replay { judged, refused }
+}

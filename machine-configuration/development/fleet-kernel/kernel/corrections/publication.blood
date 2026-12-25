@@ -1,0 +1,46 @@
+namespace fleet_kernel
+
+priv const PIN_MESSAGE_PREFIX: str = "docs(user-model): record "
+
+pub fn refreshed_repository(config: KernelConfig) -> str needs { std.sys.Process } fails { CannotJudge } {
+    let repository = git(config.user_model, ["rev-parse", "--show-toplevel"])?
+    let _ = git(repository, ["fetch", "--quiet", "origin"])?
+    let _ = git(repository, ["checkout", "--quiet", "--detach", "origin/main"])?
+    repository
+}
+
+pub fn publish_laws(config: KernelConfig, repository: str, laws: Vec<CorrectionLaw>, correction: str) needs { std.sys.Fs, std.sys.Process } fails { CannotJudge, std.sys.IoError, std.json.Bad } {
+    let path = laws_path(config)
+    let previous = std.sys.Fs.read_text(path) ?? "[]\n"
+    let message = "$PIN_MESSAGE_PREFIX$correction as a law"
+    std.sys.write_text(path, "${std.json.format_pretty(std.json.encode(laws))?}\n")?
+    push_laws(repository, path, message) catch {
+        CannotJudge { reason } => {
+            let _ = git(repository, ["reset", "--quiet", "origin/main"])?
+            std.sys.write_text(path, previous)?
+            fail CannotJudge { reason: "the law was not published: $reason" }
+        }
+    }
+    pin_laws(config, repository, message) catch {
+        CannotJudge { reason } => fail CannotJudge { reason: "the law is live here and pushed, but the other machine waits for its pin: $reason" }
+    }
+}
+
+priv fn push_laws(repository: str, path: str, message: str) needs { std.sys.Process } fails { CannotJudge } {
+    let _ = git(repository, ["add", "--", path.clone()])?
+    let _ = git(repository, ["commit", "--quiet", "-m", message.clone(), "--", path.clone()])?
+    let _ = git(repository, ["push", "--quiet", "origin", "HEAD:main"])?
+}
+
+priv fn pin_laws(config: KernelConfig, repository: str, message: str) needs { std.sys.Process } fails { CannotJudge } {
+    let superproject = git(repository, ["rev-parse", "--show-superproject-working-tree"])?
+    let pinned = repository.strip_prefix("$superproject/") catch { NotFound => fail CannotJudge { reason: "$repository is not inside $superproject" } }
+    let _ = git(superproject, ["add", "--", pinned.clone()])?
+    let _ = git(superproject, ["commit", "--quiet", "-m", message.clone(), "--", pinned.clone()])?
+    let _ = git(superproject, ["fetch", "--quiet", "origin"])?
+    let unpushed = git(superproject, ["log", "--format=%s", "origin/${config.branch}..HEAD"])?
+    for subject in unpushed.lines() {
+        if !subject.starts_with(PIN_MESSAGE_PREFIX) { fail CannotJudge { reason: "$superproject also holds the unpushed commit \"$subject\"" } }
+    }
+    let _ = git(superproject, ["push", "--quiet", "origin", "HEAD:${config.branch}"])?
+}

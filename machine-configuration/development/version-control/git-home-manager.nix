@@ -42,6 +42,8 @@ in
     fleetKernel
   ];
 
+  xdg.configFile."fleet-kernel/config.json".source = "${fleetKernel}/share/fleet-kernel/config.json";
+
   home.file = {
     ".githooks/commit-msg" = {
       source = pkgs.writeShellScript "commit-msg" ''

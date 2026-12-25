@@ -49,6 +49,8 @@ priv fn pretend_config() -> fleet_kernel.KernelConfig {
         branch: "main",
         checks: "checks.py",
         state_directory: "/state",
+        user_model: "/user-model",
+        transcripts: "/transcripts",
     }
 }
 

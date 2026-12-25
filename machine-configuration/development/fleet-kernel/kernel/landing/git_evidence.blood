@@ -62,6 +62,9 @@ pub layer LandingEvidence.FromGit(config: view KernelConfig): LandingEvidence ne
             std.sys.IoError { kind, .. } => fail CannotJudge { reason: "cannot write $changed_paths_file: $kind" }
         }
         let after = failures_in(checks, pushed_tree, changed_paths_file)?
+        for refusal in lines_refused(config, git(".", ["diff", "-U0", "-M", moved.base.clone(), moved.tip.clone()])?, git(".", ["log", "--format=%B", "${moved.base}..${moved.tip}"])?)? {
+            after.push(Finding { key: "${refusal.law.correction} ${refusal.evidence}", message: "${refusal.evidence}\n${refusal.reason()}\nIf Lucas asked for this one, add a line \"$SAID_IN_A_COMMIT his words\" to the commit message." })
+        }
         if after.is_empty() { return Evidence<Finding> { keeps_landed_work: true, before: [], after } }
         let landed_tree = prepare_tree(config, "before", landed, pushed)?
         let before = failures_in(checks, landed_tree, changed_paths_file)?

@@ -1,0 +1,43 @@
+namespace fleet_kernel
+
+@derive(std.Json)
+pub struct LawAnswer {
+    pub at: str
+    pub correction: str
+    pub refused: bool
+    pub evidence: str
+    pub said: str
+}
+
+priv fn answers_path(config: KernelConfig) -> str { "${config.state_directory}/corrections.jsonl" }
+
+pub fn record_answer(config: KernelConfig, refusal: LawRefusal, said: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let answer = LawAnswer {
+        at: std.time.format_rfc3339(std.sys.Clock.wall()),
+        correction: refusal.law.correction.clone(),
+        refused: said.is_empty(),
+        evidence: refusal.evidence.clone(),
+        said: said.clone(),
+    }
+    std.sys.Fs.make_dir_all(config.state_directory)?
+    let journal = std.sys.Fs.open(answers_path(config), .Append)?
+    defer std.sys.close_quiet(move journal)
+    std.sys.Fs.write_all(journal, "${std.json.encode(answer)}\n")?
+}
+
+pub fn recorded_answers(config: KernelConfig) -> Vec<LawAnswer> needs { std.sys.Fs } {
+    let answers: Vec<LawAnswer> = []
+    let journal = std.sys.Fs.read_text(answers_path(config)) ?? ""
+    for line in journal.lines() {
+        try { answers.push(std.json.decode<LawAnswer>(line.clone())?) } catch { std.json.Bad { .. } => {} }
+    }
+    answers
+}
+
+pub fn answer_by_correction(config: KernelConfig, runs: Vec<Invocation>) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, CannotJudge } {
+    let .Some((refusal, said)) = commands_refused(config, runs)? else { return 0 }
+    record_answer(config, refusal, said) catch { std.sys.IoError { .. } => {} }
+    if !said.is_empty() { return 0 }
+    std.sys.Stdio.write_out("${refusal.reason()}\nIt would run: ${refusal.evidence}\nIf Lucas asked for this one, put his words first: $SAID_BY_LUCAS='his words' ${refusal.evidence}\n")?
+    1
+}

@@ -1,0 +1,80 @@
+namespace fleet_kernel
+
+priv const LONGEST_LIST: u64 = 20
+
+pub const LAW_FORMAT: str = "A law is one JSON file. It holds only while its correction is active in USER.md.\nA star stands for any text. A command law has runs, and about when it covers one subject; a push law has files and adds.\n\n{\n  \"correction\": \"U-000\",\n  \"refuses\": \"publishing a shop release\",\n  \"instead\": \"hand him the draft\",\n  \"runs\": [\"gh release create\", \"gh api *releases\"],\n  \"about\": [\"*shop*\"],\n  \"breaks\": [\"gh release create v1 -R owner/shop\"],\n  \"respects\": [\"gh release view v1 -R owner/shop\"]\n}\n\n{\n  \"correction\": \"U-000\",\n  \"refuses\": \"adding a timer\",\n  \"instead\": \"run it when the tool runs\",\n  \"files\": [\"*.nix\"],\n  \"adds\": [\"systemd.user.timers.* = *{\"],\n  \"breaks\": [\"machine.nix: systemd.user.timers.sweep = {\"],\n  \"respects\": [\"machine.nix: home.packages = [ sweep ];\"]\n}\n"
+
+pub fn draft_problems(draft: CorrectionLaw, others: Vec<CorrectionLaw>, corrections: Vec<Correction>) -> Vec<str> {
+    let problems: Vec<str> = []
+    let stands = match correction_named(corrections, draft.correction) {
+        .Some(correction) => correction.active,
+        .None => false,
+    }
+    if !stands { problems.push("${draft.correction} is not an active correction") }
+    if draft.runs.is_empty() == draft.adds.is_empty() { problems.push("a law names either the commands it refuses (runs) or the lines a push may not add (adds)") }
+    if draft.judges_pushes() && draft.files.is_empty() { problems.push("a law about added lines names the files it reads (files)") }
+    if draft.breaks.is_empty() || draft.respects.is_empty() { problems.push("a law shows at least one example that breaks it and one that respects it") }
+    for example in draft.breaks {
+        if !draft.refuses_example(example) { problems.push("it does not refuse its own example: $example") }
+        if refused_already(draft, others, example) is .Some(refuser) { problems.push("$refuser already refuses: $example") }
+    }
+    for example in draft.respects {
+        if draft.refuses_example(example) { problems.push("it refuses what it should allow: $example") }
+        if refused_already(draft, others, example) is .Some(refuser) { problems.push("$refuser refuses what this law allows: $example") }
+    }
+    for other in others {
+        if other.judges_pushes() != draft.judges_pushes() { continue }
+        for example in other.respects {
+            if draft.refuses_example(example) { problems.push("it refuses what ${other.correction} allows: $example") }
+        }
+    }
+    problems
+}
+
+pub fn CorrectionLaw.refuses_example(law: CorrectionLaw, example: str) -> bool {
+    if law.judges_pushes() {
+        let separator = std.text.find(example, ": ") catch { NotFound => return false }
+        return law.is_broken_by_line(AddedLine { path: example[0..separator].clone(), text: example[separator + 2..example.len()].clone() })
+    }
+    for run in commands_run_by(example, "/") {
+        if law.is_broken_by(run) { return true }
+    }
+    false
+}
+
+priv fn refused_already(draft: CorrectionLaw, others: Vec<CorrectionLaw>, example: str) -> Option<str> {
+    for other in others {
+        if other.judges_pushes() == draft.judges_pushes() && other.refuses_example(example) { return .Some(other.correction.clone()) }
+    }
+    if draft.judges_pushes() { return .None }
+    if judge_command(example, "/", true) is .Some(_) { return .Some("a built-in law") }
+    .None
+}
+
+pub fn laws_with(draft: CorrectionLaw, laws: Vec<CorrectionLaw>, corrections: Vec<Correction>) -> Vec<CorrectionLaw> {
+    let kept = other_laws(draft, laws).filter { law => is_in_force(law, .Some(corrections.clone())) }
+    kept.push(draft.clone())
+    kept.sort_by { a, b => a.correction.cmp(b.correction) }
+    kept
+}
+
+pub fn other_laws(draft: CorrectionLaw, laws: Vec<CorrectionLaw>) -> Vec<CorrectionLaw> {
+    laws.filter { law => law.correction != draft.correction || law.judges_pushes() != draft.judges_pushes() }
+}
+
+pub fn replay_report(replay: Replay, kind: str, correction: Correction) -> str {
+    let refused = replay.refused.clone()
+    refused.sort_by { a, b => b.at.cmp(a.at) }
+    let later: u64 = 0
+    for one in refused {
+        if day_of(one).cmp(correction.recorded) == .Greater { later += 1 }
+    }
+    let report = "Replayed ${replay.judged} $kind: it would have refused ${refused.len()}, $later of them after Lucas said it on ${correction.recorded}.\n"
+    for index in 0..std.num.min(refused.len(), LONGEST_LIST) {
+        report.push("  ${day_of(refused[index])}  ${refused[index].shown}\n")
+    }
+    if refused.len() > LONGEST_LIST { report.push("  and ${refused.len() - LONGEST_LIST} older\n") }
+    report
+}
+
+priv fn day_of(replayed: Replayed) -> str { replayed.at[0..std.num.min(replayed.at.len(), 10)].clone() }

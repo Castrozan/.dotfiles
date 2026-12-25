@@ -9,6 +9,8 @@ pub struct KernelConfig {
     pub branch: str
     pub checks: str
     pub state_directory: str
+    pub user_model: str
+    pub transcripts: str
 }
 
 pub enum GovernedRepository { Superproject, Submodule }

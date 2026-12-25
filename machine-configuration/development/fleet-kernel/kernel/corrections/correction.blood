@@ -1,0 +1,39 @@
+namespace fleet_kernel
+
+pub struct Correction {
+    pub id: str
+    pub active: bool
+    pub recorded: str
+    pub rule: str
+    pub source: str
+}
+
+priv const FIELD_SEPARATOR: str = " · "
+
+pub fn read_correction(line: str) -> Option<Correction> {
+    let fields = line.split(FIELD_SEPARATOR)
+    if fields.len() < 6 || !fields[0].starts_with("- U-") { return .None }
+    let source = std.text.join(words_from(fields, 5), FIELD_SEPARATOR)
+    .Some(Correction {
+        id: fields[0].replace("- ", ""),
+        active: fields[1] == "active",
+        recorded: fields[2].clone(),
+        rule: fields[4].clone(),
+        source: source.strip_prefix("source: ") ?? source.clone(),
+    })
+}
+
+pub fn read_corrections(document: str) -> Vec<Correction> {
+    let corrections: Vec<Correction> = []
+    for line in document.lines() {
+        if read_correction(line) is .Some(correction) { corrections.push(correction) }
+    }
+    corrections
+}
+
+pub fn correction_named(corrections: Vec<Correction>, id: str) -> Option<Correction> {
+    for correction in corrections {
+        if correction.id == id { return .Some(correction.clone()) }
+    }
+    .None
+}

@@ -75,7 +75,11 @@ pub fn CommandLaw.is_broken_by(law: CommandLaw, run: Invocation) -> bool {
 }
 
 pub fn judge_command(text: str, directory: str, may_destroy: bool) -> Option<CommandRefusal> {
-    for run in commands_run_by(text, directory) {
+    judge_runs(commands_run_by(text, directory), may_destroy)
+}
+
+pub fn judge_runs(runs: Vec<Invocation>, may_destroy: bool) -> Option<CommandRefusal> {
+    for run in runs {
         for law in EVERY_COMMAND_LAW {
             if law == .DestructionIsForHumans && may_destroy { continue }
             if law.is_broken_by(run) { return .Some(CommandRefusal { law, command: run.shown() }) }
@@ -116,7 +120,7 @@ fn Invocation.starts_with(run: Invocation, expected: Vec<str>) -> bool {
     true
 }
 
-priv fn asks_for_help(run: Invocation) -> bool {
+pub fn asks_for_help(run: Invocation) -> bool {
     for index in 0..own_arguments_end(run) {
         if is_listed("-h --help --version", run.arguments[index]) { return true }
     }
