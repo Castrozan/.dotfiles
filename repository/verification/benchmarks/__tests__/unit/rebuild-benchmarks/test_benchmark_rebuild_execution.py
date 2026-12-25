@@ -36,6 +36,16 @@ class TestBenchmarkCommands:
             assert "git+file://" in commands[benchmark_type], benchmark_type
             assert "?submodules=1#" in commands[benchmark_type], benchmark_type
 
+    def test_rebuild_is_timed_until_it_finishes_instead_of_its_background_start(self):
+        kira = benchmark_core.BenchmarkTarget(
+            "kira", "darwin", "darwinConfigurations.kira.system"
+        )
+        rebuild_command = rebuild_benchmarks.execution.get_benchmark_commands(kira)[
+            "rebuild"
+        ]
+
+        assert rebuild_command.split() == ["rebuild", "--foreground"]
+
 
 class TestRunAndRecordBenchmark:
     def test_records_a_successful_command(self, tmp_path):
