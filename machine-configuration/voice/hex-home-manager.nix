@@ -25,7 +25,7 @@ in
       hexSource = inputs.hex;
     };
     autostart = true;
-    shortcut = "control+option+space";
+    shortcut = "command+option+space";
     installModel = true;
     settings = (builtins.fromJSON (builtins.readFile ./hex-settings.json)) // {
       avoid_bluetooth_microphone = false;
