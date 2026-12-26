@@ -303,17 +303,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798128460,
-        "narHash": "sha256-OEgmAX6UV49Cixf7NpEhojcNMPOFiNbcdeV7lz0WlY8=",
+        "lastModified": 1798312857,
+        "narHash": "sha256-MWxzY6G7nKezJ1/oygAiUW5FtBC1fwAd9Qa37mshMx0=",
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "rev": "bfb3b3e71ab768b0f80c9793b90841161c3dd7bf",
         "type": "github"
       },
       "original": {
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "1bfef7b63ed3423d69366674909c7d7e302c8fd1",
+        "rev": "bfb3b3e71ab768b0f80c9793b90841161c3dd7bf",
         "type": "github"
       }
     },
@@ -1518,16 +1518,16 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798171217,
-        "narHash": "sha256-zQkJJ4lNXhwhY7FFZoz8HfK08rLBHpXidTxzDFeOvNk=",
+        "lastModified": 1798314039,
+        "narHash": "sha256-frUPwnyiHz/jAbPb60PtLFxP07sXgyGVdkQP7JfTq7I=",
         "ref": "refs/heads/main",
-        "rev": "44a91bd59aa1bb2b05d4af47e7f1f4d9ae70baac",
-        "revCount": 12,
+        "rev": "6ef066449a210682d05780f3631ea3a0518d2d39",
+        "revCount": 14,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "44a91bd59aa1bb2b05d4af47e7f1f4d9ae70baac",
+        "rev": "6ef066449a210682d05780f3631ea3a0518d2d39",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       }

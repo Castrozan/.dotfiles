@@ -3,7 +3,6 @@
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
 
   outputs = _: {
-    skill = ./skill;
     homeManagerModules.default =
       { lib, ... }:
       {
