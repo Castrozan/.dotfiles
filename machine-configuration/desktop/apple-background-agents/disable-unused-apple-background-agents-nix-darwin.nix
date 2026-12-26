@@ -23,6 +23,7 @@ let
     "com.apple.bird"
     "com.apple.cloudd"
     "com.apple.commerce"
+    "com.apple.Spotlight"
   ];
 
   systemDomainDisabledAppleDaemonLabels = [
