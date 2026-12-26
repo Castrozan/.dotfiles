@@ -28,6 +28,7 @@ ACTION_BY_PREFERENCE = {
     "Workspace.lightThemeID": "themes.light.palette",
     "Workspace.playsProgramActivitySounds": "notifications.activity.sounds",
     "Workspace.shellIconTheme": "interface.tabs.shell_icon_theme",
+    "Workspace.showsProgramActivityNotifications": "notifications.activity.system_notifications",
     "Workspace.sshAgentChoice": "remote_hosts.ssh.agent",
     "Workspace.tabIconColorMode": "interface.tabs.color",
     "Workspace.tabIconCount": "interface.tabs.count",
