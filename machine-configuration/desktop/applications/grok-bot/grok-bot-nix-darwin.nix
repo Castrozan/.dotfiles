@@ -9,12 +9,4 @@ in
       args.appdir = applicationDirectory;
     }
   ];
-
-  launchd.user.agents.grok-bot.serviceConfig = {
-    Label = "com.dotfiles.grok-bot";
-    ProgramArguments = [ "${applicationDirectory}/Grok Bot.app/Contents/MacOS/Grok Bot" ];
-    LimitLoadToSessionType = "Aqua";
-    KeepAlive.SuccessfulExit = false;
-    RunAtLoad = true;
-  };
 }
