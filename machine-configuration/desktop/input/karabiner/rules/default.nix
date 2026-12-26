@@ -80,6 +80,7 @@ let
   userBinPath = "/etc/profiles/per-user/${username}/bin";
 in
 (import ./system-shortcuts-rules.nix)
+++ (import ./hex-dictation-rules.nix)
 ++ (import ./window-management-rules.nix { inherit userBinPath; })
 ++ (import ./function-key-passthrough-in-terminals-rules.nix { inherit onlyTerminalsCondition; })
 ++ (import ./word-navigation-rules.nix { inherit excludeTerminalsCondition; })
