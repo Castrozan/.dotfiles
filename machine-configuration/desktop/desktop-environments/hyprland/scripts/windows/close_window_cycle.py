@@ -68,10 +68,6 @@ def main() -> None:
     active_title = active_window.get("title", "")
     active_pid = active_window.get("pid", 0)
 
-    if active_class in BACKGROUND_RESIDENT_WINDOW_CLASSES:
-        run_hyprctl("dispatch", "movetoworkspacesilent", f"special:{active_class}")
-        return
-
     save_window_to_history(active_pid, active_class, active_workspace_id, active_title)
 
     run_hyprctl("dispatch", "killactive")
