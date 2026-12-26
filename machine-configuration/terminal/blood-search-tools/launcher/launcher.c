@@ -14,6 +14,12 @@ extern char **environ;
 
 enum { USAGE_ERROR = 2, HELD_ERROR_LIMIT = 4096 };
 
+struct held_errors {
+  char text[HELD_ERROR_LIMIT + 1];
+  size_t length;
+  int released;
+};
+
 static volatile sig_atomic_t blood_process = 0;
 
 static void forward_signal(int signal_number) {
@@ -64,13 +70,21 @@ static int runs_other_programs(const char *argument) {
          strpbrk(argument, PROGRAM_RUNNING_SHORT_OPTIONS) != NULL;
 }
 
-static int belongs_to_original(char **arguments) {
+static int is_switched_off(void) {
   const char *off = getenv("BLOOD_SHIM_OFF");
-  if (off && strcmp(off, "1") == 0)
+  return off && strcmp(off, "1") == 0;
+}
+
+static int needs_original(const char *argument) {
+  return asks_about_the_tool(argument) || has_counted_repeat(argument) ||
+         runs_other_programs(argument);
+}
+
+static int belongs_to_original(char **arguments) {
+  if (is_switched_off())
     return 1;
   for (char **argument = arguments + 1; *argument; argument++)
-    if (asks_about_the_tool(*argument) || has_counted_repeat(*argument) ||
-        runs_other_programs(*argument))
+    if (needs_original(*argument))
       return 1;
   return 0;
 }
@@ -99,44 +113,79 @@ static pid_t start_blood(char **arguments, int errors[2]) {
   return failure ? -1 : child;
 }
 
-static size_t relay_errors(int source, char *held) {
-  size_t held_length = 0;
-  int holding = 1;
-  char buffer[HELD_ERROR_LIMIT];
-  for (;;) {
-    ssize_t count = read(source, buffer, sizeof buffer);
-    if (count < 0 && errno == EINTR)
-      continue;
-    if (count <= 0)
-      return holding ? held_length : 0;
-    if (holding && held_length + (size_t)count <= HELD_ERROR_LIMIT) {
-      memcpy(held + held_length, buffer, (size_t)count);
-      held_length += (size_t)count;
-      held[held_length] = '\0';
-      if (rejects_command_line(held))
-        continue;
-      write_all(STDERR_FILENO, held, held_length);
-      holding = 0;
-      continue;
-    }
-    if (holding)
-      write_all(STDERR_FILENO, held, held_length);
-    holding = 0;
-    write_all(STDERR_FILENO, buffer, (size_t)count);
+static ssize_t read_chunk(int source, char *chunk) {
+  ssize_t count;
+  do
+    count = read(source, chunk, HELD_ERROR_LIMIT);
+  while (count < 0 && errno == EINTR);
+  return count;
+}
+
+static void release_errors(struct held_errors *held) {
+  write_all(STDERR_FILENO, held->text, held->length);
+  held->length = 0;
+  held->released = 1;
+}
+
+static void hold_or_print(struct held_errors *held, const char *chunk,
+                          size_t count) {
+  if (held->released || held->length + count > HELD_ERROR_LIMIT) {
+    release_errors(held);
+    write_all(STDERR_FILENO, chunk, count);
+    return;
   }
+  memcpy(held->text + held->length, chunk, count);
+  held->length += count;
+  held->text[held->length] = '\0';
+  if (!rejects_command_line(held->text))
+    release_errors(held);
+}
+
+static void relay_errors(int source, struct held_errors *held) {
+  char chunk[HELD_ERROR_LIMIT];
+  ssize_t count;
+  while ((count = read_chunk(source, chunk)) > 0)
+    hold_or_print(held, chunk, (size_t)count);
+}
+
+static void handle_stop_signals(void (*handler)(int)) {
+  signal(SIGTERM, handler);
+  signal(SIGINT, handler);
+  signal(SIGHUP, handler);
 }
 
 static int wait_for(pid_t child) {
   int status = 0;
   while (waitpid(child, &status, 0) < 0 && errno == EINTR)
     ;
-  blood_process = 0;
   return status;
 }
 
+static int supervise(pid_t child, int errors, struct held_errors *held) {
+  blood_process = child;
+  handle_stop_signals(forward_signal);
+  relay_errors(errors, held);
+  int status = wait_for(child);
+  blood_process = 0;
+  handle_stop_signals(SIG_DFL);
+  return status;
+}
+
+static int was_rejected(const struct held_errors *held, int status) {
+  return held->length > 0 && WIFEXITED(status) &&
+         WEXITSTATUS(status) == USAGE_ERROR;
+}
+
+static int end_like_blood(int status) {
+  if (WIFSIGNALED(status)) {
+    signal(WTERMSIG(status), SIG_DFL);
+    raise(WTERMSIG(status));
+  }
+  return WEXITSTATUS(status);
+}
+
 int main(int argument_count, char **arguments) {
-  if (argument_count < 1)
-    return 127;
+  (void)argument_count;
   int errors[2];
   if (belongs_to_original(arguments) || pipe(errors) != 0)
     run_original(arguments);
@@ -147,25 +196,10 @@ int main(int argument_count, char **arguments) {
     run_original(arguments);
   close(errors[1]);
 
-  blood_process = child;
-  signal(SIGTERM, forward_signal);
-  signal(SIGINT, forward_signal);
-  signal(SIGHUP, forward_signal);
-
-  char held[HELD_ERROR_LIMIT + 1];
-  size_t held_length = relay_errors(errors[0], held);
-  int status = wait_for(child);
-  signal(SIGTERM, SIG_DFL);
-  signal(SIGINT, SIG_DFL);
-  signal(SIGHUP, SIG_DFL);
-
-  if (held_length > 0 && WIFEXITED(status) &&
-      WEXITSTATUS(status) == USAGE_ERROR)
+  struct held_errors held = {.length = 0, .released = 0};
+  int status = supervise(child, errors[0], &held);
+  if (was_rejected(&held, status))
     run_original(arguments);
-  write_all(STDERR_FILENO, held, held_length);
-  if (WIFSIGNALED(status)) {
-    signal(WTERMSIG(status), SIG_DFL);
-    raise(WTERMSIG(status));
-  }
-  return WEXITSTATUS(status);
+  release_errors(&held);
+  return end_like_blood(status);
 }
