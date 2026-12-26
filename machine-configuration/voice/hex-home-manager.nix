@@ -13,7 +13,6 @@ let
     (lib.getExe config.programs.hex.package)
   ];
   vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
-  hexDictationNotifier = import ./hex-dictation-notifier-package.nix { inherit pkgs lib; };
 in
 {
   imports = [ inputs.hex.homeManagerModules.hex ];
