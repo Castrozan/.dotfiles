@@ -25,9 +25,9 @@ in
         start = "systemctl --user start hex.service";
       };
       grok-bot = {
-        running = "systemctl --user is-active --quiet grok-bot.service";
-        stop = "systemctl --user stop grok-bot.service";
-        start = "systemctl --user start grok-bot.service";
+        running = "pgrep -x grok-bot";
+        stop = "pkill -x grok-bot";
+        start = "hyprctl dispatch exec grok-bot";
       };
       wallpaper = {
         running = "pgrep -f ${wallpaperProcessPattern}";
