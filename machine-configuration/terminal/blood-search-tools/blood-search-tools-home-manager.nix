@@ -40,7 +40,7 @@ let
     in
     pkgs.runCommandCC "${originalName}-behind-blood" { } ''
       mkdir -p $out/bin
-      $CC -O2 -Wall -Wextra -Werror -I${toolHeader} ${./launcher/launcher.c} -o $out/bin/${originalName}
+      $CC -O2 -Wall -Wextra -Werror -I${toolHeader} ${./launcher}/launcher.c -o $out/bin/${originalName}
     '';
 in
 {
