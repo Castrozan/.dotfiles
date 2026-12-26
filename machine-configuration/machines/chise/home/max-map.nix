@@ -21,8 +21,8 @@ in
       };
       hex = {
         running = "systemctl --user is-active --quiet hex.service";
-        stop = "systemctl --user stop hex.service hex-dictation-notifier.service";
-        start = "systemctl --user start hex.service hex-dictation-notifier.service";
+        stop = "systemctl --user stop hex.service";
+        start = "systemctl --user start hex.service";
       };
       grok-bot = {
         running = "systemctl --user is-active --quiet grok-bot.service";
