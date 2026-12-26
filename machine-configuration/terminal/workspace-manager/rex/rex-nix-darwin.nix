@@ -29,6 +29,7 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
       "Workspace.interfaceStyle" = "modern";
       "Workspace.usesInactiveWindowStyles" = false;
       "Workspace.playsProgramActivitySounds" = false;
+      "Workspace.showsProgramActivityNotifications" = false;
       "rex.client.remoteControl" = true;
       "Workspace.appearance" = "dark";
       "Workspace.darkThemeID" = "merino-dark";
