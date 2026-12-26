@@ -75,7 +75,7 @@
     };
 
     chrome-devtools-toolkit = {
-      url = "github:Castrozan/chrome-devtools-toolkit/689c15e677c57839e439c61726bfc4e0f7ee38be";
+      url = "github:Castrozan/chrome-devtools-toolkit/cf9c286282abc2bdefd619773d82e628328596cd";
       flake = false;
     };
 
