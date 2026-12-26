@@ -1,5 +1,5 @@
 {
-  "dictation_hotkey": "control+option+space",
+  "dictation_hotkey": "command+option+space",
   "show_dock_icon": false,
   "labs.return_to_app": true
 }
