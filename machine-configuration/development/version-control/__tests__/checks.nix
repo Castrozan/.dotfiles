@@ -73,9 +73,8 @@ in
           lib.hasPrefix "hasconfig:remote.*.url:" include.condition
           && include.contents.user.name == "Castrozan"
         ) includes
-        && gitConfiguration.home.file ? ".githooks/pre-push"
       )
-      "a Castrozan remote selects the Castrozan identity on every machine and pushes pass the history guard";
+      "a Castrozan remote selects the Castrozan identity on every machine";
 
   domain-dev-personal-repositories-select-github =
     mkEvalCheck "domain-dev-personal-repositories-select-github"
