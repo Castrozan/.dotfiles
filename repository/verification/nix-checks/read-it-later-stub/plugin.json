@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ril",
+  "version": "0.1.0",
+  "description": "Public CI stand-in for the private read-it-later plugin."
+}
