@@ -52,15 +52,6 @@ in
       '';
       executable = true;
     };
-    ".githooks/pre-push" = {
-      source = pkgs.writeShellScript "pre-push" ''
-        pushed_references="$(cat; printf .)"
-        printf '%s' "''${pushed_references%.}" | ${guardPersonalHistory} pre-push "$@" || exit 1
-        printf '%s' "''${pushed_references%.}" | ${fleetKernel}/bin/fleet-kernel push "$@"
-        [ "$?" -ne 1 ]
-      '';
-      executable = true;
-    };
     ".githooks/post-checkout" = {
       source = ../../../repository/git-hooks/keep-worktree-inside-repository.sh;
       executable = true;
