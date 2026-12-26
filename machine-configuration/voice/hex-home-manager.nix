@@ -51,23 +51,6 @@ in
     "GGML_VK_ALLOW_SYSMEM_FALLBACK=1"
   ];
 
-  systemd.user.services.hex-dictation-notifier = {
-    Unit = {
-      Description = "Desktop notifications for Hex dictation";
-      After = [
-        "graphical-session.target"
-        "hex.service"
-      ];
-      PartOf = [ "graphical-session.target" ];
-    };
-    Service = {
-      ExecStart = "${lib.getExe hexDictationNotifier} ${config.xdg.dataHome}/hex/logs/live.ndjson";
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
-  };
-
   xdg.configFile."hypr-host/input.conf".text = lib.mkAfter ''
     bindd = SUPER ALT, SPACE, HEX dictation, global, anomaly.hex:dictation
     bindd = CTRL ALT, V, Paste last HEX dictation, global, anomaly.hex:paste-last-CTRL-ALT-v
