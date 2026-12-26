@@ -44,7 +44,7 @@ let
 in
 {
   system.activationScripts.postActivation.text = lib.mkAfter ''
-    echo "disabling unused Apple background agents (Music/TV/media, iCloud, Photos, App Store, Siri/Shortcuts)..." >&2
+    echo "disabling unused Apple background agents (Music/TV/media, iCloud, Photos, App Store, Siri/Shortcuts, Spotlight)..." >&2
     appleBackgroundAgentOwnerUserId=$(/usr/bin/id -u ${lib.escapeShellArg username})
     ${disableGuiDomainAgentCommands}
     ${disableSystemDomainDaemonCommands}
