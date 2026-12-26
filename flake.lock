@@ -353,17 +353,17 @@
     "chrome-devtools-toolkit": {
       "flake": false,
       "locked": {
-        "lastModified": 1798307897,
-        "narHash": "sha256-MtDPDscHQ9LBKYlVSd0WrY2rH8asipQ7q++KRz4JZ+c=",
+        "lastModified": 1798309062,
+        "narHash": "sha256-300nKX/IJj/+nalA3Uw0j7NaHR/EFti2lfapRN0t4GU=",
         "owner": "Castrozan",
         "repo": "chrome-devtools-toolkit",
-        "rev": "cf9c286282abc2bdefd619773d82e628328596cd",
+        "rev": "a8db9b94dcaf3b2b91fcb6220d471ab22ecc03ee",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "chrome-devtools-toolkit",
-        "rev": "cf9c286282abc2bdefd619773d82e628328596cd",
+        "rev": "a8db9b94dcaf3b2b91fcb6220d471ab22ecc03ee",
         "type": "github"
       }
     },
