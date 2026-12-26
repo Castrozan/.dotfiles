@@ -1,7 +1,4 @@
 {
-  vicinaeShortcut = "alt+space";
-  karabinerOutput = {
-    key_code = "spacebar";
-    modifiers = [ "left_option" ];
-  };
+  vicinaeShortcut = "f18";
+  karabinerOutput.key_code = "f18";
 }
