@@ -15,23 +15,8 @@ let
   sharedSettings = builtins.fromJSON (builtins.readFile ./hex-settings.json);
   speechModel = sharedSettings."transcription.model";
   vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
-  hexDictationNotifier = import ./hex-dictation-notifier-package.nix { inherit pkgs lib; };
 in
 {
-  launchd.agents.hex-dictation-notifier = {
-    enable = true;
-    config = {
-      ProgramArguments = [
-        (lib.getExe hexDictationNotifier)
-        "${config.home.homeDirectory}/Library/Application Support/hex/logs/live.ndjson"
-      ];
-      KeepAlive = true;
-      RunAtLoad = true;
-      StandardOutPath = "/tmp/hex-dictation-notifier.log";
-      StandardErrorPath = "/tmp/hex-dictation-notifier.log";
-    };
-  };
-
   home = {
     file = {
       ".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
