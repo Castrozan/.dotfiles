@@ -13,7 +13,6 @@ CLOSED_WINDOWS_HISTORY_FILE = (
     / "hypr-closed-windows-history"
 )
 MAX_HISTORY_ENTRIES = 10
-BACKGROUND_RESIDENT_WINDOW_CLASSES = frozenset({"grok-bot"})
 
 
 def read_process_cmdline(pid: int) -> str | None:
