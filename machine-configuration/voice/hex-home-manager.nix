@@ -69,7 +69,7 @@ in
   };
 
   xdg.configFile."hypr-host/input.conf".text = lib.mkAfter ''
-    bindd = CTRL ALT, SPACE, HEX dictation, global, anomaly.hex:dictation-CTRL-ALT-space
+    bindd = SUPER ALT, SPACE, HEX dictation, global, anomaly.hex:dictation
     bindd = CTRL ALT, V, Paste last HEX dictation, global, anomaly.hex:paste-last-CTRL-ALT-v
     bindd = , F9, HEX annotate, global, anomaly.hex:capture
     bindd = ALT, A, HEX push-to-talk start, exec, ${config.programs.hex.package}/bin/hex dictation start
