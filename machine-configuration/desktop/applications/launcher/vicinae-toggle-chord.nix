@@ -1,4 +1,4 @@
 {
-  vicinaeShortcut = "f18";
-  karabinerOutput.key_code = "f18";
+  vicinaeShortcut = "f20";
+  karabinerOutput.key_code = "f20";
 }
