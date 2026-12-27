@@ -9,7 +9,7 @@
       "inputs": ["replay", "transcripts", "--tools", "Bash"],
       "prepare": [
         "sh", "-c",
-        "export BLOOD_CACHE_DIR=$TMPDIR/$(basename $PWD); cd machine-configuration/development/fleet-kernel/kernel && exec blood --db $BLOOD_CACHE_DIR.store build --release --frozen -o $OLDPWD/fleet-kernel ."
+        "export BLOOD_CACHE_DIR=$TMPDIR/$(basename $PWD); cd machine-configuration/development/fleet-kernel/kernel && sed -i.whole /test_deps/d package.blood && rm package.lock && exec blood --db $BLOOD_CACHE_DIR.store build --release --frozen -o $OLDPWD/fleet-kernel ."
       ],
       "runner": ["python3", "machine-configuration/development/fleet-kernel/replay/run_command_judgements.py"]
     }
