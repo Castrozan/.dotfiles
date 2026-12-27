@@ -13,7 +13,9 @@ let
       pkgs.gnugrep
       pkgs.nix
     ];
-    text = builtins.readFile ./scripts/preserve-running-launch-agent.sh;
+    text = ''
+      exec ${pkgs.bash}/bin/bash -euo pipefail ${pkgs.liveCheckoutPath ./scripts/preserve-running-launch-agent.sh} "$@"
+    '';
   };
   restartLaunchAgentOnNewPackage = pkgs.writeShellApplication {
     name = "restart-launch-agent-on-new-package";
