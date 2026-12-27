@@ -15,7 +15,7 @@ let
     workModeIsEnabled = config.custom.workMode.enable;
   };
 
-  convergeChromeEntryPointsOnChromeGlobalScript = ./scripts/converge-chrome-entry-points-on-chrome-global.sh;
+  convergeChromeEntryPointsOnChromeGlobalScript = pkgs.liveCheckoutPath ./scripts/converge-chrome-entry-points-on-chrome-global.sh;
   chromeBundleIdentifier = "com.google.Chrome";
   retiredChromeGlobalLinkHandlerApplicationName = "Chrome Global Link Handler";
 
