@@ -52,7 +52,7 @@ let
     runtimeInputs = [ pkgs.procps ];
     text = ''
       export MAX_MAP_DEFINITION=${maxMapDefinition}
-      exec ${pkgs.python312}/bin/python3 ${./scripts/max_map} "$@"
+      exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/max_map} "$@"
     '';
   };
 
