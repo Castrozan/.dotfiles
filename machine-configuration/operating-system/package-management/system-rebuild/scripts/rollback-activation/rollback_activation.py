@@ -7,6 +7,7 @@ from pathlib import Path
 from active_system import (
     CURRENT_SYSTEM,
     activation_fingerprint,
+    forget_active_system,
     is_already_active,
     record_active_system,
 )
@@ -49,6 +50,7 @@ def activation_command(activator, action, profile_path, closure):
 
 def switch(command, closure):
     fingerprint = activation_fingerprint(closure)
+    forget_active_system()
     exit_status = subprocess.run(command).returncode
     if exit_status == 0:
         record_active_system(fingerprint)

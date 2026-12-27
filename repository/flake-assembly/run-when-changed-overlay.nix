@@ -14,9 +14,9 @@ final: _previous: {
     ''
       ${functionName}() {
         printf '%s ' ${declaredFingerprint}
-        { ${
+        ( set +e; ${
           if observedState == "" then ":" else observedState
-        }; } 2>/dev/null | ${final.coreutils}/bin/sha256sum
+        }; : ) 2>/dev/null | ${final.coreutils}/bin/sha256sum
       }
       if [ "$(${final.coreutils}/bin/cat "${record}" 2>/dev/null || true)" != "$(${functionName})" ]; then
       ${text}

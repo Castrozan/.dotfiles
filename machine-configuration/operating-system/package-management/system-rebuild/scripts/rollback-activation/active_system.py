@@ -45,12 +45,19 @@ def files_loaded_with(path):
     )
 
 
+def content_when_readable(file):
+    try:
+        return file.read_bytes()
+    except OSError:
+        return b""
+
+
 def activation_fingerprint(closure):
     digest = hashlib.sha256(str(Path(closure).resolve()).encode())
     for checkout_path in checkout_paths_reached_from(Path(closure) / "activate"):
         for file in files_loaded_with(checkout_path):
             digest.update(str(file).encode())
-            digest.update(file.read_bytes())
+            digest.update(content_when_readable(file))
     return digest.hexdigest()
 
 
@@ -64,6 +71,10 @@ def is_already_active(profile_path, closure):
         and recorded["system"] == str(CURRENT_SYSTEM.resolve())
         and recorded["fingerprint"] == activation_fingerprint(closure)
     )
+
+
+def forget_active_system():
+    RECORD.unlink(missing_ok=True)
 
 
 def record_active_system(fingerprint):

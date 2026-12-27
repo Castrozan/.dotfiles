@@ -35,7 +35,7 @@ def run_every_requested_build(rebuild_executable: str, job: RebuildJob) -> None:
         fingerprint = source_fingerprint(arguments)
         record_built_source(fingerprint, None)
         exit_status = run_build(rebuild_executable, arguments)
-        if exit_status == 0:
+        if exit_status == 0 and source_fingerprint(arguments) == fingerprint:
             record_built_source(fingerprint, live_system())
         with exclusive_job_record():
             job = job.with_ended_build(exit_status)
