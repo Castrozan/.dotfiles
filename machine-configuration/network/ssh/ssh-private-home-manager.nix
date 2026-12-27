@@ -40,6 +40,9 @@ in
       "github.com" = {
         HostName = "github.com";
         User = "git";
+        ControlMaster = "auto";
+        ControlPath = "~/.ssh/control-%C";
+        ControlPersist = "10m";
         IdentityFile = [
           "~/.ssh/id_ed25519"
           "~/.ssh/id_rsa"
