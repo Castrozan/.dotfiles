@@ -2,11 +2,13 @@
   config,
   lib,
   pkgs,
+  latest,
   inputs,
   hostname,
   ...
 }:
 let
+  videoDownload = import ../video-download/video-download-package.nix { inherit pkgs latest; };
   directory = inputs.shorts-automation.outPath;
   speech = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
   configuration = pkgs.writeText "shorts-production-config.json" (
