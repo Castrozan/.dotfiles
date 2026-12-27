@@ -32,7 +32,7 @@ in
     focusPackage =
       if pkgs.stdenv.hostPlatform.isDarwin then
         pkgs.writeShellScriptBin "rex-focused-session" ''
-          exec ${pkgs.python312}/bin/python3 ${../../terminal/workspace-manager/rex/scripts/open_rex_window_on_focused_session.py} --print-focused-session
+          exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ../../terminal/workspace-manager/rex/scripts/open_rex_window_on_focused_session.py} --print-focused-session
         ''
       else
         inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
