@@ -1,4 +1,6 @@
 #include <ApplicationServices/ApplicationServices.h>
+#include <pthread/qos.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +15,6 @@ enum {
   FIRST_MODIFIER_KEY = 54,
   LAST_MODIFIER_KEY = 63,
   KEY_COUNT = 128,
-  SPACE_WAS_RELEASED = 3,
   POLL_MICROSECONDS = 4000
 };
 
@@ -63,27 +64,35 @@ static int connect_to_blood_hex(void) {
   return -1;
 }
 
-int main(void) {
-  if (!space_stays_down())
-    return SPACE_WAS_RELEASED;
-
+static const char *start_recording(void) {
   int connection = connect_to_blood_hex();
-  if (connection < 0) {
-    execlp("hex-dictation", "hex-dictation", "start", (char *)NULL);
-    perror("hex-dictation");
-    return 1;
-  }
+  if (connection < 0)
+    return system("hex-dictation start >&2") == 0
+               ? "started"
+               : "hex-dictation could not start";
 
   const char start[] = "start\n";
-  char reply[512] = "";
-  if (write(connection, start, strlen(start)) != (ssize_t)strlen(start) ||
-      read(connection, reply, sizeof reply - 1) <= 0) {
-    perror("Blood Hex did not answer `start`");
-    return 1;
-  }
-  if (strncmp(reply, "err", 3) == 0) {
-    fprintf(stderr, "Blood Hex refused `start`: %s", reply);
-    return 1;
+  static char reply[512];
+  memset(reply, 0, sizeof reply);
+  bool is_answered =
+      write(connection, start, strlen(start)) == (ssize_t)strlen(start) &&
+      read(connection, reply, sizeof reply - 1) > 0;
+  close(connection);
+  if (!is_answered)
+    return "Blood Hex did not answer `start`";
+  reply[strcspn(reply, "\n")] = 0;
+  return strncmp(reply, "err", 3) == 0 ? reply : "started";
+}
+
+int main(void) {
+  signal(SIGPIPE, SIG_IGN);
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+  only_space_is_down();
+  char press[64];
+  while (fgets(press, sizeof press, stdin)) {
+    puts(space_stays_down() ? start_recording() : "released");
+    if (fflush(stdout) != 0)
+      return 1;
   }
   return 0;
 }
