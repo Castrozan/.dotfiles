@@ -13,7 +13,7 @@ from rebuild_job_record import RebuildJob, state_directory
 PHASE_VARIABLE = "REBUILD_PHASE_FILE"
 PREPARING = "preparing"
 BUILDING = "building"
-SUPERSEDABLE_SECONDS = 45
+SUPERSEDABLE_SECONDS = 20
 STOP_GRACE_SECONDS = 10
 SETUID_WRAPPERS_DIRECTORY = "/run/wrappers/bin"
 
