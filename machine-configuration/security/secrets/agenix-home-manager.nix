@@ -66,6 +66,10 @@ in
     );
   };
 
+  systemd.user.services.agenix = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    Service.RemainAfterExit = true;
+  };
+
   home.file.".secrets/source-secrets.sh" = {
     text = sourceSecretsScriptContent;
     executable = true;
