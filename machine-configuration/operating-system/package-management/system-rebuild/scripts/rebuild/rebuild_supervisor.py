@@ -13,6 +13,7 @@ from rebuild_job_record import (
     take_requested_build,
     write_job,
 )
+from rebuild_source import live_system, record_built_source, source_fingerprint
 
 REBUILD_TIMEOUT_SECONDS = 4 * 60 * 60
 TIMED_OUT_EXIT_STATUS = 124
@@ -31,7 +32,11 @@ def run_build(rebuild_executable: str, arguments: list[str]) -> int:
 def run_every_requested_build(rebuild_executable: str, job: RebuildJob) -> None:
     arguments: list[str] | None = job.arguments
     while arguments is not None:
+        fingerprint = source_fingerprint(arguments)
+        record_built_source(fingerprint, None)
         exit_status = run_build(rebuild_executable, arguments)
+        if exit_status == 0:
+            record_built_source(fingerprint, live_system())
         with exclusive_job_record():
             job = job.with_ended_build(exit_status)
             arguments = take_requested_build()

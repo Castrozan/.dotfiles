@@ -17,6 +17,7 @@ from rebuild_job_record import (
     take_requested_build,
     write_job,
 )
+from rebuild_source import is_already_live, is_being_built
 from rebuild_supervisor import launch_supervisor
 from rebuild_wait import UNRECORDED_EXIT_STATUS, wait_for_first_build_from_now
 
@@ -30,10 +31,25 @@ def start(rebuild_executable: str, arguments: list[str]) -> int:
     with exclusive_job_record():
         running_job = read_job()
         if running_job is not None and running_job.is_running():
+            if is_being_built(arguments):
+                print(
+                    f"rebuild already {describe(running_job)}, with this exact source."
+                )
+                print_inspection_commands()
+                return 0
             request_another_build(arguments)
             print(
                 f"rebuild already {describe(running_job)}; it builds again when done."
             )
+        elif (
+            running_job is not None
+            and running_job.exit_status == 0
+            and is_already_live(arguments)
+        ):
+            print(
+                "this exact source is already live; rebuild --foreground applies it again."
+            )
+            return 0
         else:
             take_requested_build()
             supervisor_process_id = launch_supervisor(rebuild_executable, arguments)
