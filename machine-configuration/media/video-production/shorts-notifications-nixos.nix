@@ -1,13 +1,12 @@
 {
   config,
   pkgs,
-  inputs,
   username,
   ...
 }:
 let
   notifier = pkgs.writeShellScript "shorts-publication-email" ''
-    export PYTHONPATH=${inputs.shorts-automation.outPath}/scripts
+    export PYTHONPATH=${../../../tools/shorts-automation/scripts}
     exec ${pkgs.python312}/bin/python3 -m shorts_notifications
   '';
 in

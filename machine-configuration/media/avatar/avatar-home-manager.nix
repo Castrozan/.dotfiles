@@ -36,7 +36,7 @@ in
         ''
       else
         inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default;
-    a2aPackage = import (agentToAgentClient + "/a2a-client-package.nix") { inherit pkgs inputs; };
+    a2aPackage = import (agentToAgentClient + "/a2a-client-package.nix") { inherit pkgs; };
     speechPackage = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
     meeting.browserDirectory = "${config.home.homeDirectory}/${chromeGlobalLauncher.chromeGlobalUserDataDirectoryRelativeToHome}";
     mac = {

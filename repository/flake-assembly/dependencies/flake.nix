@@ -25,28 +25,12 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    hammerspoon = {
-      url = "git+ssh://git@github.com/Castrozan/hammerspoon-config?ref=main&rev=4dad3e5f39289a0c1e8372ce2cbde15ecc7a35be";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-
     agent-api = {
       url = "github:Castrozan/agent-api/9df8d6e28b889e01de587fb66ed1237acc64570a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=ee9a62a61c25ff5f9cbb08a6c99b372be92081e8";
-
-    shorts-automation = {
-      url = "github:Castrozan/shorts-automation/8d5e6a8cb36a083586a91a60d41418fbd7cdce13";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    a2a-client = {
-      url = "github:Castrozan/a2a/6459a6705c927b21848089cdedb0536eb1ad66df";
-      flake = false;
-    };
 
     cockpit-session-bridge = {
       url = "github:Castrozan/cockpit-session-bridge/52936ce427ede179715f3e5ebcb2283d44672d59";
@@ -60,16 +44,6 @@
 
     workspace-window-switcher = {
       url = "github:Castrozan/workspace-window-switcher/fa3313b55b70d54318635b931a1dc61c77ccf0aa";
-      flake = false;
-    };
-
-    opencli-jobs = {
-      url = "github:Castrozan/opencli-jobs/2b110a38037c16e2fe861aa323e475771ff86fb4";
-      flake = false;
-    };
-
-    chrome-devtools-toolkit = {
-      url = "github:Castrozan/chrome-devtools-toolkit/c2da2c083b65cdf4e84e8fac130aee13ed75a677";
       flake = false;
     };
 
@@ -105,20 +79,6 @@
 
     agent-evals.url = "github:Castrozan/agent-evals/a261c5ff642de78923defcd28937c1bb2e914351";
     agent-evals.inputs.nixpkgs.follows = "nixpkgs";
-
-    read-it-later = {
-      url = "git+ssh://git@github.com/Castrozan/read-it-later?rev=46396476191489762b1c1cbf894a685b77aaee03";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    neovim = {
-      url = "git+ssh://git@github.com/Castrozan/neovim?rev=b8d74a3feed4fe8d905952df2fe4601b087997a1";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-
-    orchestrator.url = "github:Castrozan/orchestrator/";
-    orchestrator.inputs.nixpkgs.follows = "nixpkgs";
 
     blood-nix.url = "github:grisetio/blood-nix/999e0a1abf1d38da02fd526a6f5d6033cc507404";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";

@@ -6,3 +6,35 @@
 	path = agent-harness
 	url = https://github.com/Castrozan/agent-harness.git
 	update = merge
+[submodule "tools/neovim"]
+	path = tools/neovim
+	url = git@github.com:Castrozan/neovim.git
+	update = merge
+[submodule "tools/hammerspoon"]
+	path = tools/hammerspoon
+	url = git@github.com:Castrozan/hammerspoon-config.git
+	update = merge
+[submodule "tools/read-it-later"]
+	path = tools/read-it-later
+	url = git@github.com:Castrozan/read-it-later.git
+	update = merge
+[submodule "tools/orchestrator"]
+	path = tools/orchestrator
+	url = https://github.com/Castrozan/orchestrator.git
+	update = merge
+[submodule "tools/chrome-devtools-toolkit"]
+	path = tools/chrome-devtools-toolkit
+	url = https://github.com/Castrozan/chrome-devtools-toolkit.git
+	update = merge
+[submodule "tools/opencli-jobs"]
+	path = tools/opencli-jobs
+	url = https://github.com/Castrozan/opencli-jobs.git
+	update = merge
+[submodule "tools/a2a-client"]
+	path = tools/a2a-client
+	url = https://github.com/Castrozan/a2a.git
+	update = merge
+[submodule "tools/shorts-automation"]
+	path = tools/shorts-automation
+	url = https://github.com/Castrozan/shorts-automation.git
+	update = merge

@@ -10,7 +10,9 @@ in
     let
       evaluatedPath = toString repositoryPath;
     in
-    if final.lib.hasPrefix "${evaluatedRepositoryRoot}/" evaluatedPath then
+    if !(builtins.pathExists repositoryPath) then
+      throw "liveCheckoutPath: ${evaluatedPath} does not exist"
+    else if final.lib.hasPrefix "${evaluatedRepositoryRoot}/" evaluatedPath then
       checkoutRoot + final.lib.removePrefix evaluatedRepositoryRoot evaluatedPath
     else
       throw "liveCheckoutPath: ${evaluatedPath} is outside the dotfiles repository";

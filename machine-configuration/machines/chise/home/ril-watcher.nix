@@ -1,6 +1,6 @@
-{ config, inputs, ... }:
+{ config, ... }:
 {
-  imports = [ inputs.read-it-later.homeManagerModules.watcher ];
+  imports = [ ../../../../tools/read-it-later/watcher/home-manager.nix ];
 
   clawdeAgentSkillSets.ril-watcher = [
     "ril"

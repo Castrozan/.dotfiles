@@ -1,6 +1,6 @@
-{ config, inputs, ... }:
+{ config, ... }:
 {
-  imports = [ inputs.neovim.homeManagerModules.default ];
+  imports = [ ../../tools/neovim/neovim-home-manager.nix ];
 
   neovimConfiguration = {
     wallpaperThemeDirectory = "${config.home.homeDirectory}/.config/hypr-theme/current";

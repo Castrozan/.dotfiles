@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
@@ -45,7 +44,7 @@ let
   };
 in
 {
-  imports = [ inputs.hammerspoon.homeManagerModules.default ];
+  imports = [ ../../../tools/hammerspoon/hammerspoon-home-manager.nix ];
 
   home.activation.applyMenuBarVisibility = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     if [ "$(/usr/bin/defaults read com.apple.TextInputMenu visible 2>/dev/null || true)" != 0 ] ||
