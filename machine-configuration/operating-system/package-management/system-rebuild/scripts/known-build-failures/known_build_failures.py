@@ -88,7 +88,9 @@ def main(arguments: list[str]) -> int:
     build_command = arguments[2:]
     known_failures = [
         derivation
-        for derivation in planned_derivations(system_derivation)
+        for derivation in (
+            planned_derivations(system_derivation) if any(memory.glob("*.drv")) else []
+        )
         if failure_marker(memory, derivation).exists()
     ]
     if known_failures:
