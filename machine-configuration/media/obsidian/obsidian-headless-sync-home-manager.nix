@@ -23,7 +23,7 @@ let
     export NPM_PREFIX=${lib.escapeShellArg npmPrefixDirectory}
     export OB_VERSION=${lib.escapeShellArg obsidianHeadlessVersion}
     export NPM_BIN=${nodejs}/bin/npm
-    ${builtins.readFile ./scripts/install-obsidian-headless.sh}
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/install-obsidian-headless.sh} "$@"
   '';
 
   placeObsidianHeadlessSecrets = pkgs.writeShellScript "obsidian-headless-place-secrets" ''
