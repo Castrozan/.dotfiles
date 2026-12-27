@@ -49,7 +49,7 @@ let
   '';
 
   ensureObsidianHeadlessSyncLoadedScript = pkgs.writeShellScript "obsidian-headless-sync-ensure-loaded" ''
-    ${builtins.readFile ./scripts/ensure-obsidian-headless-sync-loaded.sh}
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/ensure-obsidian-headless-sync-loaded.sh} "$@"
   '';
 
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
