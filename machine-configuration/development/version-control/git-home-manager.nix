@@ -8,9 +8,9 @@
 let
   personalRepositoryForge = "github";
   personalRepositoryRouting = import ./personal-repository-routing.nix personalRepositoryForge;
-  gitMessageEditor = pkgs.writeShellScript "git-message-editor" (
-    builtins.readFile ./scripts/git-message-editor
-  );
+  gitMessageEditor = pkgs.writeShellScript "git-message-editor" ''
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/git-message-editor} "$@"
+  '';
   personalRemotePatterns = [
     "**/[Cc]astrozan/**"
     "*:[Cc]astrozan/**"
