@@ -28,9 +28,9 @@ let
       license = licenses.mit;
     };
   };
-  clipseWaylandListener = pkgs.writeShellScript "clipse-wayland-listener" (
-    builtins.readFile ./clipse-wayland-listener
-  );
+  clipseWaylandListener = pkgs.writeShellScript "clipse-wayland-listener" ''
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./clipse-wayland-listener} "$@"
+  '';
 in
 {
   home.packages = [
