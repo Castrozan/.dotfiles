@@ -1,42 +1,64 @@
+import re
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 RUNNING_SYSTEM = "/run/current-system"
-PARALLEL_READERS = 4
+PARALLEL_READERS = 16
+SECONDS_BETWEEN_READS = 2
+DERIVATION = re.compile(rb'"(/nix/store/[^"]+\.drv)"')
 
 
-def query_store(*arguments):
+def running_system_derivation():
     return subprocess.run(
-        ["nix-store", "--query", *arguments],
+        ["nix-store", "--query", "--deriver", RUNNING_SYSTEM],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        text=True,
         check=True,
-    ).stdout.splitlines()
+    ).stdout.strip()
 
 
-def read_derivation(path):
+def referenced_derivations(derivation):
     try:
-        Path(path).read_bytes()
+        return DERIVATION.findall(Path(derivation.decode()).read_bytes())
     except OSError:
-        return
+        return []
 
 
-def read_running_system_derivations():
-    try:
-        [system_derivation] = query_store("--deriver", RUNNING_SYSTEM)
-        closure = query_store("--requisites", system_derivation)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return
+def read_with_everything_it_references(derivation, stopped):
+    known = {derivation}
+    unread = [derivation]
     with ThreadPoolExecutor(PARALLEL_READERS) as readers:
-        list(readers.map(read_derivation, filter(is_derivation, closure)))
+        while unread and not stopped.is_set():
+            referenced = set()
+            for references in readers.map(referenced_derivations, unread):
+                referenced.update(references)
+            unread = list(referenced - known)
+            known |= referenced
+    return known
 
 
-def is_derivation(path):
-    return path.endswith(".drv")
+def keep_reading(stopped):
+    try:
+        derivation = running_system_derivation()
+    except (OSError, subprocess.SubprocessError):
+        return
+    derivations = read_with_everything_it_references(derivation, stopped)
+    while not stopped.wait(SECONDS_BETWEEN_READS):
+        for path in derivations:
+            if stopped.is_set():
+                return
+            referenced_derivations(path)
 
 
-def start_loading_derivations_nix_will_read():
-    threading.Thread(target=read_running_system_derivations, daemon=True).start()
+@contextmanager
+def derivation_files_kept_in_memory():
+    stopped = threading.Event()
+    reader = threading.Thread(target=keep_reading, args=(stopped,), daemon=True)
+    reader.start()
+    try:
+        yield
+    finally:
+        stopped.set()

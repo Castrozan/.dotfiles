@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from derivation_file_cache import start_loading_derivations_nix_will_read
+from derivation_file_cache import derivation_files_kept_in_memory
 from normal_priority_daemon import normal_priority_daemon
 from parallel_evaluator import evaluator_command
 from staged_command import command_failure_status, run_command
@@ -35,29 +35,29 @@ def run_staged_rebuild(action, request_path, temporary):
     validate_store_path(source_reference.removeprefix("path:"))
     retain_source_roots(sources, temporary, "source_retention")
     record_rebuild_context(request_path, options)
-    start_loading_derivations_nix_will_read()
-    with normal_priority_daemon(temporary) as store:
-        derivation = run_command(
-            "evaluation",
-            [
-                *evaluator_command(store),
-                "--extra-experimental-features",
-                "nix-command flakes",
-                "eval",
-                "--raw",
-                *options.evaluation_flags,
-                "--offline",
-                "--no-write-lock-file",
-                options.derivation_attribute,
-            ],
-            True,
+    with derivation_files_kept_in_memory():
+        with normal_priority_daemon(temporary) as store:
+            derivation = run_command(
+                "evaluation",
+                [
+                    *evaluator_command(store),
+                    "--extra-experimental-features",
+                    "nix-command flakes",
+                    "eval",
+                    "--raw",
+                    *options.evaluation_flags,
+                    "--offline",
+                    "--no-write-lock-file",
+                    options.derivation_attribute,
+                ],
+                True,
+            )
+        validate_store_path(derivation)
+        if not derivation.endswith(".drv"):
+            raise ValueError("evaluation did not return a system derivation")
+        cache_verdict = run_command(
+            "cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation], True
         )
-    validate_store_path(derivation)
-    if not derivation.endswith(".drv"):
-        raise ValueError("evaluation did not return a system derivation")
-    cache_verdict = run_command(
-        "cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation], True
-    )
     realization_root = Path(temporary) / "system"
     retain_result = ["--add-root", realization_root, "--indirect"]
     if cache_verdict == "already-built":
