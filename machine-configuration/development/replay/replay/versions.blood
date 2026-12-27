@@ -2,7 +2,7 @@ namespace replay
 
 priv const NO_COMMIT: str = "0000000000000000000000000000000000000000"
 priv const NOTES: str = "--ref=replay"
-priv const LISTED_COMMITS: str = "--max-count=8"
+priv const LISTED_COMMITS: str = "--max-count=12"
 
 pub struct Versions {
     pub accepted: str
@@ -55,7 +55,7 @@ pub fn surface_changed(repository: str, surface: Surface, versions: Versions) ->
 
 pub fn commits_between(repository: str, surface: Surface, versions: Versions) -> str needs { std.sys.Process } {
     let words: Vec<str> = [
-        "log", LISTED_COMMITS, "--format=  %h %s (%(trailers:key=Agent-Name,valueonly,separator=%x2C)%x20%an)",
+        "log", LISTED_COMMITS, "--format=  %h %s, by %an %(trailers:key=Agent-Name,valueonly,separator=%x2C)",
         "${versions.before}..${versions.after}", "--",
     ]
     for path in surface.paths { words.push(path.clone()) }

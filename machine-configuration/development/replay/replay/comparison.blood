@@ -74,6 +74,7 @@ pub struct Group {
     pub after: str
     pub was: str
     pub is_now: str
+    pub account: str
     pub inputs: Vec<u64>
 }
 
@@ -107,6 +108,7 @@ priv fn group_of(difference: Difference) -> Group {
         after: difference.after.verdict.clone(),
         was: changed.was,
         is_now: changed.is_now,
+        account: if difference.after.text.is_empty() { difference.before.text.clone() } else { difference.after.text.clone() },
         inputs: [difference.input],
     }
 }

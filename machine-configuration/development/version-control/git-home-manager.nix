@@ -19,6 +19,7 @@ let
     email = "castro.lucas290@gmail.com";
   };
   fleetKernel = import ../fleet-kernel/fleet-kernel-package.nix { inherit config inputs pkgs; };
+  replay = import ../replay/replay-package.nix { inherit inputs pkgs; };
 in
 {
   imports = [
@@ -28,6 +29,7 @@ in
   home.packages = [
     pkgs.delta
     fleetKernel
+    replay
   ];
 
   xdg.configFile."fleet-kernel/config.json".source = "${fleetKernel}/share/fleet-kernel/config.json";

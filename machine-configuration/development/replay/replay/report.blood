@@ -28,7 +28,10 @@ priv fn shown_input(line: str) -> str {
 }
 
 priv fn change_shown(group: Group) -> str {
-    if group.before != group.after { return "${group.part}: ${group.before} -> ${group.after}" }
+    if group.before != group.after || group.was == group.is_now {
+        let account = if group.account.is_empty() { "" } else { ", \"${shortened(group.account, CHANGE_LENGTH)}\"" }
+        return "${group.part}: ${group.before} -> ${group.after}$account"
+    }
     "${group.part}: still ${group.before}, but \"${shortened(group.was, CHANGE_LENGTH)}\" became \"${shortened(group.is_now, CHANGE_LENGTH)}\""
 }
 
