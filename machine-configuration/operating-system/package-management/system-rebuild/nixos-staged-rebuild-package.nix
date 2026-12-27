@@ -28,7 +28,7 @@ let
     }:"$PATH"
     export PYTHONPATH=${pkgs.nixos-rebuild-ng}/${pkgs.python3.sitePackages}
     export PYTHONNOUSERSITE=true
-    export GC_INITIAL_HEAP_SIZE=3000000000
+    export GC_INITIAL_HEAP_SIZE=500000000
     export REBUILD_COMMAND_TIME=${pkgs.time}/bin/time
     export ROLLBACK_ACTIVATION=${import ./rollback-activation-package.nix { inherit pkgs; }}
     export LOOK_UP_MISSING_OUTPUTS=${import ./binary-cache-lookup-package.nix { inherit pkgs; }}
