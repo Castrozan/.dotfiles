@@ -1,22 +1,5 @@
 {
   "nodes": {
-    "a2a-client": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797215168,
-        "narHash": "sha256-OCJYvle+wahfpKE/LoXdm+tIRjyT/lQ6REnPZnYgods=",
-        "owner": "Castrozan",
-        "repo": "a2a",
-        "rev": "6459a6705c927b21848089cdedb0536eb1ad66df",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "a2a",
-        "rev": "6459a6705c927b21848089cdedb0536eb1ad66df",
-        "type": "github"
-      }
-    },
     "agenix": {
       "inputs": {
         "darwin": "darwin",
@@ -150,58 +133,50 @@
     "avatar": {
       "inputs": {
         "crane": "crane",
-        "home-manager": [
-          "dependencies",
-          "home-manager"
-        ],
-        "nix-darwin": [
-          "dependencies",
-          "nix-darwin"
-        ],
         "nixpkgs": [
           "dependencies",
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1798324012,
-        "narHash": "sha256-5Sj4XFhnxUiIC7hfZyNr0L51x1W0b99n/ldyo50RuEk=",
+        "lastModified": 1798340553,
+        "narHash": "sha256-haJnht7JmK4p5+QBdmPp2/ggHZRpEnwNzuVziU+7pwE=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "37e97b222f50af9c10abf40d8eed65219c266203",
+        "rev": "a17449d360f96603f4ad5aaecce1adc718f78b3c",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "37e97b222f50af9c10abf40d8eed65219c266203",
+        "rev": "a17449d360f96603f4ad5aaecce1adc718f78b3c",
         "type": "github"
       }
     },
     "avatar-release-aarch64-darwin": {
       "flake": false,
       "locked": {
-        "lastModified": 1798325152,
-        "narHash": "sha256-Pm9IFwOcEJggANOdfG6Q2kraKytcR5FlR8MAY7Tez58=",
+        "lastModified": 1798340568,
+        "narHash": "sha256-3ENyChf5nv1aPTvPDf09p7rVvp0h6xpxlFS3AiYb9ac=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-37e97b222f50af9c10abf40d8eed65219c266203/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-aarch64-apple-darwin.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-37e97b222f50af9c10abf40d8eed65219c266203/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-aarch64-apple-darwin.tar.gz"
       }
     },
     "avatar-release-x86_64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1798324354,
-        "narHash": "sha256-pAiziN0jaI7VzGg0yXK2a329k4rVCEwInU8tOJmfHNg=",
+        "lastModified": 1798340585,
+        "narHash": "sha256-4qOr4T36P+sT0cqqBFl+dJQxq1nZM1D9zqOn59ZKGgY=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-37e97b222f50af9c10abf40d8eed65219c266203/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-x86_64-unknown-linux-gnu.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-37e97b222f50af9c10abf40d8eed65219c266203/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-x86_64-unknown-linux-gnu.tar.gz"
       }
     },
     "base16": {
@@ -350,23 +325,6 @@
         "type": "github"
       }
     },
-    "chrome-devtools-toolkit": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798324564,
-        "narHash": "sha256-InLAtYUy8gcuvhlNXN/zpLbRriyIJ8Q9+Bm2bF+h/OA=",
-        "owner": "Castrozan",
-        "repo": "chrome-devtools-toolkit",
-        "rev": "c2da2c083b65cdf4e84e8fac130aee13ed75a677",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "chrome-devtools-toolkit",
-        "rev": "c2da2c083b65cdf4e84e8fac130aee13ed75a677",
-        "type": "github"
-      }
-    },
     "clawde": {
       "inputs": {
         "nixpkgs": [
@@ -463,7 +421,6 @@
     },
     "dependencies": {
       "inputs": {
-        "a2a-client": "a2a-client",
         "agenix": "agenix",
         "agent-api": "agent-api",
         "agent-evals": "agent-evals",
@@ -472,13 +429,11 @@
         "avatar-release-aarch64-darwin": "avatar-release-aarch64-darwin",
         "avatar-release-x86_64-linux": "avatar-release-x86_64-linux",
         "blood-nix": "blood-nix",
-        "chrome-devtools-toolkit": "chrome-devtools-toolkit",
         "clawde": "clawde",
         "cockpit-session-bridge": "cockpit-session-bridge",
         "deploy-rs": "deploy-rs",
         "devenv": "devenv",
         "google-workspace-cli": "google-workspace-cli",
-        "hammerspoon": "hammerspoon",
         "herdr": "herdr",
         "hex": "hex",
         "home-assistant": "home-assistant",
@@ -488,19 +443,14 @@
         "karabiner-recovery": "karabiner-recovery",
         "lazygit": "lazygit",
         "memory-system": "memory-system",
-        "neovim": "neovim",
         "nix-darwin": "nix-darwin",
         "nixgl": "nixgl",
         "nixpkgs": "nixpkgs_9",
         "nixpkgs-latest": "nixpkgs-latest",
         "nixpkgs-unstable": "nixpkgs-unstable",
-        "opencli-jobs": "opencli-jobs",
-        "orchestrator": "orchestrator",
         "private-config": "private-config",
         "quickshell-workspace-tools": "quickshell-workspace-tools",
-        "read-it-later": "read-it-later",
         "rex": "rex",
-        "shorts-automation": "shorts-automation",
         "stylix": "stylix",
         "usage-reporting": "usage-reporting",
         "workspace-window-switcher": "workspace-window-switcher"
@@ -898,33 +848,6 @@
         "type": "github"
       }
     },
-    "hammerspoon": {
-      "inputs": {
-        "home-manager": [
-          "dependencies",
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798055023,
-        "narHash": "sha256-XvHe+b2281T+Y7R0Y7NUMS2WdQnixbQ2HVMyPs/PG5E=",
-        "ref": "main",
-        "rev": "4dad3e5f39289a0c1e8372ce2cbde15ecc7a35be",
-        "revCount": 7,
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/hammerspoon-config"
-      },
-      "original": {
-        "ref": "main",
-        "rev": "4dad3e5f39289a0c1e8372ce2cbde15ecc7a35be",
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/hammerspoon-config"
-      }
-    },
     "herdr": {
       "inputs": {
         "nixpkgs": "nixpkgs_4",
@@ -979,17 +902,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795845470,
-        "narHash": "sha256-Cet/ZFPAfdSCi95XKWLlckDp8pdAJX7IwDghkMC3Gf0=",
+        "lastModified": 1798340219,
+        "narHash": "sha256-MxChLPKS6aMwy9oY5SATe8aiHMspdHuumP4n/NxsdYc=",
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "4118267d43166a5b52d0836b72a9e93ab82cab5a",
+        "rev": "72f816cffa1a349da3f3217a9904df80a8ba7fb5",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "4118267d43166a5b52d0836b72a9e93ab82cab5a",
+        "rev": "72f816cffa1a349da3f3217a9904df80a8ba7fb5",
         "type": "github"
       }
     },
@@ -1491,44 +1414,18 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798316579,
-        "narHash": "sha256-KAijLsaws0VvxlbPZ39w+gxDiQjKHy4NteXRofO7wE8=",
+        "lastModified": 1798340378,
+        "narHash": "sha256-98SpTeqE2qNAijAN59h+fW88Zfsmm4MyDLmNMuFHxOo=",
         "ref": "refs/heads/main",
-        "rev": "ee9a62a61c25ff5f9cbb08a6c99b372be92081e8",
-        "revCount": 15,
+        "rev": "5d439c98ea0065db01d703d85d63bb2884bf6168",
+        "revCount": 19,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "ee9a62a61c25ff5f9cbb08a6c99b372be92081e8",
+        "rev": "5d439c98ea0065db01d703d85d63bb2884bf6168",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
-      }
-    },
-    "neovim": {
-      "inputs": {
-        "home-manager": [
-          "dependencies",
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797274866,
-        "narHash": "sha256-5JFZcwkVBvC1xgbhi/hmZoLnrKOkDd6sLyJMOwZI0EA=",
-        "ref": "refs/heads/main",
-        "rev": "b8d74a3feed4fe8d905952df2fe4601b087997a1",
-        "revCount": 2,
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/neovim"
-      },
-      "original": {
-        "rev": "b8d74a3feed4fe8d905952df2fe4601b087997a1",
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/neovim"
       }
     },
     "nix": {
@@ -1887,44 +1784,6 @@
         "type": "github"
       }
     },
-    "opencli-jobs": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798160603,
-        "narHash": "sha256-3eoxDDBxEGc9FYC+nUauRxvqOcAq+65nhDZBMOeOd+E=",
-        "owner": "Castrozan",
-        "repo": "opencli-jobs",
-        "rev": "2b110a38037c16e2fe861aa323e475771ff86fb4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "opencli-jobs",
-        "rev": "2b110a38037c16e2fe861aa323e475771ff86fb4",
-        "type": "github"
-      }
-    },
-    "orchestrator": {
-      "inputs": {
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798236602,
-        "narHash": "sha256-IF60B4zaY43A14mJMBTR8NEiurS5cK/GZhwDSMuhV5A=",
-        "owner": "Castrozan",
-        "repo": "orchestrator",
-        "rev": "5d989df179079cdb6961186221d2ece694335704",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "orchestrator",
-        "type": "github"
-      }
-    },
     "pre-commit-hooks": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -2000,28 +1859,6 @@
         "repo": "quickshell-workspace-tools",
         "rev": "83304727985fab09cb4b4a687e315a1b815275c8",
         "type": "github"
-      }
-    },
-    "read-it-later": {
-      "inputs": {
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798171002,
-        "narHash": "sha256-OV35oxishlOTwIkAygQaMGDUAqQEdfixvKRrCB6+dhk=",
-        "ref": "refs/heads/main",
-        "rev": "46396476191489762b1c1cbf894a685b77aaee03",
-        "revCount": 14,
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/read-it-later"
-      },
-      "original": {
-        "rev": "46396476191489762b1c1cbf894a685b77aaee03",
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/read-it-later"
       }
     },
     "rex": {
@@ -2110,28 +1947,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "shorts-automation": {
-      "inputs": {
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798167451,
-        "narHash": "sha256-H3aMzPmacKgAtMrtp68L6anAvE6ekGFfrOjsmA6wbl4=",
-        "owner": "Castrozan",
-        "repo": "shorts-automation",
-        "rev": "8d5e6a8cb36a083586a91a60d41418fbd7cdce13",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "shorts-automation",
-        "rev": "8d5e6a8cb36a083586a91a60d41418fbd7cdce13",
         "type": "github"
       }
     },
