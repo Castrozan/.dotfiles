@@ -4,10 +4,11 @@ priv const USAGE: str = """
 replay runs the last accepted version and the current commit of a program on the same past inputs and reports every
 difference. A repository declares its programs, called surfaces, in replay.json.
 
-  replay [SURFACE...] [--all]                            compare; --all runs every past input, not 2,000
+  replay [SURFACE...] [--all] [--reader AGENT]           compare; --all runs every past input, not 2,000
   replay accept SURFACE --because WHY [--at COMMIT]      make a version the accepted one
   replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
 
+Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
 It exits 0 without differences, 1 with differences and 2 when it could not replay.
 """
 priv const SAME: u8 = 0
