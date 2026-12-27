@@ -59,7 +59,9 @@ let
       pkgs.jq
       pkgs.coreutils
     ];
-    text = builtins.readFile ./scripts/bw-session.sh;
+    text = ''
+      exec ${pkgs.bash}/bin/bash -euo pipefail ${pkgs.liveCheckoutPath ./scripts/bw-session.sh} "$@"
+    '';
   };
 
   makeAccountScopedWrapper =
