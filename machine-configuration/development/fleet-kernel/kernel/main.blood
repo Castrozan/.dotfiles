@@ -32,7 +32,7 @@ priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.
     let command = std.sys.Stdio.read_all_bytes(LARGEST_REQUEST_BYTES)?.to_str()?
     let runs = commands_run_by(command, directory)
     if judge_runs(runs, may_destroy) is .Some(refusal) {
-        std.sys.Stdio.write_out("${refusal.law.reason()}\nIt would run: ${refusal.command}\n")?
+        std.sys.Stdio.write_out("${refusal.law.reason()}\nIt would run: ${refusal.command}\nIf this refusal is wrong, add the missing example in ~/.dotfiles/machine-configuration/development/fleet-kernel/kernel/command/.\n")?
         return 1
     }
     answer_by_correction(read_config()?, runs)?
