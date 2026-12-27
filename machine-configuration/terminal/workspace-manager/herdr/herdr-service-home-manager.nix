@@ -42,7 +42,7 @@ let
       export HERDR_BUSCTL="''${HERDR_BUSCTL:-${pkgs.systemd}/bin/busctl}"
       export HERDR_LEGACY_UNIT="''${HERDR_LEGACY_UNIT:-clawde-herdr-server.service}"
       export HERDR_TARGET_UNIT="''${HERDR_TARGET_UNIT:-herdr.service}"
-      ${pkgs.python3}/bin/python3 ${./scripts/adopt-legacy-herdr-server.py} prepare-import
+      ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/adopt-legacy-herdr-server.py} prepare-import
       ${herdrClientTools.selector}/bin/select-herdr-client retain-installed ${herdrPackage}/bin/herdr
       exec ${herdrPackage}/bin/herdr "$@"
     '';
