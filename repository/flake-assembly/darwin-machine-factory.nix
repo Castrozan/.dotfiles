@@ -25,6 +25,11 @@ inputs.nix-darwin.lib.darwinSystem {
   inherit system specialArgs;
 
   modules = [
+    {
+      nixpkgs.overlays = [
+        (import ./live-checkout-overlay.nix { homeDirectory = "/Users/${username}"; })
+      ];
+    }
     ../../machine-configuration/development/development-environments/devenv-cache-system.nix
     ../../machine-configuration/operating-system/package-management/system-rebuild/deploy-rs-activatable-system.nix
     ../../machine-configuration/security/certificate-trust/certificate-authority-distrust-system.nix
