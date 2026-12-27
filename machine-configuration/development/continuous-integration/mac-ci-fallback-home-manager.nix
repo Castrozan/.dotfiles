@@ -29,7 +29,7 @@ let
   runWithFallbackEnvironment = script: ''
     export PATH="${lib.makeBinPath [ pkgs.gh ]}:$PATH"
     export FALLBACK_JOB_PATH=${lib.escapeShellArg jobPath}
-    export FALLBACK_JOB_GUARD=${./scripts/refuse_jobs_outside_main.sh}
+    export FALLBACK_JOB_GUARD=${pkgs.liveCheckoutPath ./scripts/refuse_jobs_outside_main.sh}
     export FALLBACK_RUNNER=${runnerThatKeepsTheSerialNumberPrivate}/bin/run.sh
     export FALLBACK_MACHINE=${hostname}
     exec ${pkgs.python312}/bin/python3 -u ${./scripts}/${script} "$@"
