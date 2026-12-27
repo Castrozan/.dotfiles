@@ -12,7 +12,7 @@ let
     exec "${rexBundledCommandLine}" "$@"
   '';
   rexOpenWindowOnFocusedSession = pkgs.writeShellScript "rex-open-window-on-focused-session" ''
-    exec ${pkgs.python312}/bin/python3 ${./scripts/open_rex_window_on_focused_session.py} "${rexBundledCommandLine}" "$@"
+    exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/open_rex_window_on_focused_session.py} "${rexBundledCommandLine}" "$@"
   '';
 in
 {
