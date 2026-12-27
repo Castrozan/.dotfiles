@@ -13,7 +13,7 @@ EVALUATOR_CACHE_KEY = (
     "cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM="
 )
 GARBAGE_COLLECTION_ROOT = Path("/nix/var/nix/gcroots/rebuild-parallel-evaluator")
-EVALUATION_THREADS = "8"
+EVALUATE_ON_EVERY_CORE = "0"
 DOWNLOAD_TIMEOUT_SECONDS = 120
 
 
@@ -63,4 +63,11 @@ def evaluator_command():
             file=sys.stderr,
         )
         return ["nix"]
-    return [f"{evaluator}/bin/nix", "--option", "eval-cores", EVALUATION_THREADS]
+    return [
+        f"{evaluator}/bin/nix",
+        "--store",
+        "daemon",
+        "--option",
+        "eval-cores",
+        EVALUATE_ON_EVERY_CORE,
+    ]
