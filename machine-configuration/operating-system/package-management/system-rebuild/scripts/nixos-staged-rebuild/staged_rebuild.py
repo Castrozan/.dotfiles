@@ -19,6 +19,8 @@ from staged_sources import (
     validate_store_path,
 )
 
+PARALLEL_SMALL_DERIVATION_BUILDS = "6"
+
 
 def run_staged_rebuild(action, request_path, temporary):
     arguments, sources = read_prepared_request(request_path, action)
@@ -56,6 +58,8 @@ def run_staged_rebuild(action, request_path, temporary):
             "nix-store",
             "--realise",
             derivation,
+            "--max-jobs",
+            PARALLEL_SMALL_DERIVATION_BUILDS,
             *options.realization_flags,
             "--add-root",
             realization_root,
