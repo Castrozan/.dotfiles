@@ -132,51 +132,50 @@
     },
     "avatar": {
       "inputs": {
-        "crane": "crane",
         "nixpkgs": [
           "dependencies",
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1798340553,
-        "narHash": "sha256-haJnht7JmK4p5+QBdmPp2/ggHZRpEnwNzuVziU+7pwE=",
+        "lastModified": 1798347099,
+        "narHash": "sha256-PKOaInwD6opJrKDvCvx/nKtZePN2UaDPMedHNPJMhqw=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "a17449d360f96603f4ad5aaecce1adc718f78b3c",
+        "rev": "f3e10c29e9cd036b7023ea91d144ffd215d69d30",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "a17449d360f96603f4ad5aaecce1adc718f78b3c",
+        "rev": "f3e10c29e9cd036b7023ea91d144ffd215d69d30",
         "type": "github"
       }
     },
     "avatar-release-aarch64-darwin": {
       "flake": false,
       "locked": {
-        "lastModified": 1798340568,
-        "narHash": "sha256-3ENyChf5nv1aPTvPDf09p7rVvp0h6xpxlFS3AiYb9ac=",
+        "lastModified": 1798347439,
+        "narHash": "sha256-ChfJUD3e2ov0HmEAf6IJbFncnQRGp0FA8NvZPBLKrNI=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-f3e10c29e9cd036b7023ea91d144ffd215d69d30/avatar-aarch64-apple-darwin.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-aarch64-apple-darwin.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-f3e10c29e9cd036b7023ea91d144ffd215d69d30/avatar-aarch64-apple-darwin.tar.gz"
       }
     },
     "avatar-release-x86_64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1798340585,
-        "narHash": "sha256-4qOr4T36P+sT0cqqBFl+dJQxq1nZM1D9zqOn59ZKGgY=",
+        "lastModified": 1798347156,
+        "narHash": "sha256-nvIGogOj1hZYtGgM+qsxgtdgIj/erAo616Pr4e7uiCo=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-f3e10c29e9cd036b7023ea91d144ffd215d69d30/avatar-x86_64-unknown-linux-gnu.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-a17449d360f96603f4ad5aaecce1adc718f78b3c/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-f3e10c29e9cd036b7023ea91d144ffd215d69d30/avatar-x86_64-unknown-linux-gnu.tar.gz"
       }
     },
     "base16": {
@@ -361,21 +360,6 @@
         "owner": "Castrozan",
         "repo": "cockpit-session-bridge",
         "rev": "52936ce427ede179715f3e5ebcb2283d44672d59",
-        "type": "github"
-      }
-    },
-    "crane": {
-      "locked": {
-        "lastModified": 1794962885,
-        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
         "type": "github"
       }
     },
@@ -903,17 +887,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798340219,
-        "narHash": "sha256-MxChLPKS6aMwy9oY5SATe8aiHMspdHuumP4n/NxsdYc=",
+        "lastModified": 1798346618,
+        "narHash": "sha256-LLDuleHCWoacCb1ce8ah1w4fPCNeFMHyqTGMEzgWCg8=",
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "72f816cffa1a349da3f3217a9904df80a8ba7fb5",
+        "rev": "7368715aef50255ef93bbabe6e79b8621e6f597c",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "72f816cffa1a349da3f3217a9904df80a8ba7fb5",
+        "rev": "7368715aef50255ef93bbabe6e79b8621e6f597c",
         "type": "github"
       }
     },
@@ -1415,16 +1399,16 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798341616,
-        "narHash": "sha256-3UhElp4gLYGoPsfjEClr6X3QyhzlOo48VY2SQRlhR9A=",
+        "lastModified": 1798347121,
+        "narHash": "sha256-qOxFxz0D/CDHy4RnA27XZqeIhWAeHJxZS1p6MpRLRbU=",
         "ref": "refs/heads/main",
-        "rev": "d19b73090fef28a2f8389c9391d1a4c5f04d362a",
-        "revCount": 20,
+        "rev": "70a29f8f29e5a7be2ba77b010a721d0d0851db79",
+        "revCount": 25,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "d19b73090fef28a2f8389c9391d1a4c5f04d362a",
+        "rev": "70a29f8f29e5a7be2ba77b010a721d0d0851db79",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       }
