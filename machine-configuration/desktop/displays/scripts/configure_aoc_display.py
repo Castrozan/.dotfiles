@@ -97,12 +97,27 @@ def connected_display_records():
                 raise
 
 
-def configure(reinitialize=False):
+def betterdisplay_is_running():
+    probe = subprocess.run(
+        ["/usr/bin/pgrep", "-x", "BetterDisplay"], capture_output=True, timeout=15
+    )
+    if probe.returncode not in (0, 1):
+        probe.check_returncode()
+    return probe.returncode == 0
+
+
+def launch_betterdisplay_without_reopening_its_settings_window():
+    if betterdisplay_is_running():
+        return
     subprocess.run(
         ["/usr/bin/open", "-g", "-a", "/Applications/BetterDisplay.app"],
         check=True,
         timeout=15,
     )
+
+
+def configure(reinitialize=False):
+    launch_betterdisplay_without_reopening_its_settings_window()
     connections = connected_display_records()
     connected_displays = {
         result["target"]["UUID"]
