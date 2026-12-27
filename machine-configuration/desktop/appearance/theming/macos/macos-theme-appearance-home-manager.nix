@@ -10,7 +10,7 @@ let
 
   removeHashFromColor = color: lib.removePrefix "#" color;
 
-  macosAppearanceActivationScript = import ./macos-appearance-activation.nix {
+  macosAppearanceScript = import ./macos-appearance-script.nix {
     inherit
       lib
       themeColorsToml
@@ -23,16 +23,13 @@ let
 in
 {
   home = {
-    activation.applyMacosThemeAppearance = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] macosAppearanceActivationScript
-    );
-
     file = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       ".config/hypr-theme/current/theme/colors.toml".source = selectedTheme.colorsTomlPath;
       ".config/hypr-theme/current/theme.name".text = selectedTheme.name;
     };
 
     packages = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin [
+      (pkgs.writeShellScriptBin "apply-macos-theme-appearance" macosAppearanceScript)
       (import ../color-generation/package.nix {
         inherit pkgs;
         binName = "theme-colors-from-wallpaper";
