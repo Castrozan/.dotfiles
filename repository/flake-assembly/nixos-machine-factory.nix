@@ -27,6 +27,7 @@ inputs.nixpkgs.lib.nixosSystem {
     {
       nixpkgs.overlays = [
         (import ./live-checkout-overlay.nix { homeDirectory = "/home/${username}"; })
+        (import ./run-when-changed-overlay.nix)
       ];
     }
     ../../machine-configuration/development/development-environments/devenv-cache-system.nix

@@ -28,6 +28,7 @@ inputs.nix-darwin.lib.darwinSystem {
     {
       nixpkgs.overlays = [
         (import ./live-checkout-overlay.nix { homeDirectory = "/Users/${username}"; })
+        (import ./run-when-changed-overlay.nix)
       ];
     }
     ../../machine-configuration/development/development-environments/devenv-cache-system.nix
