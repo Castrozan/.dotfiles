@@ -50,7 +50,7 @@ def download_and_retain(evaluator):
     )
 
 
-def evaluator_command():
+def evaluator_command(store):
     evaluator = EVALUATOR_BY_SYSTEM.get((platform.system(), platform.machine()))
     if evaluator is None:
         return ["nix"]
@@ -66,7 +66,7 @@ def evaluator_command():
     return [
         f"{evaluator}/bin/nix",
         "--store",
-        "daemon",
+        store,
         "--option",
         "eval-cores",
         EVALUATE_ON_EVERY_CORE,

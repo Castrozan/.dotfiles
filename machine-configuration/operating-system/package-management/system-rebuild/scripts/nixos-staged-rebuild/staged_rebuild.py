@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from derivation_file_cache import start_loading_derivations_nix_will_read
+from normal_priority_daemon import normal_priority_daemon
 from parallel_evaluator import evaluator_command
 from staged_command import command_failure_status, run_command
 from staged_native import native_profile_path, parse_native_options
@@ -35,21 +36,22 @@ def run_staged_rebuild(action, request_path, temporary):
     retain_source_roots(sources, temporary, "source_retention")
     record_rebuild_context(request_path, options)
     start_loading_derivations_nix_will_read()
-    derivation = run_command(
-        "evaluation",
-        [
-            *evaluator_command(),
-            "--extra-experimental-features",
-            "nix-command flakes",
-            "eval",
-            "--raw",
-            *options.evaluation_flags,
-            "--offline",
-            "--no-write-lock-file",
-            options.derivation_attribute,
-        ],
-        True,
-    )
+    with normal_priority_daemon(temporary) as store:
+        derivation = run_command(
+            "evaluation",
+            [
+                *evaluator_command(store),
+                "--extra-experimental-features",
+                "nix-command flakes",
+                "eval",
+                "--raw",
+                *options.evaluation_flags,
+                "--offline",
+                "--no-write-lock-file",
+                options.derivation_attribute,
+            ],
+            True,
+        )
     validate_store_path(derivation)
     if not derivation.endswith(".drv"):
         raise ValueError("evaluation did not return a system derivation")
