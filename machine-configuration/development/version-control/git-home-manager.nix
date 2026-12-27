@@ -53,8 +53,9 @@ in
       executable = true;
     };
     ".githooks/post-checkout" = {
-      source = ../../../repository/git-hooks/keep-worktree-inside-repository.sh;
-      executable = true;
+      source = config.lib.file.mkOutOfStoreSymlink (
+        pkgs.liveCheckoutPath ../../../repository/git-hooks/keep-worktree-inside-repository.sh
+      );
     };
   };
 
