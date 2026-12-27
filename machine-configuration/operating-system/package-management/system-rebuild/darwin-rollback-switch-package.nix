@@ -13,6 +13,7 @@ pkgs.writeShellScript "guarded-darwin-rollback-switch" ''
   export RUN_AT_INTERACTIVE_PRIORITY="${pkgs.python3}/bin/python3 ${./scripts/interactive-priority}/run_at_interactive_priority.py"
   export ROLLBACK_ACTIVATION=${rollbackActivation}
   export REBUILD_MEMORY_REPORTER=${import ./memory-metrics-package.nix { inherit pkgs; }}
+  export RUN_WITH_LOCAL_SUBMODULES=${import ./local-submodule-fetch-package.nix { inherit pkgs; }}
   export LOOK_UP_MISSING_OUTPUTS=${import ./binary-cache-lookup-package.nix { inherit pkgs; }}
   export REFUSE_KNOWN_BUILD_FAILURES=${import ./known-build-failures-package.nix { inherit pkgs; }}
   exec ${systemRebuildLockGuard} ${switchScript} "$@"

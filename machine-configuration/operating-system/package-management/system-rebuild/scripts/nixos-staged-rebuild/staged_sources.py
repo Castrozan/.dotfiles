@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -57,6 +58,8 @@ def archive_source(reference, flags, phase):
     output = run_command(
         phase,
         [
+            os.environ["RUN_WITH_LOCAL_SUBMODULES"],
+            reference,
             "nix",
             "--extra-experimental-features",
             "nix-command flakes",

@@ -14,6 +14,7 @@ readonly PARALLEL_SMALL_DERIVATION_BUILDS=8
 echo "building the system configuration..." >&2
 read -ra run_at_interactive_priority <<<"$RUN_AT_INTERACTIVE_PRIORITY"
 system_derivation="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run evaluation \
+	"$RUN_WITH_LOCAL_SUBMODULES" "$ACTIVATABLE_SYSTEM_INSTALLABLE" \
 	nix --extra-experimental-features "nix-command flakes" eval \
 	--raw "$@" -- "${ACTIVATABLE_SYSTEM_INSTALLABLE}.drvPath")"
 "$REBUILD_MEMORY_REPORTER" run cache_lookup "$LOOK_UP_MISSING_OUTPUTS" "$system_derivation"
