@@ -1,0 +1,19 @@
+{
+  "hotkey": "custom:cmd+opt+Space",
+  "model_lang": "auto",
+  "history_retention": "7d",
+  "sfx_preset": "off",
+  "while_dictating_media": "nothing",
+  "cancel_any_mode": "true",
+  "stop_phrase_enabled": "true",
+  "spoken_formatting_enabled": "true",
+  "spoken_symbols_enabled": "true",
+  "filler_words_enabled": "true",
+  "tech_words_enabled": "true",
+  "unload_idle": "true",
+  "live_preview": "true",
+  "meetings_enabled": "true",
+  "copy_only": "false",
+  "onboarding_done": "true",
+  "first_launch_done": "true"
+}
