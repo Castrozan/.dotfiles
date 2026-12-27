@@ -24,7 +24,9 @@ let
       pkgs.findutils
       pkgs.gnused
     ];
-    text = builtins.readFile ./scripts/remove-stale-nix-store-symlinks.sh;
+    text = ''
+      exec ${pkgs.bash}/bin/bash -euo pipefail ${pkgs.liveCheckoutPath ./scripts/remove-stale-nix-store-symlinks.sh} "$@"
+    '';
   };
 in
 {
