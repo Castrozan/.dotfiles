@@ -25,8 +25,8 @@ in
     activation.hexSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [ -x /Applications/Hex.app/Contents/MacOS/hex ] && ${hexCommand} status --json >/dev/null 2>&1; then
         run ${hexCommand} model use ${speechModel} || run ${hexCommand} model install ${speechModel}
-        run ${hexCommand} settings apply ${./hex-settings.json}
-        run ${hexCommand} settings apply ${./hex-darwin-settings.json}
+        run ${hexCommand} settings apply ${pkgs.liveCheckoutPath ./hex-settings.json}
+        run ${hexCommand} settings apply ${pkgs.liveCheckoutPath ./hex-darwin-settings.json}
         ${vocabularyCommands}
         # enable_on_launch requires listener_control, which Hex does not provide on macOS.
         run ${hexCommand} launch-at-login on
