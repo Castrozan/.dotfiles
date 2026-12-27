@@ -5,7 +5,7 @@
   ...
 }:
 let
-  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_24;
+  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_25;
 
   buildBloodTool =
     name:
