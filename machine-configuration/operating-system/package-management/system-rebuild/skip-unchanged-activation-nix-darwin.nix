@@ -26,7 +26,7 @@ let
     // {
       text = ''
         ${asPrimaryUser} /bin/bash ${
-          pkgs.writeText "user-defaults" (lib.replaceStrings [ "${asPrimaryUser} " ] [ "" ] script.text)
+          pkgs.writeText "user-defaults" ("set -e\n" + lib.replaceStrings [ "${asPrimaryUser} " ] [ "" ] script.text)
         }
       '';
     };

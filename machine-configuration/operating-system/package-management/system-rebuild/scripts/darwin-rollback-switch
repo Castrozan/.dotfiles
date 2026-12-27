@@ -8,6 +8,8 @@ shift
 
 export HOME=~root
 export NIX_REMOTE="${NIX_REMOTE:-daemon}"
+export GC_INITIAL_HEAP_SIZE="${GC_INITIAL_HEAP_SIZE:-3500000000}"
+readonly PARALLEL_SMALL_DERIVATION_BUILDS=8
 
 echo "building the system configuration..." >&2
 system_derivation="$("$REBUILD_MEMORY_REPORTER" run evaluation \
@@ -16,7 +18,7 @@ system_derivation="$("$REBUILD_MEMORY_REPORTER" run evaluation \
 activatable_system="$("$REBUILD_MEMORY_REPORTER" run realization \
 	"$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
 	nix --extra-experimental-features "nix-command flakes" build \
-	--no-link --print-out-paths "$@" -- "${system_derivation}^*")"
+	--max-jobs "$PARALLEL_SMALL_DERIVATION_BUILDS" --no-link --print-out-paths "$@" -- "${system_derivation}^*")"
 
 exec "$REBUILD_MEMORY_REPORTER" run activation \
 	"$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"

@@ -28,6 +28,7 @@
     ../desktop/apple-background-agents/disable-unused-apple-background-agents-nix-darwin.nix
     ../desktop/window-management/workspace-window-switcher/workspace-window-switcher-nix-darwin.nix
     ../operating-system/package-management/system-rebuild/rebuild-nix-darwin.nix
+    ../operating-system/package-management/system-rebuild/skip-unchanged-activation-nix-darwin.nix
     ../../repository/verification/tooling/python-interpreter-nix-darwin.nix
     ../desktop/input/karabiner/karabiner-nix-darwin.nix
     ../terminal/workspace-manager/rex/rex-nix-darwin.nix

@@ -136,6 +136,9 @@ delete_unused_application_bundles_with_terminal_app_management_grant() {
 }
 
 backend_after_switch() {
-	reload_hammerspoon_config
-	delete_unused_application_bundles_with_terminal_app_management_grant
+	{
+		reload_hammerspoon_config
+		delete_unused_application_bundles_with_terminal_app_management_grant
+	} </dev/null >"${REBUILD_SWITCH_LOG_PATH}.after-switch" 2>&1 {DOTFILES_EXCLUSIVE_RUN_LOCK_FILE_DESCRIPTOR}>&- &
+	disown
 }
