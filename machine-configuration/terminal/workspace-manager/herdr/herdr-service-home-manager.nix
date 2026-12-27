@@ -92,7 +92,7 @@ in
           HERDR_IMPORT_EXECUTABLE=${legacyServerImporter}/bin/herdr-legacy-server-importer \
           HERDR_LEGACY_UNIT=clawde-herdr-server.service \
           HERDR_TARGET_UNIT=herdr.service \
-          ${pkgs.python3}/bin/python3 ${./scripts/adopt-legacy-herdr-server.py} adopt
+          ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/adopt-legacy-herdr-server.py} adopt
       '';
     })
 
