@@ -8,14 +8,8 @@
   "build": [],
   "cache": [],
   "checkout": [],
-  "chise": [
-    "GC",
-    "Chisa",
-    "Xiz"
-  ],
-  "Claude Code": [
-    "cloud code"
-  ],
+  "chise": ["GC", "Chisa", "Xiz"],
+  "Claude Code": ["cloud code"],
   "cloud": [],
   "commit": [],
   "container": [],
@@ -30,6 +24,7 @@
   "firewall": [],
   "frontend": [],
   "GitHub Actions": [],
+  "Hex": ["hacks"],
   "hook": [],
   "index": [],
   "interface": [],
