@@ -2,7 +2,7 @@ final: _previous: {
   runWhenChanged =
     {
       name,
-      stateDirectory,
+      stateDirectory ? "$HOME/.local/state/dotfiles/activation",
       text,
       observedState ? "",
     }:

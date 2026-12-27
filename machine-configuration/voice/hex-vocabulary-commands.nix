@@ -1,4 +1,8 @@
-{ lib, hexCommand }:
+{
+  lib,
+  runWhenChanged,
+  hexCommand,
+}:
 let
   vocabulary = builtins.fromJSON (builtins.readFile ./hex-vocabulary.json);
   addTerm =
@@ -9,4 +13,7 @@ let
     ) " --sounds-like ${lib.escapeShellArg (lib.concatStringsSep "," soundsLike)}"
     + " >/dev/null";
 in
-lib.concatStringsSep "\n" (lib.mapAttrsToList addTerm vocabulary)
+runWhenChanged {
+  name = "hex-vocabulary";
+  text = lib.concatStringsSep "\n" (lib.mapAttrsToList addTerm vocabulary);
+}

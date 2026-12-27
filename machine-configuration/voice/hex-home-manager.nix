@@ -12,7 +12,10 @@ let
     "8s"
     (lib.getExe config.programs.hex.package)
   ];
-  vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
+  vocabularyCommands = import ./hex-vocabulary-commands.nix {
+    inherit lib hexCommand;
+    inherit (pkgs) runWhenChanged;
+  };
 in
 {
   imports = [ inputs.hex.homeManagerModules.hex ];

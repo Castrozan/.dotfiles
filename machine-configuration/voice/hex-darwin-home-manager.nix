@@ -13,7 +13,10 @@ let
   ];
   sharedSettings = builtins.fromJSON (builtins.readFile ./hex-settings.json);
   speechModel = sharedSettings."transcription.model";
-  vocabularyCommands = import ./hex-vocabulary-commands.nix { inherit lib hexCommand; };
+  vocabularyCommands = import ./hex-vocabulary-commands.nix {
+    inherit lib hexCommand;
+    inherit (pkgs) runWhenChanged;
+  };
 in
 {
   home = {
