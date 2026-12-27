@@ -50,6 +50,11 @@ let
     exec ${pkgs.python312}/bin/python3 ${directory}/scripts/shorts_browser_start.py
   '';
   libclang = pkgs.llvmPackages.libclang;
+  graphicsLibraries = lib.makeLibraryPath [
+    pkgs.freetype
+    pkgs.fontconfig
+    pkgs.vulkan-loader
+  ];
   nativeBuildEnvironment = lib.optionalString pkgs.stdenv.isLinux ''
     export CARGO_TARGET_DIR=${config.home.homeDirectory}/clawde/shorts/native-kit/target
     export LIBCLANG_PATH=${libclang.lib}/lib
