@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from parallel_evaluator import evaluator_command
 from staged_command import command_failure_status, run_command
 from staged_native import native_profile_path, parse_native_options
 from staged_orphans import (
@@ -35,7 +36,7 @@ def run_staged_rebuild(action, request_path, temporary):
     derivation = run_command(
         "evaluation",
         [
-            "nix",
+            *evaluator_command(),
             "--extra-experimental-features",
             "nix-command flakes",
             "eval",
