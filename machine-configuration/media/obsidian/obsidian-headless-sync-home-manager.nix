@@ -45,7 +45,7 @@ let
     export NPM_PREFIX=${lib.escapeShellArg npmPrefixDirectory}
     export VAULT_PATH=${lib.escapeShellArg vaultPath}
     export TIMEOUT_BIN=${pkgs.coreutils}/bin/timeout
-    exec ${pkgs.python3}/bin/python3 ${./scripts/obsidian-headless-sync.py}
+    exec ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/obsidian-headless-sync.py}
   '';
 
   ensureObsidianHeadlessSyncLoadedScript = pkgs.writeShellScript "obsidian-headless-sync-ensure-loaded" ''
