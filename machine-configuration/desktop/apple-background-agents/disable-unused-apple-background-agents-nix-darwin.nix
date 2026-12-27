@@ -32,21 +32,25 @@ let
     "com.apple.cloudd"
   ];
 
-  disableGuiDomainAgentCommands = lib.concatMapStringsSep "\n" (agentLabel: ''
-    /bin/launchctl disable "gui/$appleBackgroundAgentOwnerUserId/${agentLabel}" || true
-    /bin/launchctl bootout "gui/$appleBackgroundAgentOwnerUserId/${agentLabel}" 2>/dev/null || true
-  '') guiDomainDisabledAppleAgentLabels;
-
-  disableSystemDomainDaemonCommands = lib.concatMapStringsSep "\n" (daemonLabel: ''
-    /bin/launchctl disable "system/${daemonLabel}" || true
-    /bin/launchctl bootout "system/${daemonLabel}" 2>/dev/null || true
-  '') systemDomainDisabledAppleDaemonLabels;
+  disableUnlessAlreadyDisabled =
+    domain:
+    lib.concatMapStringsSep "\n" (label: ''
+      case "$alreadyDisabledAppleServices" in
+      *'"${label}" => disabled'*) ;;
+      *)
+        /bin/launchctl disable "${domain}/${label}" || true
+        /bin/launchctl bootout "${domain}/${label}" 2>/dev/null || true
+        ;;
+      esac
+    '');
 in
 {
   system.activationScripts.postActivation.text = lib.mkAfter ''
     echo "disabling unused Apple background agents (Music/TV/media, iCloud, Photos, App Store, Siri/Shortcuts, Spotlight)..." >&2
     appleBackgroundAgentOwnerUserId=$(/usr/bin/id -u ${lib.escapeShellArg username})
-    ${disableGuiDomainAgentCommands}
-    ${disableSystemDomainDaemonCommands}
+    alreadyDisabledAppleServices=$(/bin/launchctl print-disabled "gui/$appleBackgroundAgentOwnerUserId" || true)
+    ${disableUnlessAlreadyDisabled "gui/$appleBackgroundAgentOwnerUserId" guiDomainDisabledAppleAgentLabels}
+    alreadyDisabledAppleServices=$(/bin/launchctl print-disabled system || true)
+    ${disableUnlessAlreadyDisabled "system" systemDomainDisabledAppleDaemonLabels}
   '';
 }
