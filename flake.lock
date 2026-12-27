@@ -451,6 +451,7 @@
         "private-config": "private-config",
         "quickshell-workspace-tools": "quickshell-workspace-tools",
         "rex": "rex",
+        "sap": "sap",
         "stylix": "stylix",
         "usage-reporting": "usage-reporting",
         "workspace-window-switcher": "workspace-window-switcher"
@@ -1947,6 +1948,23 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "sap": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798342438,
+        "narHash": "sha256-8cV9AJauhHiyxuLgPIk2swqJYEjS145C3pABYWsrrVQ=",
+        "owner": "Castrozan",
+        "repo": "sap",
+        "rev": "1776857af78d2e162b51f81c7a0723f3dfec6c97",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "sap",
+        "rev": "1776857af78d2e162b51f81c7a0723f3dfec6c97",
         "type": "github"
       }
     },
