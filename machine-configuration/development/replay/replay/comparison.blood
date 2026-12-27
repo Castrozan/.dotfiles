@@ -31,6 +31,7 @@ priv fn runner_answer(verdict: str, text: str) -> Map<str, Answer> {
 
 priv fn answers_to(output: RunnerOutput, input: u64) -> Map<str, Answer> {
     let .Some(line) = output.lines.get_view(input) else { return runner_answer(NO_ANSWER, output.failure) }
+    if line.is_empty() { return runner_answer(NO_ANSWER, output.failure) }
     try { std.json.decode<Map<str, Answer>>(line.to_owned())? } catch { std.json.Bad { .. } => runner_answer("unreadable-answer", "") }
 }
 
@@ -38,7 +39,7 @@ priv fn silent() -> Answer { Answer { verdict: NOTHING.clone(), text: "", rewrit
 
 pub fn differences_at(before: RunnerOutput, after: RunnerOutput, input: u64) -> Vec<Difference> {
     let differences: Vec<Difference> = []
-    if input < before.lines.len() && input < after.lines.len() && before.lines[input] == after.lines[input] { return differences }
+    if input < before.lines.len() && input < after.lines.len() && !before.lines[input].is_empty() && before.lines[input] == after.lines[input] { return differences }
     let old_answers = answers_to(before, input)
     let new_answers = answers_to(after, input)
     let parts: Set<str> = Set.new()

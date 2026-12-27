@@ -72,10 +72,16 @@ priv fn Workshop.failures_preparing(workshop: Workshop) -> Vec<str> needs { std.
     failures
 }
 
-priv fn Workshop.answers_path(workshop: Workshop, version: str) -> str { "${workshop.directory}/$version.answers" }
+priv const SHARES: u64 = 3
 
-priv fn Workshop.runner_command(workshop: Workshop, version: str, inputs: str) -> std.sys.Command {
-    let words: Vec<str> = ["sh", "-c", r#"answers=$0 inputs=$1; shift; exec "$@" <"$inputs" >"$answers""#, workshop.answers_path(version), inputs.clone()]
+priv fn share_start(share: u64, inputs: u64) -> u64 { inputs * share / SHARES }
+
+priv fn Workshop.inputs_path(workshop: Workshop, share: u64) -> str { "${workshop.directory}/inputs.$share" }
+
+priv fn Workshop.answers_path(workshop: Workshop, version: str, share: u64) -> str { "${workshop.directory}/$version.$share.answers" }
+
+priv fn Workshop.runner_command(workshop: Workshop, version: str, share: u64) -> std.sys.Command {
+    let words: Vec<str> = ["sh", "-c", r#"answers=$0 inputs=$1; shift; exec "$@" <"$inputs" >"$answers""#, workshop.answers_path(version, share), workshop.inputs_path(share)]
     for word in workshop.surface.runner { words.push(word.clone()) }
     words.push("${workshop.directory}/$version")
     let command = command_from(workshop.sandbox.wrap(words), "${workshop.directory}/$AFTER")
@@ -83,28 +89,45 @@ priv fn Workshop.runner_command(workshop: Workshop, version: str, inputs: str) -
     command
 }
 
-priv fn Workshop.runner_output(workshop: Workshop, version: str, output: std.sys.Output, inputs: u64) -> RunnerOutput needs { std.sys.Fs } {
-    let lines = (std.sys.Fs.read_text(workshop.answers_path(version)) ?? "").lines()
-    if lines.len() > inputs { return RunnerOutput { lines: [], failure: "it printed ${lines.len()} answers to $inputs inputs" } }
-    if ended_well(output) { return RunnerOutput { lines, failure: "it printed too few answers" } }
-    if lines.len() == inputs { let _ = lines.pop() ?? "" }
-    RunnerOutput { lines, failure: account_of(output) }
+priv fn Workshop.share_output(workshop: Workshop, version: str, share: u64, output: std.sys.Output, inputs: u64) -> RunnerOutput needs { std.sys.Fs } ensures { read => read.lines.len() == inputs } {
+    let lines = (std.sys.Fs.read_text(workshop.answers_path(version, share)) ?? "").lines()
+    let failure = if !ended_well(output) { account_of(output) }
+        else if lines.len() == inputs { "" }
+        else { "it printed ${lines.len()} answers to $inputs inputs" }
+    if lines.len() > inputs { lines = [] }
+    if !failure.is_empty() && lines.len() == inputs { let _ = lines.pop() ?? "" }
+    while lines.len() < inputs { lines.push("") }
+    RunnerOutput { lines, failure }
 }
 
 priv fn write_lines(path: str, lines: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let text = std.text.join(lines, "\n")
-    text.push("\n")
+    if !lines.is_empty() { text.push("\n") }
     std.sys.write_text(path, text)?
 }
 
-priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -> Vec<RunnerOutput> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
-    let path = "${workshop.directory}/inputs"
-    write_lines(path, inputs)?
+priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -> Vec<RunnerOutput> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } ensures { read => read.len() == versions.len() } {
+    for share in 0..SHARES {
+        let lines: Vec<str> = []
+        for index in share_start(share, inputs.len())..share_start(share + 1, inputs.len()) { lines.push(inputs[index].clone()) }
+        write_lines(workshop.inputs_path(share), lines)?
+    }
     let commands: Vec<std.sys.Command> = []
-    for version in versions { commands.push(workshop.runner_command(version, path)) }
-    let outputs = std.sys.run_batch(commands, versions.len())?
+    for version in versions {
+        for share in 0..SHARES { commands.push(workshop.runner_command(version, share)) }
+    }
+    let outputs = std.sys.run_batch(commands, commands.len())?
     let read: Vec<RunnerOutput> = []
-    for index in 0..versions.len() { read.push(workshop.runner_output(versions[index], outputs[index], inputs.len())) }
+    for index in 0..versions.len() {
+        let whole = RunnerOutput { lines: [], failure: "" }
+        for share in 0..SHARES {
+            let expected = share_start(share + 1, inputs.len()) - share_start(share, inputs.len())
+            let part = workshop.share_output(versions[index], share, outputs[index * SHARES + share], expected)
+            for line in part.lines { whole.lines.push(line.clone()) }
+            if whole.failure.is_empty() { whole.failure = part.failure.clone() }
+        }
+        read.push(whole)
+    }
     read
 }
 
