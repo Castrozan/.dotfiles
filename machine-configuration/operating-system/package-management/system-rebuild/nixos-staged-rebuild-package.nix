@@ -31,6 +31,7 @@ let
     export GC_INITIAL_HEAP_SIZE=3000000000
     export REBUILD_COMMAND_TIME=${pkgs.time}/bin/time
     export ROLLBACK_ACTIVATION=${import ./rollback-activation-package.nix { inherit pkgs; }}
+    export LOOK_UP_MISSING_OUTPUTS=${import ./binary-cache-lookup-package.nix { inherit pkgs; }}
     export REFUSE_KNOWN_BUILD_FAILURES=${import ./known-build-failures-package.nix { inherit pkgs; }}
   '';
   lockingEnvironment = ''

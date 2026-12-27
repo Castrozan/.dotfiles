@@ -50,6 +50,7 @@ def run_staged_rebuild(action, request_path, temporary):
     validate_store_path(derivation)
     if not derivation.endswith(".drv"):
         raise ValueError("evaluation did not return a system derivation")
+    run_command("cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation])
     realization_root = Path(temporary) / "system"
     run_command(
         "realization",
