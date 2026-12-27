@@ -34,9 +34,6 @@ in
     serviceConfig = {
       RunAtLoad = true;
       StartInterval = policy.checkIntervalSeconds;
-      ProcessType = "Background";
-      LowPriorityIO = true;
-      Nice = 19;
       StandardOutPath = logPath;
       StandardErrorPath = logPath;
     };
