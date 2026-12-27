@@ -1,3 +1,4 @@
+import os
 import platform
 import subprocess
 import sys
@@ -6,6 +7,9 @@ from pathlib import Path
 EVALUATOR_BY_SYSTEM = {
     ("Linux", "x86_64"): (
         "/nix/store/nwmg6g4n2fqzkyzrigkd9ypxsbl5dfdx-determinate-nix-3.25.0"
+    ),
+    ("Darwin", "arm64"): (
+        "/nix/store/n51yvjwk9nrl7kxwz557k4cz4v39akbs-determinate-nix-3.25.0"
     ),
 }
 EVALUATOR_CACHE = "https://install.determinate.systems"
@@ -71,3 +75,12 @@ def evaluator_command(store):
         "eval-cores",
         EVALUATE_ON_EVERY_CORE,
     ]
+
+
+def main():
+    command = [*evaluator_command("daemon"), *sys.argv[1:]]
+    os.execvp(command[0], command)
+
+
+if __name__ == "__main__":
+    main()
