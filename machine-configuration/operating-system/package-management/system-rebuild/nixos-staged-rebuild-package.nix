@@ -23,6 +23,7 @@ let
         pkgs.nix
         pkgs.git
         pkgs.coreutils
+        pkgs.util-linux
       ]
     }:"$PATH"
     export PYTHONPATH=${pkgs.nixos-rebuild-ng}/${pkgs.python3.sitePackages}

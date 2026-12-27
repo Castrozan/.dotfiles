@@ -20,6 +20,7 @@ from staged_sources import (
 )
 
 PARALLEL_SMALL_DERIVATION_BUILDS = "6"
+COMPILE_AT_LOW_PRIORITY = ["nice", "-n", "19", "ionice", "-c", "3"]
 
 
 def run_staged_rebuild(action, request_path, temporary):
@@ -53,6 +54,7 @@ def run_staged_rebuild(action, request_path, temporary):
     run_command(
         "realization",
         [
+            *COMPILE_AT_LOW_PRIORITY,
             os.environ["REFUSE_KNOWN_BUILD_FAILURES"],
             derivation,
             "nix-store",
