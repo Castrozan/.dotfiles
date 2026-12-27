@@ -73,7 +73,7 @@ in
         Label = applicationScriptsLaunchdLabel;
         ProgramArguments = [
           "${pkgs.python312}/bin/python3"
-          "${./scripts}/generate_vicinae_application_scripts.py"
+          "${pkgs.liveCheckoutPath ./scripts/generate_vicinae_application_scripts.py}"
           "--script-directory"
           applicationScriptDirectory
         ]
