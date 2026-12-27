@@ -18,14 +18,13 @@ let
   mkHyprlandPythonScriptWithDeps =
     name: file: runtimeDeps:
     let
-      pythonSource = pkgs.writeText "${name}-source.py" (builtins.readFile file);
       pathPrefix =
         if runtimeDeps != [ ] then ''export PATH="${pkgs.lib.makeBinPath runtimeDeps}:$PATH"'' else "";
     in
     pkgs.writeShellScriptBin name ''
       ${pathPrefix}
       export PYTHONPATH="${hyprlandPythonLibraryPath}:''${PYTHONPATH:-}"
-      exec ${pkgs.python312}/bin/python3 -P ${pythonSource} "$@"
+      exec ${pkgs.python312}/bin/python3 -P ${pkgs.liveCheckoutPath file} "$@"
     '';
 
 in
