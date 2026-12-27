@@ -54,7 +54,7 @@ in
     activation = {
       materializeUserOwnedSshConfig = lib.mkIf isNixOS (
         lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          run ${pkgs.python312}/bin/python3 ${./scripts/materialize_ssh_config.py} \
+          run ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/materialize_ssh_config.py} \
             ${config.home.file.".ssh/config".source} \
             ${lib.escapeShellArg "${config.home.homeDirectory}/.ssh/config"}
         ''
