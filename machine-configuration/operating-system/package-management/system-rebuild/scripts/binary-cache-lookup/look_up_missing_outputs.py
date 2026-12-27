@@ -8,6 +8,7 @@ from pathlib import Path
 
 LOOKUP_TIMEOUT_SECONDS = 60
 NOTHING_TO_DOWNLOAD = "nothing-to-download"
+ALREADY_BUILT = "already-built"
 OUTPUT = re.compile(r'\("([^"]*)","(/nix/store/[^"]+)"')
 INPUT_DERIVATION = re.compile(r'\("(/nix/store/[^"]+\.drv)",\[([^\]]*)\]\)')
 OUTPUT_NAME = re.compile(r'"([^"]+)"')
@@ -41,7 +42,7 @@ def unbuilt_derivations(system_derivation: str) -> list[str]:
 def main() -> int:
     unbuilt = unbuilt_derivations(sys.argv[1])
     if not unbuilt:
-        print(NOTHING_TO_DOWNLOAD)
+        print(ALREADY_BUILT)
         return 0
     try:
         plan = subprocess.run(

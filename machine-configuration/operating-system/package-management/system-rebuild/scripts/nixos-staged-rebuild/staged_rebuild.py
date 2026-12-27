@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from derivation_file_cache import start_loading_derivations_nix_will_read
 from parallel_evaluator import evaluator_command
 from staged_command import command_failure_status, run_command
 from staged_native import native_profile_path, parse_native_options
@@ -33,6 +34,7 @@ def run_staged_rebuild(action, request_path, temporary):
     validate_store_path(source_reference.removeprefix("path:"))
     retain_source_roots(sources, temporary, "source_retention")
     record_rebuild_context(request_path, options)
+    start_loading_derivations_nix_will_read()
     derivation = run_command(
         "evaluation",
         [
@@ -54,30 +56,23 @@ def run_staged_rebuild(action, request_path, temporary):
     cache_verdict = run_command(
         "cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation], True
     )
-    download_flags = (
-        ["--option", "substitute", "false"]
-        if cache_verdict == "nothing-to-download"
-        else []
-    )
     realization_root = Path(temporary) / "system"
-    run_command(
-        "realization",
-        [
-            *COMPILE_AT_LOW_PRIORITY,
-            os.environ["REFUSE_KNOWN_BUILD_FAILURES"],
-            derivation,
-            "nix-store",
-            "--realise",
-            derivation,
-            "--max-jobs",
-            PARALLEL_SMALL_DERIVATION_BUILDS,
-            *options.realization_flags,
-            *download_flags,
-            "--add-root",
-            realization_root,
-            "--indirect",
-        ],
-    )
+    retain_result = ["--add-root", realization_root, "--indirect"]
+    if cache_verdict == "already-built":
+        [built_system] = run_command(
+            "built_system", ["nix-store", "--query", "--outputs", derivation], True
+        ).splitlines()
+        run_command(
+            "realization",
+            [
+                "nix-store",
+                "--realise",
+                validate_store_path(built_system),
+                *retain_result,
+            ],
+        )
+    else:
+        build_system(derivation, cache_verdict, options, retain_result)
     if not realization_root.is_symlink():
         raise ValueError("realization did not create its system GC root")
     system_path = validate_store_path(str(realization_root.resolve()))
@@ -93,6 +88,30 @@ def run_staged_rebuild(action, request_path, temporary):
         ],
     )
     start_background_garbage_collection()
+
+
+def build_system(derivation, cache_verdict, options, retain_result):
+    download_flags = (
+        ["--option", "substitute", "false"]
+        if cache_verdict == "nothing-to-download"
+        else []
+    )
+    run_command(
+        "realization",
+        [
+            *COMPILE_AT_LOW_PRIORITY,
+            os.environ["REFUSE_KNOWN_BUILD_FAILURES"],
+            derivation,
+            "nix-store",
+            "--realise",
+            derivation,
+            "--max-jobs",
+            PARALLEL_SMALL_DERIVATION_BUILDS,
+            *options.realization_flags,
+            *download_flags,
+            *retain_result,
+        ],
+    )
 
 
 def start_background_garbage_collection():
