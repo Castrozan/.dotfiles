@@ -3,11 +3,8 @@ let
   rebuild = import ./system-rebuild/scripts/rebuild { inherit pkgs hostname; };
   mkSystemPythonScript =
     name: file:
-    let
-      pythonSource = pkgs.writeText "${name}-source.py" (builtins.readFile file);
-    in
     pkgs.writeShellScriptBin name ''
-      exec ${pkgs.python312}/bin/python3 ${pythonSource} "$@"
+      exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath file} "$@"
     '';
 in
 {
