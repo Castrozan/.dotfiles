@@ -63,7 +63,7 @@ pub fn difference_report(surface: Surface, versions: Versions, result: Replay, c
         for place in 0..std.num.min(EXAMPLES_PER_GROUP, quotable.len()) {
             report.push("   ${shown_input(result.inputs[quotable[place]])}\n")
         }
-        if quotable.is_empty() { report.push("   not quoted: these calls came from another agent\n") }
+        if quotable.is_empty() { report.push("   not quoted: none came from the agent named with --reader\n") }
     }
     if result.groups.len() > LISTED_GROUPS { report.push("\nand ${result.groups.len() - LISTED_GROUPS} more groups\n") }
     report.push("\nCommits between the two versions:\n")
