@@ -5,7 +5,7 @@
 }:
 let
   credentialsEnvFileWriter = pkgs.writeShellScriptBin "write-credentials-env-file" ''
-    exec ${pkgs.python312}/bin/python3 ${./scripts/write_credentials_env_file.py} "$@"
+    exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/write_credentials_env_file.py} "$@"
   '';
 in
 {
