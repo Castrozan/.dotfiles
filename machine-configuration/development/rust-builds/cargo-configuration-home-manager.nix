@@ -22,7 +22,7 @@ let
     last_retention="''${XDG_STATE_HOME:-$HOME/.local/state}/rust-build-output-retention/last-run"
     if [ -z "$(${pkgs.findutils}/bin/find "$last_retention" -mmin -1440 2>/dev/null)" ] \
       && ${pkgs.coreutils}/bin/mkdir -p "''${last_retention%/*}" && ${pkgs.coreutils}/bin/touch "$last_retention"; then
-      ${pkgs.coreutils}/bin/nice -n 19 ${pkgs.python312}/bin/python3 ${./scripts}/remove_expired_cargo_build_output.py \
+      ${pkgs.coreutils}/bin/nice -n 19 ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/remove_expired_cargo_build_output.py} \
         --unused-days ${toString unusedDays} --largest-size-gigabytes ${toString largestSizeGigabytesPerBuildOutput} \
         --home-directory "$HOME" ${skippedHomeDirectoryArguments} </dev/null >"$last_retention.log" 2>&1 &
     fi
