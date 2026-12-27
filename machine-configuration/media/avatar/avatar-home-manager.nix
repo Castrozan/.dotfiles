@@ -20,7 +20,7 @@ in
 
   services.avatar = {
     enable = true;
-    rustPackage = import ./avatar-prebuilt-package.nix { inherit pkgs inputs; };
+    rustPackage = import ./avatar-package.nix { inherit pkgs inputs; };
     hostName = hostname;
     topology = {
       host = "chise";
@@ -28,6 +28,7 @@ in
     };
     servantRoster = agentHarness + "/servants/roster.txt";
     pieces.speechFeatures = "blood";
+    voice.listenOnlyTo = [ "Lucas" ];
     focusProvider = if pkgs.stdenv.hostPlatform.isDarwin then "rex" else "herdr";
     focusPackage =
       if pkgs.stdenv.hostPlatform.isDarwin then

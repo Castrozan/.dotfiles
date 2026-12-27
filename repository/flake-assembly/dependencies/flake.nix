@@ -59,7 +59,7 @@
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
-      url = "github:Castrozan/avatar/cd3a2823633ae3a78de1a57f624dd1545ad89ae6";
+      url = "github:Castrozan/avatar/bb5f20645e27aca09ec4378f8fcc573cd44d0cc9";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
@@ -68,12 +68,7 @@
     };
 
     avatar-release-x86_64-linux = {
-      url = "https://github.com/Castrozan/avatar/releases/download/build-cd3a2823633ae3a78de1a57f624dd1545ad89ae6/avatar-x86_64-unknown-linux-gnu.tar.gz";
-      flake = false;
-    };
-
-    avatar-release-aarch64-darwin = {
-      url = "https://github.com/Castrozan/avatar/releases/download/build-cd3a2823633ae3a78de1a57f624dd1545ad89ae6/avatar-aarch64-apple-darwin.tar.gz";
+      url = "https://github.com/Castrozan/avatar/releases/download/build-bb5f20645e27aca09ec4378f8fcc573cd44d0cc9/avatar-x86_64-unknown-linux-gnu.tar.gz";
       flake = false;
     };
 

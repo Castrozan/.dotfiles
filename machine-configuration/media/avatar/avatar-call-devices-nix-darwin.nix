@@ -4,6 +4,6 @@
 
   services.avatar.callDevices = {
     enable = true;
-    package = import ./avatar-prebuilt-package.nix { inherit pkgs inputs; };
+    package = import ./avatar-package.nix { inherit pkgs inputs; };
   };
 }
