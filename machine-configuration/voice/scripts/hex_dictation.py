@@ -19,10 +19,10 @@ SAVE_CLIPBOARD = """
 ObjC.import('AppKit');
 const board = $.NSPasteboard.generalPasteboard;
 const items = ObjC.unwrap(board.pasteboardItems) || [];
-JSON.stringify(items.map(item => Object.fromEntries(ObjC.unwrap(item.types).map(type => {
+JSON.stringify({ changeCount: board.changeCount, items: items.map(item => Object.fromEntries(ObjC.unwrap(item.types).map(type => {
   const data = item.dataForType(type);
   return [ObjC.unwrap(type), data.isNil() ? '' : ObjC.unwrap(data.base64EncodedStringWithOptions(0))];
-}))));
+}))) });
 """
 RESTORE_CLIPBOARD = """
 ObjC.import('AppKit');
@@ -30,8 +30,10 @@ ObjC.import('Foundation');
 const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
 const saved = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding)));
 const board = $.NSPasteboard.generalPasteboard;
+for (let wait = 0; wait < 100 && board.changeCount === saved.changeCount; wait++)
+  $.NSThread.sleepForTimeInterval(0.01);
 board.clearContents;
-board.writeObjects($(saved.map(types => {
+board.writeObjects($(saved.items.map(types => {
   const item = $.NSPasteboardItem.alloc.init;
   for (const [type, data] of Object.entries(types))
     item.setDataForType($.NSData.alloc.initWithBase64EncodedStringOptions(data, 0), type);
@@ -120,13 +122,16 @@ def main():
         "--print", action="store_true", help="with stop, print instead of pasting"
     )
     arguments = parser.parse_args()
-    if not blood_hex_is_running():
+    try:
+        if arguments.action == "stop" and arguments.print:
+            return stop_and_print()
+        ask_blood_hex(arguments.action)
+        if arguments.action == "start":
+            ask_blood_hex("set copy_only false")
+        return 0
+    except (FileNotFoundError, ConnectionRefusedError):
         printing = ["--print"] if arguments.print else []
         os.execv(CLASSIC_HEX, [CLASSIC_HEX, "dictation", arguments.action, *printing])
-    if arguments.action == "stop" and arguments.print:
-        return stop_and_print()
-    ask_blood_hex(arguments.action)
-    return 0
 
 
 if __name__ == "__main__":
