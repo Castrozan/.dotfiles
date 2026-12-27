@@ -135,10 +135,18 @@ delete_unused_application_bundles_with_terminal_app_management_grant() {
 	run_privileged nix-store --delete "${deletable_store_paths[@]}"
 }
 
+delete_unused_application_bundles_once_a_day() {
+	local last_deletion="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/unused-application-bundles-deleted"
+	[ -z "$(find "$last_deletion" -mtime -1 2>/dev/null)" ] || return 0
+	mkdir -p "$(dirname "$last_deletion")"
+	touch "$last_deletion"
+	delete_unused_application_bundles_with_terminal_app_management_grant
+}
+
 backend_after_switch() {
 	{
 		reload_hammerspoon_config
-		delete_unused_application_bundles_with_terminal_app_management_grant
+		delete_unused_application_bundles_once_a_day
 	} </dev/null >"${REBUILD_SWITCH_LOG_PATH}.after-switch" 2>&1 &
 	disown
 }
