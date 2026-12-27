@@ -56,7 +56,8 @@ pub fn difference_report(surface: Surface, versions: Versions, result: Replay, c
         }
     }
     if result.groups.len() > LISTED_GROUPS { report.push("\nand ${result.groups.len() - LISTED_GROUPS} more groups\n") }
-    report.push("\nCommits between the two versions:\n$commits\n")
+    report.push("\nCommits between the two versions:\n")
+    for commit in commits.lines() { report.push("   $commit\n") }
     report.push("\nFix what you did not mean to change; the next turn end replays again. If every difference is meant, run\n")
     report.push("  replay accept ${surface.name} --at ${short(versions.after)} --because 'WHY'\n")
     report.push("Leave a difference that comes from another session's commit to that session.\n")

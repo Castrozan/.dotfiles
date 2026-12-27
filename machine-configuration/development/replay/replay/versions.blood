@@ -55,7 +55,7 @@ pub fn surface_changed(repository: str, surface: Surface, versions: Versions) ->
 
 pub fn commits_between(repository: str, surface: Surface, versions: Versions) -> str needs { std.sys.Process } {
     let words: Vec<str> = [
-        "log", LISTED_COMMITS, "--format=  %h %s, by %an %(trailers:key=Agent-Name,valueonly,separator=%x2C)",
+        "log", LISTED_COMMITS, "--format=%h %s, by %an %(trailers:key=Agent-Name,valueonly,separator=%x2C)",
         "${versions.before}..${versions.after}", "--",
     ]
     for path in surface.paths { words.push(path.clone()) }
