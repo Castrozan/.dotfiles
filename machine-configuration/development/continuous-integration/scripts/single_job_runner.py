@@ -1,41 +1,102 @@
+import contextlib
 import os
+import secrets
+import shlex
 import shutil
 import signal
 import subprocess
-import tempfile
 from pathlib import Path
 
 PASSED_THROUGH = ["USER", "LOGNAME", "LANG", "TMPDIR"]
-POLL_SECONDS = 30
+POLL_SECONDS = 15
 STOP_SECONDS = 30
-
-
-def job_environment(state_directory, runner_root, repository, run_id, configuration):
-    home = state_directory / "home"
-    home.mkdir(parents=True, exist_ok=True)
-    inherited = {
-        name: os.environ[name] for name in PASSED_THROUGH if name in os.environ
-    }
-    return {
-        **inherited,
-        "HOME": str(home),
-        "PATH": os.environ["FALLBACK_JOB_PATH"],
-        "RUNNER_ROOT": str(runner_root),
-        "ACTIONS_RUNNER_INPUT_JITCONFIG": configuration,
-        "ACTIONS_RUNNER_HOOK_JOB_STARTED": os.environ["FALLBACK_JOB_GUARD"],
-        "FALLBACK_REPOSITORY": repository,
-        "FALLBACK_RUN": str(run_id),
-    }
+LINUX_MACHINE = "chise"
+LINUX_RUNNER_IMAGE = "ghcr.io/actions/actions-runner:latest"
+LINUX_RUNNERS_DIRECTORY = "/var/tmp/ci-fallback"
+LINUX_RUNNER_START = """
+trap 'rm -rf "$RUNNER_DIRECTORY"' EXIT
+mkdir -p "$RUNNER_DIRECTORY"
+cp -r /home/runner/. "$RUNNER_DIRECTORY"
+read -r ACTIONS_RUNNER_INPUT_JITCONFIG
+export ACTIONS_RUNNER_INPUT_JITCONFIG
+cat > "$ACTIONS_RUNNER_HOOK_JOB_STARTED"
+chmod +x "$ACTIONS_RUNNER_HOOK_JOB_STARTED"
+"$RUNNER_DIRECTORY/run.sh"
+"""
 
 
 def stop(process):
     for stop_signal in (signal.SIGINT, signal.SIGKILL):
         os.killpg(process.pid, stop_signal)
-        try:
+        with contextlib.suppress(subprocess.TimeoutExpired):
             process.wait(STOP_SECONDS)
             return
-        except subprocess.TimeoutExpired:
-            continue
+
+
+@contextlib.contextmanager
+def on_this_mac(name, repository, configuration, state_directory):
+    home = state_directory / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    runner_root = state_directory / name
+    runner_root.mkdir()
+    inherited = {
+        name: os.environ[name] for name in PASSED_THROUGH if name in os.environ
+    }
+    process = subprocess.Popen(
+        ["/usr/bin/caffeinate", "-i", os.environ["FALLBACK_RUNNER"]],
+        env={
+            **inherited,
+            "HOME": str(home),
+            "PATH": os.environ["FALLBACK_JOB_PATH"],
+            "CARGO_TARGET_DIR": str(state_directory / "target"),
+            "RUNNER_ROOT": str(runner_root),
+            "ACTIONS_RUNNER_INPUT_JITCONFIG": configuration,
+            "ACTIONS_RUNNER_HOOK_JOB_STARTED": os.environ["FALLBACK_JOB_GUARD"],
+            "FALLBACK_REPOSITORY": repository,
+        },
+        start_new_session=True,
+    )
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            stop(process)
+        shutil.rmtree(runner_root, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def on_the_linux_machine(name, repository, configuration, _state_directory):
+    runner_directory = f"{LINUX_RUNNERS_DIRECTORY}/{name}"
+    environment = {
+        "RUNNER_DIRECTORY": runner_directory,
+        "RUNNER_ALLOW_RUNASROOT": "1",
+        "ACTIONS_RUNNER_HOOK_JOB_STARTED": f"{runner_directory}/guard.sh",
+        "FALLBACK_REPOSITORY": repository,
+    }
+    container = [
+        *("docker", "run", "--rm", "--interactive", "--pull", "always"),
+        *("--name", name, "--user", "root", "--entrypoint", "bash"),
+        *("--volume", "/var/run/docker.sock:/var/run/docker.sock"),
+        *("--volume", f"{LINUX_RUNNERS_DIRECTORY}:{LINUX_RUNNERS_DIRECTORY}"),
+        *(f"--env={key}={value}" for key, value in environment.items()),
+        *(LINUX_RUNNER_IMAGE, "-c", LINUX_RUNNER_START),
+    ]
+    process = subprocess.Popen(
+        ["ssh", "-o", "BatchMode=yes", LINUX_MACHINE, shlex.join(container)],
+        stdin=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    process.stdin.write(f"{configuration}\n")
+    process.stdin.write(Path(os.environ["FALLBACK_JOB_GUARD"]).read_text())
+    process.stdin.close()
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            stop(process)
+            removal = shlex.join(["docker", "rm", "--force", name])
+            subprocess.run(["ssh", LINUX_MACHINE, removal], timeout=60)
 
 
 def wait_while_needed(process, still_needed):
@@ -48,36 +109,18 @@ def wait_while_needed(process, still_needed):
                 return
 
 
-def take_one_job(github, run_id, label, state_directory, still_needed):
-    state_directory.mkdir(parents=True, exist_ok=True)
-    runner_root = Path(tempfile.mkdtemp(prefix="runner-", dir=state_directory))
-    registration = github.register_single_job_runner(
-        f"{os.environ['FALLBACK_MACHINE']}-{runner_root.name}", label
-    )
+def take_one_job(github, job_id, label, state_directory, start_runner):
+    name = f"{os.environ['FALLBACK_MACHINE']}-runner-{secrets.token_hex(4)}"
+    registration = github.register_single_job_runner(name, label)
+    runner_id = registration["runner"]["id"]
+
+    def still_needed():
+        return github.job(job_id)["status"] == "queued" or github.is_busy(runner_id)
+
     try:
-        process = subprocess.Popen(
-            [
-                "/usr/bin/caffeinate",
-                "-i",
-                "/usr/bin/nice",
-                "-n",
-                "10",
-                os.environ["FALLBACK_RUNNER"],
-            ],
-            env=job_environment(
-                state_directory,
-                runner_root,
-                github.repository,
-                run_id,
-                registration["encoded_jit_config"],
-            ),
-            start_new_session=True,
-        )
-        try:
+        with start_runner(
+            name, github.repository, registration["encoded_jit_config"], state_directory
+        ) as process:
             wait_while_needed(process, still_needed)
-        finally:
-            if process.poll() is None:
-                stop(process)
     finally:
-        github.remove_runner(registration["runner"]["id"])
-        shutil.rmtree(runner_root, ignore_errors=True)
+        github.remove_runner(runner_id)
