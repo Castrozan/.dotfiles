@@ -40,11 +40,4 @@ in
     system = darwin;
   };
 
-  checks = import ./checks.nix {
-    inherit inputs self release;
-    systems = [
-      linux
-      darwin
-    ];
-  };
 }

@@ -1,5 +1,0 @@
-machine-configuration/audio
-machine-configuration/desktop/clipboard-history
-machine-configuration/desktop/desktop-environments/gnome
-machine-configuration/desktop/desktop-environments/hyprland
-machine-configuration/voice

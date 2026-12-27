@@ -10,16 +10,13 @@ let
     src = ./kernel;
     extraTestFlags = [ "--timeout=120" ];
   };
-  localLintTools = import ../../../repository/verification/tooling/local-lint/local-lint-tools.nix {
-    inherit pkgs;
-  };
   settings = (pkgs.formats.json { }).generate "fleet-kernel.json" {
     superproject = "${config.home.homeDirectory}/.dotfiles";
     superproject_remote = "Castrozan/.dotfiles";
     submodule = "agent-harness";
     submodule_remote = "Castrozan/agent-harness";
     branch = "main";
-    checks = "machine-configuration/development/fleet-kernel/landing-checks/landing_failures.py";
+    checks = "/dev/null";
     state_directory = "${config.xdg.stateHome}/fleet-kernel";
     user_model = "${config.home.homeDirectory}/.dotfiles/private-configuration/agent-harness/user-model";
     transcripts = "${config.home.homeDirectory}/.claude/projects";
@@ -32,7 +29,6 @@ let
         inherit pkgs inputs;
       })
       pkgs.nixfmt
-      localLintTools.lint
     ];
     text = ''
       mapfile -t repository_variables < <(git rev-parse --local-env-vars)

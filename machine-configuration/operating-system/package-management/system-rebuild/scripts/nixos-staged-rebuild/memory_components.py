@@ -70,7 +70,7 @@ def measure_components(
             ],
             configuration_attribute,
         )
-    package_probes = ["devenv", "test_environment"]
+    package_probes = ["devenv"]
     if system == "x86_64-linux":
         package_probes.append("latest_selected")
     for name in package_probes:

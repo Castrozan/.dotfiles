@@ -29,10 +29,6 @@ let
   ];
   components = {
     devenv = publicFlake.packages.${system}.devenv.drvPath;
-    test_environment =
-      (import (source + "/repository/verification/tooling/test-suite-environment.nix") {
-        inherit pkgs inputs;
-      }).drvPath;
     latest_selected = map (package: package.drvPath) latestPackages;
   };
 in
