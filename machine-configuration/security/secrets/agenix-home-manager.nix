@@ -82,7 +82,7 @@ in
 
   home.activation.disableAgenixLaunchdRestartLoop = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
     lib.hm.dag.entryAfter [ "setupLaunchAgents" ] ''
-      $DRY_RUN_CMD ${pkgs.python312}/bin/python3 ${./scripts/restart_agenix_launch_agent.py} ${lib.escapeShellArg config.home.homeDirectory}
+      $DRY_RUN_CMD ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/restart_agenix_launch_agent.py} ${lib.escapeShellArg config.home.homeDirectory}
     ''
   );
 }
