@@ -7,16 +7,17 @@ let
   mkAudioPythonScriptWithDeps =
     name: file: runtimeDeps:
     let
-      pythonSource = pkgs.writeText "${name}-source.py" (builtins.readFile file);
       allDeps = runtimeDeps ++ [ config.home.profileDirectory ];
     in
     pkgs.writeShellScriptBin name ''
       export PATH="${pkgs.lib.makeBinPath allDeps}:$PATH"
-      exec ${pkgs.python312}/bin/python3 ${pythonSource} "$@"
+      exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath file} "$@"
     '';
 in
 {
-  xdg.configFile."audio/notification-icons".source = ./notification-icons;
+  xdg.configFile."audio/notification-icons".source = config.lib.file.mkOutOfStoreSymlink (
+    pkgs.liveCheckoutPath ./notification-icons
+  );
 
   home.packages = [
     (mkAudioPythonScriptWithDeps "volume" ./scripts/volume.py [
