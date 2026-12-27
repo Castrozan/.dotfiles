@@ -37,7 +37,8 @@ def wait_until(condition, seconds, failure):
 def is_running(executable):
     return (
         subprocess.run(
-            ["/usr/bin/pgrep", "-f", f"^{executable}"], capture_output=True
+            ["/usr/bin/pgrep", "-f", f"^(/nix/store/[^/]+)?{executable}"],
+            capture_output=True,
         ).returncode
         == 0
     )
@@ -172,9 +173,7 @@ def main():
     requested = parser.parse_args().edition
     if requested == "status":
         running = [
-            name
-            for name, executable in EXECUTABLES.items()
-            if is_running(executable)
+            name for name, executable in EXECUTABLES.items() if is_running(executable)
         ]
         print(f"chosen: {chosen_edition()}, running: {', '.join(running) or 'none'}")
         return
