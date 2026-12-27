@@ -1,4 +1,5 @@
 #include <ApplicationServices/ApplicationServices.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +8,42 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-enum { SPACE_KEY = 49, SPACE_WAS_RELEASED = 3 };
+enum {
+  SPACE_KEY = 49,
+  FIRST_MODIFIER_KEY = 54,
+  LAST_MODIFIER_KEY = 63,
+  KEY_COUNT = 128,
+  SPACE_WAS_RELEASED = 3,
+  POLL_MICROSECONDS = 4000
+};
+
+static const double LONGER_THAN_A_TYPED_SPACE_SECONDS = 0.150;
+
+static bool is_down(CGKeyCode key) {
+  return CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, key);
+}
+
+static bool only_space_is_down(void) {
+  for (CGKeyCode key = 0; key < KEY_COUNT; key++) {
+    bool is_modifier = key >= FIRST_MODIFIER_KEY && key <= LAST_MODIFIER_KEY;
+    if (key != SPACE_KEY && !is_modifier && is_down(key))
+      return false;
+  }
+  return is_down(SPACE_KEY);
+}
+
+static bool space_stays_down(void) {
+  double held = CGEventSourceSecondsSinceLastEventType(
+      kCGEventSourceStateCombinedSessionState, kCGEventKeyDown);
+  CFAbsoluteTime pressed = CFAbsoluteTimeGetCurrent() - held;
+  while (only_space_is_down()) {
+    if (CFAbsoluteTimeGetCurrent() - pressed >=
+        LONGER_THAN_A_TYPED_SPACE_SECONDS)
+      return true;
+    usleep(POLL_MICROSECONDS);
+  }
+  return false;
+}
 
 static int connect_to_blood_hex(void) {
   const char *home = getenv("HOME");
@@ -28,8 +64,7 @@ static int connect_to_blood_hex(void) {
 }
 
 int main(void) {
-  if (!CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState,
-                             SPACE_KEY))
+  if (!space_stays_down())
     return SPACE_WAS_RELEASED;
 
   int connection = connect_to_blood_hex();
