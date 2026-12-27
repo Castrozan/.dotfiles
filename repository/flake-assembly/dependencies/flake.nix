@@ -77,9 +77,6 @@
       flake = false;
     };
 
-    agent-evals.url = "github:Castrozan/agent-evals/a261c5ff642de78923defcd28937c1bb2e914351";
-    agent-evals.inputs.nixpkgs.follows = "nixpkgs";
-
     blood-nix.url = "github:grisetio/blood-nix/999e0a1abf1d38da02fd526a6f5d6033cc507404";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
