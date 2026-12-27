@@ -49,17 +49,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798178390,
-        "narHash": "sha256-oTiRWpFwKp35R8VIcDdRXf4k+VfQrYtRDQfLy67TJYA=",
+        "lastModified": 1798336929,
+        "narHash": "sha256-ideIv8quOp1lOAVHzp5dcHvoGTNDP5vzjgnr8hoyU/M=",
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "dfb229bec26efde6e800880a1dc728114e029fa8",
+        "rev": "9df8d6e28b889e01de587fb66ed1237acc64570a",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "dfb229bec26efde6e800880a1dc728114e029fa8",
+        "rev": "9df8d6e28b889e01de587fb66ed1237acc64570a",
         "type": "github"
       }
     },
@@ -406,32 +406,6 @@
         "type": "github"
       }
     },
-    "commit-provenance": {
-      "inputs": {
-        "home-manager": [
-          "dependencies",
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795842059,
-        "narHash": "sha256-Yb4abke+PYOOiR7ZCqY6JvOdrN2nwY7gaMXKc40ji8s=",
-        "ref": "refs/heads/main",
-        "rev": "0d7a6e0d35b922571597cbaa9d9b718ae040f3cb",
-        "revCount": 1,
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/commit-provenance"
-      },
-      "original": {
-        "rev": "0d7a6e0d35b922571597cbaa9d9b718ae040f3cb",
-        "type": "git",
-        "url": "ssh://git@github.com/Castrozan/commit-provenance"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1794962885,
@@ -501,7 +475,6 @@
         "chrome-devtools-toolkit": "chrome-devtools-toolkit",
         "clawde": "clawde",
         "cockpit-session-bridge": "cockpit-session-bridge",
-        "commit-provenance": "commit-provenance",
         "deploy-rs": "deploy-rs",
         "devenv": "devenv",
         "google-workspace-cli": "google-workspace-cli",
