@@ -25,11 +25,6 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    commit-provenance = {
-      url = "git+ssh://git@github.com/Castrozan/commit-provenance?rev=0d7a6e0d35b922571597cbaa9d9b718ae040f3cb";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
 
     hammerspoon = {
       url = "git+ssh://git@github.com/Castrozan/hammerspoon-config?ref=main&rev=4dad3e5f39289a0c1e8372ce2cbde15ecc7a35be";

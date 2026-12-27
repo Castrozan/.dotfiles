@@ -1,7 +1,6 @@
 {
   config,
   inputs,
-  hostname,
   pkgs,
   ...
 }:
@@ -19,23 +18,12 @@ let
     name = "Castrozan";
     email = "castro.lucas290@gmail.com";
   };
-  guardPersonalHistory = pkgs.writeShellScript "guard-personal-history" ''
-    export PATH="${pkgs.git}/bin:$PATH"
-    export PYTHONPATH="${pkgs.liveCheckoutPath ../../../agent-harness/hooks/runtime/pre-tool-use/prohibited-words-guard}"
-    exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ../../../repository/git-hooks/personal-history}/guard_personal_history.py "$@"
-  '';
   fleetKernel = import ../fleet-kernel/fleet-kernel-package.nix { inherit config inputs pkgs; };
 in
 {
   imports = [
-    inputs.commit-provenance.homeManagerModules.default
     ./github-home-manager.nix
   ];
-
-  programs.commit-provenance = {
-    machineName = hostname;
-    sessionControlPythonPath = ../../../agent-harness/session-control;
-  };
 
   home.packages = [
     pkgs.delta
@@ -43,21 +31,6 @@ in
   ];
 
   xdg.configFile."fleet-kernel/config.json".source = "${fleetKernel}/share/fleet-kernel/config.json";
-
-  home.file = {
-    ".githooks/commit-msg" = {
-      source = pkgs.writeShellScript "commit-msg" ''
-        ${pkgs.bash}/bin/sh ${pkgs.liveCheckoutPath ../../../repository/git-hooks/scope-commit.sh} "$1" || exit 1
-        exec ${guardPersonalHistory} commit-msg "$1"
-      '';
-      executable = true;
-    };
-    ".githooks/post-checkout" = {
-      source = config.lib.file.mkOutOfStoreSymlink (
-        pkgs.liveCheckoutPath ../../../repository/git-hooks/keep-worktree-inside-repository.sh
-      );
-    };
-  };
 
   programs.git = {
     enable = true;
@@ -73,7 +46,6 @@ in
     settings = {
       core = {
         pager = "delta --paging=never --detect-dark-light always";
-        hooksPath = "~/.githooks";
         editor = "${gitMessageEditor}";
       };
       interactive.diffFilter = "delta --color-only --paging=never --detect-dark-light always";
