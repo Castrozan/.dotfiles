@@ -1,5 +1,6 @@
 {
   "hotkey": "custom:cmd+opt+Space",
+  "capture_annotate_hotkey": "custom:cmd+opt+A",
   "model_lang": "auto",
   "history_retention": "7d",
   "sfx_preset": "off",
