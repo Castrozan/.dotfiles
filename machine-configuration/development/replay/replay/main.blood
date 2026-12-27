@@ -58,6 +58,7 @@ priv fn compared(repository: str, surface: Surface, every_input: bool) -> u8 nee
         return DIFFERENT
     }
     if !record_version(repository, surface, versions, account_for_note(result, ""))? {
+        if (accepted_version(repository, surface) ?? "") == versions.accepted { fail CannotReplay { reason: "git did not record ${surface.name} as verified" } }
         std.sys.Stdio.eprintln("another session accepted ${surface.name} meanwhile, replaying against its version")
         return compared(repository, surface, every_input)?
     }
