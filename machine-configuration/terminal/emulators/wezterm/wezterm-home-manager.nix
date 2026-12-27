@@ -27,7 +27,9 @@ in
   home.file.".config/wezterm/wallpaper.png".source =
     ../../../desktop/appearance/theming/wallpapers/artwork/wallpaper.png;
 
-  xdg.configFile."xdg-terminals.list" = lib.mkIf isNixOS { source = ./xdg-terminals.list; };
+  xdg.configFile."xdg-terminals.list" = lib.mkIf isNixOS {
+    source = config.lib.file.mkOutOfStoreSymlink (pkgs.liveCheckoutPath ./xdg-terminals.list);
+  };
 
   programs.wezterm = {
     enable = true;
