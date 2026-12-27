@@ -32,7 +32,7 @@ let
     export FALLBACK_JOB_GUARD=${pkgs.liveCheckoutPath ./scripts/refuse_jobs_outside_main.sh}
     export FALLBACK_RUNNER=${runnerThatKeepsTheSerialNumberPrivate}/bin/run.sh
     export FALLBACK_MACHINE=${hostname}
-    exec ${pkgs.python312}/bin/python3 -u ${./scripts}/${script} "$@"
+    exec ${pkgs.python312}/bin/python3 -u ${pkgs.liveCheckoutPath ./scripts}/${script} "$@"
   '';
   mac-ci-fallback = pkgs.writeShellScriptBin "mac-ci-fallback" (
     runWithFallbackEnvironment "mac_ci_fallback.py"
