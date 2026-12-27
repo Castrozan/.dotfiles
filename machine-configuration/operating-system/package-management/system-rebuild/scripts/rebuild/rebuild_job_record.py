@@ -87,6 +87,16 @@ class RebuildJob:
         recent = dict(list(others.items())[1 - REMEMBERED_ENTRIES :])
         return replace(self, request_by_caller={**recent, caller: request})
 
+    def answered(self, caller: str | None, request: int) -> RebuildJob:
+        return replace(
+            self,
+            request_by_caller={
+                name: number
+                for name, number in self.request_by_caller.items()
+                if name != caller or number > request
+            },
+        )
+
     def covering_every_request(self) -> RebuildJob:
         return replace(
             self,
