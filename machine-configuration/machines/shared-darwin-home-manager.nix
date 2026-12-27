@@ -49,6 +49,7 @@
     ../development/version-control/glab-home-manager.nix
     ../development/issue-tracking/jira-home-manager.nix
     ../development/version-control/lazygit-home-manager.nix
+    ../development/version-control/sap-home-manager.nix
 
     ../operating-system/resource-monitoring/btop-home-manager.nix
     ../operating-system/resource-monitoring/observability/observability-home-manager.nix
