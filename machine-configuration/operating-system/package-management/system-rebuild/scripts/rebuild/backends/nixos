@@ -86,6 +86,7 @@ run_nixos_rebuild() (
 	preparation_directory="$(mktemp -d -t dotfiles-rebuild-prefetch.XXXXXXXX)"
 	# shellcheck disable=SC2064
 	trap "rm -rf -- '${preparation_directory}'" EXIT
+	allow_newer_requests_to_supersede_this_build
 	REBUILD_SOURCE_ROOTS_DIRECTORY="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-source-roots" \
 		"$NIXOS_REBUILD_PREFETCH" "${preparation_directory}/request.json" "$DOTFILES_DIRECTORY" \
 		"$rebuild_action" --flake "$flake_reference" "${lock_flags[@]}" "$@"
@@ -93,6 +94,7 @@ run_nixos_rebuild() (
 		"PATH=${SETUID_WRAPPERS_DIRECTORY}:${PATH}" \
 		"DOTFILES_EXCLUSIVE_RUN_OWNER=${DOTFILES_EXCLUSIVE_RUN_OWNER}" \
 		"REBUILD_MEMORY_RECORDS=${REBUILD_MEMORY_RECORDS:-}" \
+		"REBUILD_PHASE_FILE=${REBUILD_PHASE_FILE}" \
 		"REBUILD_MEASURE_MEMORY=${REBUILD_MEASURE_MEMORY:-0}" \
 		"REBUILD_MEMORY_SYSTEM=${REBUILD_MEMORY_SYSTEM:-}" \
 		NIXPKGS_ALLOW_UNFREE=1 \

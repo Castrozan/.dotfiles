@@ -130,8 +130,12 @@ print_usage() {
 		  log           last lines of its output; --follow streams until it ends
 		  wait          block until your build ends and exit with its status
 		  cancel        stop the running rebuild
-		  --foreground  run in this process and exit with the rebuild status
+		  --foreground  block and exit with the rebuild status
 	USAGE
+}
+
+allow_newer_requests_to_supersede_this_build() {
+	printf building >"$REBUILD_PHASE_FILE"
 }
 
 rebuild_job_control() {
@@ -148,7 +152,14 @@ main() {
 		rebuild_job_control "$@"
 		return
 		;;
-	--foreground) shift ;;
+	--foreground)
+		shift
+		if [ -z "${REBUILD_PHASE_FILE:-}" ]; then
+			rebuild_job_control start "$0" "$@"
+			rebuild_job_control wait
+			return
+		fi
+		;;
 	*)
 		rebuild_job_control start "$0" "$@"
 		return

@@ -8,7 +8,8 @@ current_system_symlink_target_before_switch=""
 current_system_symlink_mtime_before_switch=""
 
 run_privileged() {
-	sudo env "REBUILD_MEMORY_RECORDS=${REBUILD_MEMORY_RECORDS:-}" "$@"
+	sudo env "REBUILD_MEMORY_RECORDS=${REBUILD_MEMORY_RECORDS:-}" \
+		"REBUILD_PHASE_FILE=${REBUILD_PHASE_FILE}" "$@"
 }
 
 read_current_system_symlink_target() {
@@ -96,6 +97,7 @@ backend_switch() {
 	fi
 	echo ":: Rebuilding darwin from ${flake_reference}..."
 	echo ":: Rebuild output is logged to ${REBUILD_SWITCH_LOG_PATH}"
+	allow_newer_requests_to_supersede_this_build
 	run_privileged "$DARWIN_ROLLBACK_SWITCH" \
 		"${flake_reference%#*}#darwinConfigurations.\"${MACHINE_ALIAS}\".config.system.build.deployRsActivatableSystem" \
 		"$@" 2>&1 | tee "$REBUILD_SWITCH_LOG_PATH"

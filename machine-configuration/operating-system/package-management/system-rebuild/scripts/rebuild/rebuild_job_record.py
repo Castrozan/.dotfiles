@@ -9,22 +9,35 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-JOB_RECORD_NAME = "job.json"
+JOB_RECORD_NAME = "current-rebuild.json"
 JOB_LOCK_NAME = "job.lock"
 JOB_LOG_NAME = "rebuild.log"
-REQUESTED_BUILD_NAME = "requested-build.json"
 SUPERVISOR_LOCK_NAME = "supervisor.lock"
 LIVENESS_POLL_SECONDS = 0.5
+REMEMBERED_ENTRIES = 50
+
+
+@dataclass(frozen=True)
+class FinishedBuild:
+    covered_request: int
+    exit_status: int
 
 
 @dataclass(frozen=True)
 class RebuildJob:
-    supervisor_process_id: int
-    started_at_epoch_seconds: float
-    arguments: list[str]
+    supervisor_process_id: int = 0
+    started_at_epoch_seconds: float = 0.0
+    arguments: list[str] = field(default_factory=list)
     exit_status: int | None = None
     finished_at_epoch_seconds: float | None = None
-    build_exit_statuses: list[int] = field(default_factory=list)
+    latest_request: int = 0
+    covered_request: int = 0
+    oldest_unserved_request_at: float = 0.0
+    newer_request_at: float | None = None
+    newer_arguments: list[str] = field(default_factory=list)
+    superseded_builds: int = 0
+    request_by_caller: dict[str, int] = field(default_factory=dict)
+    finished_builds: list[FinishedBuild] = field(default_factory=list)
 
     def is_running(self) -> bool:
         return self.exit_status is None and supervisor_is_alive()
@@ -33,21 +46,94 @@ class RebuildJob:
         finished_at = self.finished_at_epoch_seconds or time.time()
         return int(finished_at - self.started_at_epoch_seconds)
 
-    def is_same_run_as(self, other: RebuildJob) -> bool:
-        return (self.supervisor_process_id, self.started_at_epoch_seconds) == (
-            other.supervisor_process_id,
-            other.started_at_epoch_seconds,
+    def has_newer_request(self) -> bool:
+        return self.newer_request_at is not None
+
+    def started_by(self, supervisor_process_id: int, arguments: list[str]) -> RebuildJob:
+        now = time.time()
+        return replace(
+            self,
+            supervisor_process_id=supervisor_process_id,
+            started_at_epoch_seconds=now,
+            arguments=arguments,
+            exit_status=None,
+            finished_at_epoch_seconds=None,
+            latest_request=self.latest_request + 1,
+            covered_request=self.latest_request + 1,
+            oldest_unserved_request_at=now,
+            newer_request_at=None,
+            newer_arguments=[],
+            superseded_builds=0,
         )
 
-    def with_ended_build(self, exit_status: int) -> RebuildJob:
+    def with_newer_request(self, arguments: list[str]) -> RebuildJob:
         return replace(
-            self, build_exit_statuses=[*self.build_exit_statuses, exit_status]
+            self,
+            latest_request=self.latest_request + 1,
+            newer_request_at=self.newer_request_at or time.time(),
+            newer_arguments=combined_arguments(self.newer_arguments, arguments)
+            if self.has_newer_request()
+            else arguments,
+        )
+
+    def expected_by(self, caller: str | None, request: int) -> RebuildJob:
+        if caller is None:
+            return self
+        others = {
+            name: number
+            for name, number in self.request_by_caller.items()
+            if name != caller
+        }
+        recent = dict(list(others.items())[1 - REMEMBERED_ENTRIES :])
+        return replace(self, request_by_caller={**recent, caller: request})
+
+    def covering_every_request(self) -> RebuildJob:
+        return replace(
+            self,
+            covered_request=self.latest_request,
+            newer_request_at=None,
+            newer_arguments=[],
+        )
+
+    def superseded(self) -> RebuildJob:
+        return replace(
+            self.covering_every_request(),
+            arguments=combined_arguments(self.arguments, self.newer_arguments),
+            superseded_builds=self.superseded_builds + 1,
+        )
+
+    def with_finished_build(self, exit_status: int) -> RebuildJob:
+        finished = FinishedBuild(self.covered_request, exit_status)
+        job = replace(
+            self,
+            finished_builds=[*self.finished_builds[1 - REMEMBERED_ENTRIES :], finished],
+        )
+        if not self.has_newer_request():
+            return job.finished_with(exit_status)
+        return replace(
+            job.covering_every_request(),
+            arguments=self.newer_arguments,
+            oldest_unserved_request_at=self.newer_request_at,
         )
 
     def finished_with(self, exit_status: int) -> RebuildJob:
         return replace(
             self, exit_status=exit_status, finished_at_epoch_seconds=time.time()
         )
+
+    def exit_status_of_request(self, request: int) -> int | None:
+        return next(
+            (
+                build.exit_status
+                for build in self.finished_builds
+                if build.covered_request >= request
+            ),
+            None,
+        )
+
+
+def combined_arguments(first: list[str], second: list[str]) -> list[str]:
+    return first if first == second else []
 
 
 def state_directory() -> Path:
@@ -83,11 +169,13 @@ def job_log_path() -> Path:
 
 def read_job() -> RebuildJob | None:
     try:
-        return RebuildJob(
-            **json.loads((state_directory() / JOB_RECORD_NAME).read_text())
-        )
+        recorded = json.loads((state_directory() / JOB_RECORD_NAME).read_text())
     except FileNotFoundError:
         return None
+    finished_builds = [
+        FinishedBuild(**build) for build in recorded.pop("finished_builds")
+    ]
+    return RebuildJob(**recorded, finished_builds=finished_builds)
 
 
 def write_job(job: RebuildJob) -> None:
@@ -108,27 +196,17 @@ def exclusive_job_record() -> Iterator[None]:
             fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
-def request_another_build(arguments: list[str]) -> None:
-    (state_directory() / REQUESTED_BUILD_NAME).write_text(json.dumps(arguments))
-
-
-def another_build_is_requested() -> bool:
-    return (state_directory() / REQUESTED_BUILD_NAME).exists()
-
-
-def take_requested_build() -> list[str] | None:
-    request_path = state_directory() / REQUESTED_BUILD_NAME
-    try:
-        arguments = json.loads(request_path.read_text())
-    except FileNotFoundError:
-        return None
-    request_path.unlink()
-    return arguments
-
-
 def describe(job: RebuildJob) -> str:
     if job.is_running():
-        return f"running for {job.elapsed_seconds()}s, pid {job.supervisor_process_id}"
+        superseded = (
+            f", {job.superseded_builds} older builds superseded"
+            if job.superseded_builds
+            else ""
+        )
+        return (
+            f"running for {job.elapsed_seconds()}s, "
+            f"pid {job.supervisor_process_id}{superseded}"
+        )
     if job.exit_status is None:
         return "ended without a recorded exit status"
     verdict = "succeeded" if job.exit_status == 0 else "failed"

@@ -1,3 +1,4 @@
+import fcntl
 import os
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from active_system import (
 
 ACTIVATION_SCRIPT_NAME = "deploy-rs-activate"
 UNUSED_CONFIRMATION_TIMEOUT_SECONDS = "0"
+PHASE_VARIABLE = "REBUILD_PHASE_FILE"
 
 
 def is_activatable(generation):
@@ -57,7 +59,17 @@ def switch(command, closure):
     return exit_status
 
 
+def refuse_interruption_from_now_on():
+    if not os.environ.get(PHASE_VARIABLE):
+        return
+    with open(os.environ[PHASE_VARIABLE], "r+") as phase_file:
+        fcntl.flock(phase_file, fcntl.LOCK_EX)
+        phase_file.truncate()
+        phase_file.write("activating")
+
+
 def main():
+    refuse_interruption_from_now_on()
     try:
         action, profile_path, closure = sys.argv[1:4]
         command = activation_command(
