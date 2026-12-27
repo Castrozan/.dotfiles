@@ -83,6 +83,11 @@
     blood-nix.url = "github:grisetio/blood-nix/999e0a1abf1d38da02fd526a6f5d6033cc507404";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
+    sap = {
+      url = "github:Castrozan/sap/1776857af78d2e162b51f81c7a0723f3dfec6c97";
+      flake = false;
+    };
+
     devenv.url = "github:cachix/devenv/v2.2.1";
     hyprland.url = "github:hyprwm/Hyprland/v0.55.2";
     herdr.url = "github:herdrdev/herdr/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
