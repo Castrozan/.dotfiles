@@ -6,7 +6,9 @@
   ...
 }:
 let
-  impastoShellPackage = inputs.impasto.packages.${pkgs.stdenv.hostPlatform.system}.impasto-shell;
+  impastoShellPackage =
+    inputs.impasto.packages.${pkgs.stdenv.hostPlatform.system}.impasto-shell.overrideAttrs
+      { src = inputs.impasto; };
   inherit (impastoShellPackage) quickshellConfigurationName;
 
   firstRunSettings = pkgs.writeText "impasto-first-run-settings.json" (
