@@ -31,6 +31,7 @@ def judgement(kernel: str, environment: dict, line: str) -> dict:
         [kernel, "command", call["cwd"]],
         input=command.encode("utf-8", "replace"),
         capture_output=True,
+        close_fds=False,
         env=environment,
     )
     verdict = VERDICTS.get(completed.returncode, f"exit-{completed.returncode}")
