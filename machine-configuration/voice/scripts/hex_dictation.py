@@ -1,18 +1,19 @@
 import argparse
-import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 CLASSIC_HEX = "/Applications/Hex.app/Contents/MacOS/hex"
-BLOOD_HEX = "/Applications/Blood Hex.app/Contents/MacOS/blood-hex"
 BLOOD_HEX_HOME = Path.home() / ".blood-hex"
 BLOOD_HEX_SOCKET = BLOOD_HEX_HOME / "ctl.sock"
+BLOOD_HEX_HISTORY = BLOOD_HEX_HOME / "history.sqlite"
 HEARD_NO_SPEECH = 4
 LONGEST_TRANSCRIPTION_SECONDS = 70
+USUAL_TRANSCRIPTION_SECONDS = 1.5
 POLL_SECONDS = 0.03
 SAVE_CLIPBOARD = """
 ObjC.import('AppKit');
@@ -53,28 +54,15 @@ def ask_blood_hex(command):
     return text
 
 
-def blood_hex_is_running():
-    try:
-        ask_blood_hex("state")
-    except OSError:
-        return False
-    return True
-
-
 def latest_transcript():
-    environment = {**os.environ, "BLOOD_HEX_HOME": str(BLOOD_HEX_HOME)}
-    history = subprocess.run(
-        [BLOOD_HEX, "api", "history-json"],
-        capture_output=True,
-        text=True,
-        check=True,
-        env=environment,
-    ).stdout
-    return max(
-        json.loads(history)["entries"],
-        key=lambda entry: entry["id"],
-        default={"id": 0, "final_text": ""},
-    )
+    history = sqlite3.connect(f"file:{BLOOD_HEX_HISTORY}?mode=ro", uri=True)
+    try:
+        newest = history.execute(
+            "select id, final_text from transcripts order by id desc limit 1"
+        ).fetchone()
+    finally:
+        history.close()
+    return newest or (0, "")
 
 
 def current_mode():
@@ -84,12 +72,18 @@ def current_mode():
     )
 
 
-def wait_until_transcribed():
-    deadline = time.monotonic() + LONGEST_TRANSCRIPTION_SECONDS
-    while current_mode() != "hidden":
-        if time.monotonic() > deadline:
-            raise RuntimeError("Blood Hex did not finish transcribing")
+def wait_for_transcript_after(previous):
+    stopped = time.monotonic()
+    while time.monotonic() - stopped < LONGEST_TRANSCRIPTION_SECONDS:
+        identifier, text = latest_transcript()
+        if identifier != previous:
+            return text
+        is_overdue = time.monotonic() - stopped > USUAL_TRANSCRIPTION_SECONDS
+        if is_overdue and current_mode() == "hidden":
+            identifier, text = latest_transcript()
+            return text if identifier != previous else ""
         time.sleep(POLL_SECONDS)
+    raise RuntimeError("Blood Hex did not finish transcribing")
 
 
 def run_clipboard_script(script, saved_clipboard=None):
@@ -105,19 +99,15 @@ def run_clipboard_script(script, saved_clipboard=None):
 def stop_and_print():
     if current_mode() == "hidden":
         return HEARD_NO_SPEECH
-    previous = latest_transcript()["id"]
-    clipboard = run_clipboard_script(SAVE_CLIPBOARD)
     ask_blood_hex("set copy_only true")
-    try:
-        ask_blood_hex("stop")
-        wait_until_transcribed()
-        transcript = latest_transcript()
-    finally:
-        ask_blood_hex("set copy_only false")
-        run_clipboard_script(RESTORE_CLIPBOARD, clipboard)
-    if transcript["id"] == previous or not transcript["final_text"].strip():
+    previous, _ = latest_transcript()
+    clipboard = run_clipboard_script(SAVE_CLIPBOARD)
+    ask_blood_hex("stop")
+    text = wait_for_transcript_after(previous)
+    if not text.strip():
         return HEARD_NO_SPEECH
-    print(transcript["final_text"])
+    run_clipboard_script(RESTORE_CLIPBOARD, clipboard)
+    print(text)
     return 0
 
 
