@@ -5,6 +5,7 @@
   ...
 }:
 let
+  liveProgramConfiguration = file: config.lib.file.mkOutOfStoreSymlink (pkgs.liveCheckoutPath file);
   agentResumePackage =
     import ../../workspace-manager/herdr/agent-resume/herdr-agent-resume-package.nix
       {
