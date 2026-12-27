@@ -47,7 +47,7 @@ in
   home.file = {
     ".githooks/commit-msg" = {
       source = pkgs.writeShellScript "commit-msg" ''
-        ${pkgs.bash}/bin/sh ${../../../repository/git-hooks/scope-commit.sh} "$1" || exit 1
+        ${pkgs.bash}/bin/sh ${pkgs.liveCheckoutPath ../../../repository/git-hooks/scope-commit.sh} "$1" || exit 1
         exec ${guardPersonalHistory} commit-msg "$1"
       '';
       executable = true;
