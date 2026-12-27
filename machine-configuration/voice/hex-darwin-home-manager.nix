@@ -21,6 +21,7 @@ in
 {
   home = {
     packages = [
+      (import ./start-while-space-held { inherit pkgs; })
       (pkgs.writeShellScriptBin "hex-dictation" ''
         exec ${pkgs.python312}/bin/python3 -I ${pkgs.liveCheckoutPath ./scripts/hex_dictation.py} "$@"
       '')
