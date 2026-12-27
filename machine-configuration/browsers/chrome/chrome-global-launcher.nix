@@ -27,7 +27,9 @@ let
 
   chromePersonalProfileLauncherPackage = pkgs.writeShellScriptBin "summon-chrome-personal-profile" chromePersonalProfileLauncherScript;
 
-  workModePackage = pkgs.writeShellScriptBin "work-mode" (builtins.readFile ./scripts/work-mode.sh);
+  workModePackage = pkgs.writeShellScriptBin "work-mode" ''
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/work-mode.sh} "$@"
+  '';
 
   requireWorkMode = pkgs.lib.optionalString workModeIsEnabled ''
     ${workModePackage}/bin/work-mode require || exit 1
