@@ -101,6 +101,14 @@ in
     }) onDemandFrontEnds;
   };
 
+  systemd.services = lib.mapAttrs' (
+    name: _:
+    lib.nameValuePair "arr-stack-on-demand-${name}" {
+      requires = lib.mkForce [ "docker.service" ];
+      wants = [ "home-manager-zanoni.service" ];
+    }
+  ) onDemandFrontEnds;
+
   custom.arrStackOnDemandSupervisor.enable = lib.mkForce false;
 
   networking.hosts = lib.optionalAttrs (bindAddress != "127.0.0.1") {
