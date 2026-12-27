@@ -50,7 +50,7 @@
       ];
 
       max-jobs = 3;
-      cores = 1;
+      cores = 2;
 
       download-buffer-size = "524288000";
       http-connections = 50;
