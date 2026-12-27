@@ -26,25 +26,17 @@ let
     "/usr/sbin"
     "/sbin"
   ];
-  runWithFallbackEnvironment = script: ''
+  queued-job-webhook = pkgs.writeShellScript "queued-job-webhook" ''
     export PATH="${lib.makeBinPath [ pkgs.gh ]}:$PATH"
     export FALLBACK_JOB_PATH=${lib.escapeShellArg jobPath}
     export FALLBACK_JOB_GUARD=${pkgs.liveCheckoutPath ./scripts/refuse_jobs_outside_main.sh}
     export FALLBACK_RUNNER=${runnerThatKeepsTheSerialNumberPrivate}/bin/run.sh
     export FALLBACK_MACHINE=${hostname}
-    exec ${pkgs.python312}/bin/python3 -u ${pkgs.liveCheckoutPath ./scripts}/${script} "$@"
+    exec /usr/bin/caffeinate -i ${pkgs.python312}/bin/python3 -u ${pkgs.liveCheckoutPath ./scripts}/queued_job_webhook.py
   '';
-  mac-ci-fallback = pkgs.writeShellScriptBin "mac-ci-fallback" (
-    runWithFallbackEnvironment "mac_ci_fallback.py"
-  );
-  finished-run-webhook = pkgs.writeShellScript "finished-run-webhook" (
-    runWithFallbackEnvironment "finished_run_webhook.py"
-  );
 in
 {
   config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-    home.packages = [ mac-ci-fallback ];
-
     custom.cloudflareTunnelConnector.anyHostnamePathRoute = {
       pathRegex = "^/mac-ci-fallback$";
       localServiceUrl = "http://127.0.0.1:${webhookPort}";
@@ -54,7 +46,7 @@ in
       enable = true;
       config = {
         Label = "com.dotfiles.mac-ci-fallback";
-        ProgramArguments = [ "${finished-run-webhook}" ];
+        ProgramArguments = [ "${queued-job-webhook}" ];
         EnvironmentVariables.FALLBACK_WEBHOOK_SECRET_FILE = webhookSecret;
         inetdCompatibility.Wait = false;
         Sockets.Listeners = {
