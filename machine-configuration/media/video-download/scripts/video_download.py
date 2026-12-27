@@ -41,7 +41,7 @@ def without_videos(arguments, videos):
             skip_batch_path = False
         elif argument in BATCH_FLAGS:
             skip_batch_path = True
-        elif not names_batch_file(argument) and argument not in videos:
+        elif not names_batch_file(argument) and argument not in ("--", *videos):
             kept.append(argument)
     return kept
 

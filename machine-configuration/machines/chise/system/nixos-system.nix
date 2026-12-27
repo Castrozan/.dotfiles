@@ -22,6 +22,7 @@ in
     ../../../gaming/steam/steam-nixos.nix
     ./media/stremio.nix
     ../../../media/on-demand-activation/on-demand-activation-nixos.nix
+    ../../../media/video-download/video-download-system.nix
     ../../../security/secrets/agenix-nixos.nix
     ../../../operating-system/package-management/system-rebuild/nixos-rebuild-guard-nixos.nix
     ../../../operating-system/resource-monitoring/observability/observability-execution-nixos.nix

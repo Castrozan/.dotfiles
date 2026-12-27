@@ -11,6 +11,7 @@
     ../desktop/applications/grok-bot/grok-bot-nix-darwin.nix
     ../voice/hex-nix-darwin.nix
     ../media/avatar/avatar-call-devices-nix-darwin.nix
+    ../media/video-download/video-download-system.nix
     ../operating-system/package-management/homebrew-undeclared-package-cleanup-nix-darwin.nix
     ../operating-system/storage-maintenance/nix-store/free-space-garbage-collection-nix-darwin.nix
     ../security/certificate-trust/apple-certificate-bundle-distrust-nix-darwin.nix
