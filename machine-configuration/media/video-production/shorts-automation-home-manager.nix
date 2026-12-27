@@ -54,6 +54,8 @@ let
     export CARGO_TARGET_DIR=${config.home.homeDirectory}/clawde/shorts/native-kit/target
     export LIBCLANG_PATH=${libclang.lib}/lib
     export BINDGEN_EXTRA_CLANG_ARGS="-isystem ${pkgs.glibc.dev}/include -isystem ${libclang.lib}/lib/clang/${lib.versions.major libclang.version}/include"
+    export LIBRARY_PATH=${graphicsLibraries}
+    export LD_LIBRARY_PATH=${graphicsLibraries}:/run/opengl-driver/lib
   '';
   production = pkgs.writeShellScriptBin "shorts-production" ''
     ${nativeBuildEnvironment}
