@@ -23,11 +23,11 @@ let
     "/usr/bin"
     "/bin"
   ];
-  serverRunning = "${herdrClientTools.package}/bin/herdr session list --json 2>/dev/null | ${pkgs.jq}/bin/jq -e -f ${./scripts/default-server-running.jq} >/dev/null";
+  serverRunning = "${herdrClientTools.package}/bin/herdr session list --json 2>/dev/null | ${pkgs.jq}/bin/jq -e -f ${pkgs.liveCheckoutPath ./scripts/default-server-running.jq} >/dev/null";
   herdrServer = pkgs.writeShellApplication {
     name = "herdr-server";
     text = ''
-      ${pkgs.python3}/bin/python3 ${./scripts/wait-for-herdr-server-sockets.py} ${lib.escapeShellArg "${config.xdg.configHome}/herdr"}
+      ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/wait-for-herdr-server-sockets.py} ${lib.escapeShellArg "${config.xdg.configHome}/herdr"}
       ${herdrClientTools.selector}/bin/select-herdr-client retain-installed ${herdrPackage}/bin/herdr
       exec ${herdrPackage}/bin/herdr server
     '';
