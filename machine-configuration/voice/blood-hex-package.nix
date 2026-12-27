@@ -5,14 +5,14 @@ let
 in
 pkgs.runCommand "blood-hex-${version}"
   {
-    nativeBuildInputs = [ pkgs.undmg ];
+    nativeBuildInputs = [ pkgs._7zz ];
     src = pkgs.fetchurl {
       url = "https://anoma.ly/release/hex/files/${sha256}/Hex.dmg";
       inherit sha256;
     };
   }
   ''
-    undmg "$src"
+    7zz x -snld "$src"
     mkdir -p "$out/Applications"
     cp -R Hex.app "$out/Applications/Blood Hex.app"
   ''
