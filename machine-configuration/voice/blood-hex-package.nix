@@ -1,7 +1,7 @@
 { pkgs }:
 let
-  version = "4.0.0-beta.5";
-  sha256 = "1727351b5d789d4cb14dab3d6f9961b6ec3435ffe73f5eae2b0ded538500f1c6";
+  version = "4.0.0-beta.6";
+  sha256 = "dee5045a32b963a0c820477c970feae0dc41e990e5e0767884f58d519d9148a9";
 in
 pkgs.runCommand "blood-hex-${version}"
   {
