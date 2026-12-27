@@ -5,7 +5,7 @@ in
 {
   launchd.daemons.dotfiles-interactive-priority.serviceConfig = {
     ProgramArguments = [
-      "${pkgs.python3}/bin/python3"
+      "${pkgs.python312}/bin/python3"
       "${./scripts/interactive-priority}/serve_one_command.py"
     ];
     ProcessType = "Interactive";

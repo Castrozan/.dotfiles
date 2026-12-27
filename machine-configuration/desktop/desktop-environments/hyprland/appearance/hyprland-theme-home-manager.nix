@@ -62,7 +62,7 @@ in
         )
       }
 
-      ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ../scripts/theme/repair_wallpaper_links.py}
+      ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ../scripts/theme/repair_wallpaper_links.py}
     '';
   };
 }

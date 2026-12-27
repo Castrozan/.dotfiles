@@ -9,7 +9,7 @@ let
   primaryUser = lib.escapeShellArg config.system.primaryUser;
   asPrimaryUser = ''launchctl asuser "$(id -u -- ${primaryUser})" sudo --user=${primaryUser} --'';
   homebrewPrefix = config.homebrew.prefix;
-  runAtInteractivePriority = "${pkgs.python3}/bin/python3 ${./scripts/interactive-priority}/run_at_interactive_priority.py";
+  runAtInteractivePriority = "${pkgs.python312}/bin/python3 ${./scripts/interactive-priority}/run_at_interactive_priority.py";
   startOfHomeManagerActivation = ''launchctl asuser "$(id -u ${primaryUser})" sudo -u ${primaryUser} --set-home'';
 
   runOnlyWhenChanged =

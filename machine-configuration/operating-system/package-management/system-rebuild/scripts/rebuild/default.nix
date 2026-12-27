@@ -38,13 +38,13 @@ pkgs.runCommand "rebuild" { } ''
   substituteInPlace $out/bin/rebuild \
     --replace-fail '@machineAlias@' '${hostname}' \
     --replace-fail '@exclusiveRunLockHelper@' '${exclusiveRunLock}/libexec/exclusive-run-lock/exclusive-run-lock.sh' \
-    --replace-fail '@exclusiveRunScopePython@' '${pkgs.python3}/bin/python3' \
+    --replace-fail '@exclusiveRunScopePython@' '${pkgs.python312}/bin/python3' \
     --replace-fail '@nixosRebuildPrefetch@' '${stagedRebuild.prefetch}' \
     --replace-fail '@nixosStagedRebuild@' '${stagedRebuild.rebuild}' \
     --replace-fail '@darwinRollbackSwitch@' '${darwinRollbackSwitch}' \
     --replace-fail '@memoryReporter@' '${memoryReporter}' \
     --replace-fail '@memorySystem@' '${pkgs.stdenv.hostPlatform.system}' \
-    --replace-fail '@jobPython@' '${pkgs.python3}/bin/python3' \
+    --replace-fail '@jobPython@' '${pkgs.python312}/bin/python3' \
     --replace-fail '@jobControl@' "$out/libexec/rebuild/rebuild_job.py" \
     --replace-fail '@backendsDirectory@' "$out/libexec/rebuild/backends"
 

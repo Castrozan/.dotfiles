@@ -13,7 +13,7 @@ in
   collectionCommand =
     { stateFile, homeRoot }:
     [
-      "${pkgs.python3}/bin/python3"
+      "${pkgs.python312}/bin/python3"
       "${./scripts/free_space_garbage_collection.py}"
       "--minimum-free-bytes"
       (toString minimumFreeBytes)

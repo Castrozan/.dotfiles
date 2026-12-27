@@ -10,8 +10,8 @@ let
 in
 pkgs.writeShellScript "guarded-darwin-rollback-switch" ''
   export PATH=${pkgs.nix}/bin:"$PATH"
-  export PARALLEL_EVALUATOR="${pkgs.python3}/bin/python3 ${./scripts/nixos-staged-rebuild/parallel_evaluator.py}"
-  export RUN_AT_INTERACTIVE_PRIORITY="${pkgs.python3}/bin/python3 ${./scripts/interactive-priority}/run_at_interactive_priority.py"
+  export PARALLEL_EVALUATOR="${pkgs.python312}/bin/python3 ${./scripts/nixos-staged-rebuild/parallel_evaluator.py}"
+  export RUN_AT_INTERACTIVE_PRIORITY="${pkgs.python312}/bin/python3 ${./scripts/interactive-priority}/run_at_interactive_priority.py"
   export ROLLBACK_ACTIVATION=${rollbackActivation}
   export REBUILD_MEMORY_REPORTER=${import ./memory-metrics-package.nix { inherit pkgs; }}
   export RUN_WITH_LOCAL_SUBMODULES=${import ./local-submodule-fetch-package.nix { inherit pkgs; }}
