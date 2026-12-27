@@ -21,10 +21,11 @@ priv struct Arguments {
     tools: Vec<str>
     part: str
     every_input: bool
+    reader: str
 }
 
 priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
-    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false }
+    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false, reader: "" }
     let index: u64 = 0
     while index < given.len() {
         let word = given[index]
@@ -36,6 +37,7 @@ priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
             "--at" => { parsed.at = value }
             "--tools" => { parsed.tools = value.split(",") }
             "--part" => { parsed.part = value }
+            "--reader" => { parsed.reader = value }
             _ => fail CannotReplay { reason: "$word is not an option\n$USAGE" },
         }
         index += 2
@@ -43,7 +45,7 @@ priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
     parsed
 }
 
-priv fn compared(repository: str, surface: Surface, every_input: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+priv fn compared(repository: str, surface: Surface, every_input: bool, reader: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let after = git(repository, ["rev-parse", "HEAD"])?
     let .Some(accepted) = accepted_version(repository, surface) else {
         std.sys.Stdio.write_out("${surface.name} has no accepted version on this machine. If this commit behaves as it should, run\n  replay accept ${surface.name} --at ${short(after)} --because 'first accepted version'\n")?
@@ -56,13 +58,13 @@ priv fn compared(repository: str, surface: Surface, every_input: bool) -> u8 nee
     }
     let result = replay(Request { repository: repository.clone(), surface: surface.clone(), versions: versions.clone(), every_input })?
     if !result.groups.is_empty() {
-        std.sys.Stdio.write_out(difference_report(surface, versions, result, commits_between(repository, surface, versions)))?
+        std.sys.Stdio.write_out(difference_report(surface, versions, result, commits_between(repository, surface, versions), reader))?
         return DIFFERENT
     }
     if !record_version(repository, surface, versions, account_for_note(result, ""))? {
         if (accepted_version(repository, surface) ?? "") == versions.accepted { fail CannotReplay { reason: "git did not record ${surface.name} as verified" } }
         std.sys.Stdio.eprintln("another session accepted ${surface.name} meanwhile, replaying against its version")
-        return compared(repository, surface, every_input)?
+        return compared(repository, surface, every_input, reader)?
     }
     std.sys.Stdio.write_out(identical_report(surface, versions, result))?
     SAME
@@ -107,7 +109,7 @@ let filter = ToolFilter { names: given.tools.clone() }
     let outcome = SAME
     for surface in surfaces {
         if !given.words.is_empty() && !given.words.contains(surface.name) { continue }
-        outcome = std.num.max(outcome, compared(repository, surface, given.every_input)?)
+        outcome = std.num.max(outcome, compared(repository, surface, given.every_input, given.reader)?)
     }
     for name in given.words { let _ = surface_named(surfaces, name)? }
     outcome

@@ -27,11 +27,17 @@ priv fn shown_input(line: str) -> str {
     } catch { std.json.Bad { .. } => shortened(line, EXAMPLE_LENGTH) }
 }
 
-priv fn change_shown(group: Group) -> str {
+priv fn is_from(line: str, harness: str) -> bool {
+    if harness.is_empty() { return false }
+    try { std.json.Cursor.new(line).str_or("harness", "")? == harness } catch { std.json.Bad { .. } => false }
+}
+
+priv fn change_shown(group: Group, quotes_words: bool, quotes_account: bool) -> str {
     if group.before != group.after || group.was == group.is_now {
-        let account = if group.account.is_empty() { "" } else { ", \"${shortened(group.account, CHANGE_LENGTH)}\"" }
+        let account = if group.account.is_empty() || !quotes_account { "" } else { ", \"${shortened(group.account, CHANGE_LENGTH)}\"" }
         return "${group.part}: ${group.before} -> ${group.after}$account"
     }
+    if !quotes_words { return "${group.part}: still ${group.before}, in other words" }
     "${group.part}: still ${group.before}, but \"${shortened(group.was, CHANGE_LENGTH)}\" became \"${shortened(group.is_now, CHANGE_LENGTH)}\""
 }
 
@@ -46,14 +52,18 @@ pub fn identical_report(surface: Surface, versions: Versions, result: Replay) ->
     "${surface.name}: no difference between ${short(versions.before)} and ${short(versions.after)} (${measured(result)}).\n"
 }
 
-pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str) -> str requires !result.groups.is_empty() {
+pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str, reader: str) -> str requires !result.groups.is_empty() {
     let report = "${surface.name} behaves differently at ${short(versions.after)} than at ${short(versions.before)}, the last accepted version (${measured(result)}).\n"
     for index in 0..std.num.min(LISTED_GROUPS, result.groups.len()) {
         let group = result.groups[index]
-        report.push("\n${index + 1}. ${change_shown(group)} (${inputs_counted(group.inputs.len())})\n")
-        for place in 0..std.num.min(EXAMPLES_PER_GROUP, group.inputs.len()) {
-            report.push("   ${shown_input(result.inputs[group.inputs[place]])}\n")
+        let quotable: Vec<u64> = []
+        for input in group.inputs { if is_from(result.inputs[input], reader) { quotable.push(input) } }
+        let quotes_account = is_from(result.inputs[group.inputs[0]], reader)
+        report.push("\n${index + 1}. ${change_shown(group, !quotable.is_empty(), quotes_account)} (${inputs_counted(group.inputs.len())})\n")
+        for place in 0..std.num.min(EXAMPLES_PER_GROUP, quotable.len()) {
+            report.push("   ${shown_input(result.inputs[quotable[place]])}\n")
         }
+        if quotable.is_empty() { report.push("   not quoted: these calls came from another agent\n") }
     }
     if result.groups.len() > LISTED_GROUPS { report.push("\nand ${result.groups.len() - LISTED_GROUPS} more groups\n") }
     report.push("\nCommits between the two versions:\n")
