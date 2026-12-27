@@ -23,7 +23,7 @@ let
         pkgs.gh
       ]
     }:$PATH"
-    exec ${exporterPython}/bin/python3 ${./scripts/refresh_gitlab_contribution_heatmap.py} \
+    exec ${exporterPython}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/refresh_gitlab_contribution_heatmap.py} \
       --gitlab-url ${lib.escapeShellArg "https://${config.glab.gitlabHost}"} \
       --gitlab-token-file ${lib.escapeShellArg "${config.home.homeDirectory}/.secrets/glab-token"} \
       --checkout ${lib.escapeShellArg "${stateDirectory}/exporter"} \
