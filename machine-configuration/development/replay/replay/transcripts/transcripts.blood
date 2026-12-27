@@ -1,5 +1,6 @@
 namespace replay
 
+priv const COLLECTION_TIMEOUT_NANOSECONDS: u64 = 600000000000
 priv const FLUSH_BYTES: u64 = 1048576
 
 priv struct CallWriter {
@@ -17,9 +18,9 @@ priv fn CallWriter.flush(mut writer: CallWriter, above: u64) needs { std.sys.Std
     writer.waiting.clear()
 }
 
-priv fn write_claude_calls(directory: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn write_claude_calls(directory: str, part: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let contents = std.bytes.Bytes.new()
-    for path in record_files_under(directory)? {
+    for path in record_files_of_part(directory, part)? {
         for_each_marked_line(path, CLAUDE_CALL_MARK, mut contents, { line =>
             for call in calls_in_claude_line(line) ?? [] { writer.add(call) }
         })?
@@ -27,9 +28,9 @@ priv fn write_claude_calls(directory: str, mut writer: CallWriter) needs { std.s
     }
 }
 
-priv fn write_codex_calls(directory: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn write_codex_calls(directory: str, part: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let contents = std.bytes.Bytes.new()
-    for path in record_files_under(directory)? {
+    for path in record_files_of_part(directory, part)? {
         let working_directory = ""
         for_each_marked_line(path, CODEX_DIRECTORY_MARK, mut contents, { line =>
             if working_directory.is_empty() { working_directory = directory_in_codex_line(line) ?? "" }
@@ -41,11 +42,35 @@ priv fn write_codex_calls(directory: str, mut writer: CallWriter) needs { std.sy
     }
 }
 
-pub fn write_transcripts(filter: ToolFilter) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+pub fn write_part(filter: ToolFilter, part: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let home = std.sys.Env.var("HOME") ?? ""
     let writer = CallWriter { filter: ToolFilter { names: filter.names.clone() }, waiting: std.bytes.Bytes.new() }
-    write_claude_calls("$home/.claude/projects", mut writer)?
-    write_codex_calls("${std.sys.Env.var("CODEX_HOME") ?? "$home/.codex"}/sessions", mut writer)?
-    for call in calls_in_opencode("${std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"}/opencode/opencode.db")? { writer.add(call) }
+    write_claude_calls("$home/.claude/projects", part, mut writer)?
+    write_codex_calls("${std.sys.Env.var("CODEX_HOME") ?? "$home/.codex"}/sessions", part, mut writer)?
+    if part == "0" {
+        for call in calls_in_opencode("${std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"}/opencode/opencode.db")? { writer.add(call) }
+    }
     writer.flush(0)?
+}
+
+pub fn write_transcripts(filter: ToolFilter) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let directory = run_in(".", ["mktemp", "-d"], COLLECTION_TIMEOUT_NANOSECONDS)?.stdout.trim().clone()
+    defer { std.sys.Fs.remove_tree(directory) ?? {} }
+    let commands: Vec<std.sys.Command> = []
+    for part in 0..PARTS {
+        let words: Vec<str> = ["sh", "-c", r#"exec "$@" >"$0""#, "$directory/$part", std.sys.Process.self_path()?, "transcripts", "--part", "$part"]
+        if !filter.names.is_empty() { words.push("--tools"); words.push(std.text.join(filter.names, ",")) }
+        let command = command_from(words, ".")
+        std.sys.timeout(mut command, COLLECTION_TIMEOUT_NANOSECONDS)
+        commands.push(command)
+    }
+    for output in std.sys.run_batch(commands, PARTS)? {
+        if !succeeded(output) { fail CannotReplay { reason: "some records were not read: ${output.stderr.trim()}" } }
+    }
+    let contents = std.bytes.Bytes.new()
+    for part in 0..PARTS {
+        contents.clear()
+        let _ = std.sys.Fs.read_into("$directory/$part", mut contents)?
+        std.sys.Stdio.write_out(contents)?
+    }
 }

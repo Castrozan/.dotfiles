@@ -19,11 +19,12 @@ priv struct Arguments {
     because: str
     at: str
     tools: Vec<str>
+    part: str
     every_input: bool
 }
 
 priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
-    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], every_input: false }
+    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false }
     let index: u64 = 0
     while index < given.len() {
         let word = given[index]
@@ -34,6 +35,7 @@ priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
             "--because" => { parsed.because = value.trim().clone() }
             "--at" => { parsed.at = value }
             "--tools" => { parsed.tools = value.split(",") }
+            "--part" => { parsed.part = value }
             _ => fail CannotReplay { reason: "$word is not an option\n$USAGE" },
         }
         index += 2
@@ -95,7 +97,8 @@ priv fn accept(repository: str, surface: Surface, given: Arguments) -> u8 needs 
 
 priv fn run(given: Arguments) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     if given.words.len() == 1 && given.words[0] == "transcripts" {
-        write_transcripts(ToolFilter { names: given.tools.clone() })?
+let filter = ToolFilter { names: given.tools.clone() }
+        if given.part.is_empty() { write_transcripts(filter)? } else { write_part(filter, given.part)? }
         return SAME
     }
     let repository = git(".", ["rev-parse", "--show-toplevel"])?
