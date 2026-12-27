@@ -18,11 +18,17 @@ system_derivation="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORT
 	"$RUN_WITH_LOCAL_SUBMODULES" "$ACTIVATABLE_SYSTEM_INSTALLABLE" \
 	"${parallel_evaluator[@]}" --extra-experimental-features "nix-command flakes" eval \
 	--raw "$@" -- "${ACTIVATABLE_SYSTEM_INSTALLABLE}.drvPath")"
-"${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run cache_lookup "$LOOK_UP_MISSING_OUTPUTS" "$system_derivation"
+cache_verdict="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run cache_lookup \
+	"$LOOK_UP_MISSING_OUTPUTS" "$system_derivation")"
+cache_query_options=()
+if [ "$cache_verdict" = "nothing-to-download" ]; then
+	cache_query_options=(--option substitute false)
+fi
 activatable_system="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run realization \
 	"$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
 	nix --extra-experimental-features "nix-command flakes" build \
-	--max-jobs "$PARALLEL_SMALL_DERIVATION_BUILDS" --no-link --print-out-paths "$@" -- "${system_derivation}^*")"
+	--max-jobs "$PARALLEL_SMALL_DERIVATION_BUILDS" --no-link --print-out-paths \
+		"${cache_query_options[@]}" "$@" -- "${system_derivation}^*")"
 
 exec "$REBUILD_MEMORY_REPORTER" run activation \
 	"$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"
