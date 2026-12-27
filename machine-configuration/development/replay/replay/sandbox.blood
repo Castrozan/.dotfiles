@@ -20,13 +20,7 @@ def write():
 def connect():
     socket.socket(socket.AF_INET, socket.SOCK_DGRAM).connect(("192.0.2.1", 9))
 def reach_a_socket():
-    for path in sys.argv[2:]:
-        try:
-            socket.socket(socket.AF_UNIX).connect(path)
-        except OSError:
-            continue
-        return
-    raise OSError
+    socket.socket(socket.AF_UNIX).connect(sys.argv[2])
 print(attempt("write", write) + ", " + attempt("network", connect) + ", " + attempt("sockets", reach_a_socket))
 """
 
@@ -35,31 +29,35 @@ priv fn macos_wrapper(scratch: str) -> Vec<str> {
     ["/usr/bin/sandbox-exec", "-p", profile]
 }
 
-priv const PRIVATE_DIRECTORIES: Vec<str> = ["/run/user", "/tmp"]
+priv const REFUSE_LOCAL_SOCKETS_PROGRAM: str = """
+import platform, struct, sys
+LOAD, EQUAL, AT_LEAST, RETURN = 0x20, 0x15, 0x35, 0x06
+ARCHITECTURE, SOCKET_CALL = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}[platform.machine()]
+instructions = [
+    (LOAD, 0, 0, 4),
+    (EQUAL, 0, 5, ARCHITECTURE),
+    (LOAD, 0, 0, 0),
+    (AT_LEAST, 3, 0, 0x40000000),
+    (EQUAL, 0, 3, SOCKET_CALL),
+    (LOAD, 0, 0, 16),
+    (EQUAL, 0, 1, 1),
+    (RETURN, 0, 0, 0x00050001),
+    (RETURN, 0, 0, 0x7FFF0000),
+]
+with open(sys.argv[1], "wb") as refusal:
+    for instruction in instructions:
+        refusal.write(struct.pack("<HBBI", *instruction))
+"""
 
-priv fn is_in_private_directory(path: str) -> bool {
-    for directory in PRIVATE_DIRECTORIES { if path.starts_with("$directory/") { return true } }
-    false
-}
-
-priv fn listening_sockets() -> Vec<str> needs { std.sys.Fs } {
-    let sockets: Set<str> = Set.new()
-    for line in (std.sys.Fs.read_text("/proc/net/unix") ?? "").lines() {
-        let start = line.find(" /") ?? line.len()
-        if start == line.len() { continue }
-        let listed = "${line[start + 1..]}"
-        let path = std.sys.Fs.resolve(listed) ?? ""
-        if !path.is_empty() && !is_in_private_directory(path) { sockets.insert(path) }
-    }
-    sockets.items()
-}
-
-priv fn linux_wrapper(scratch: str, sockets: Vec<str>) -> Vec<str> {
-    let wrapper: Vec<str> = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
-    for directory in PRIVATE_DIRECTORIES { wrapper.push("--tmpfs"); wrapper.push(directory.clone()) }
-    for path in sockets { wrapper.push("--ro-bind"); wrapper.push("/dev/null"); wrapper.push(path.clone()) }
-    for word in ["--bind", scratch.clone(), scratch.clone(), "--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--"] { wrapper.push(word.clone()) }
-    wrapper
+priv fn linux_wrapper(scratch: str) -> Vec<str> needs { std.sys.Process } fails { CannotReplay } {
+    let refusal = "$scratch/refuse-local-sockets"
+    let written = run_in(scratch, ["python3", "-I", "-c", REFUSE_LOCAL_SOCKETS_PROGRAM.clone(), refusal.clone()], PROOF_TIMEOUT_NANOSECONDS)?
+    if !succeeded(written) { fail CannotReplay { reason: "the sandbox was not prepared: ${written.stderr.trim()}" } }
+    [
+        "sh", "-c", r#"exec bwrap --seccomp 9 "$@" 9<"$0""#, refusal,
+        "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run/user", "--tmpfs", "/tmp",
+        "--bind", scratch.clone(), scratch.clone(), "--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--",
+    ]
 }
 
 pub fn Sandbox.wrap(sandbox: Sandbox, words: Vec<str>) -> Vec<str> requires !words.is_empty() ensures { wrapped => wrapped.len() > words.len() } {
@@ -69,24 +67,19 @@ pub fn Sandbox.wrap(sandbox: Sandbox, words: Vec<str>) -> Vec<str> requires !wor
     wrapped
 }
 
-priv const MACOS_NAME_RESOLVER_SOCKET: str = "/var/run/mDNSResponder"
+priv const NIX_DAEMON_SOCKET: str = "/nix/var/nix/daemon-socket/socket"
 
-pub fn proof(sandbox: Sandbox, outside: str, sockets: Vec<str>) -> str needs { std.sys.Process } fails { CannotReplay } {
-    let words: Vec<str> = ["python3", "-I", "-c", PROOF_PROGRAM.clone(), outside.clone()]
-    for path in sockets { words.push(path.clone()) }
-    let output = run_in(sandbox.scratch, sandbox.wrap(words), PROOF_TIMEOUT_NANOSECONDS)?
+pub fn proof(sandbox: Sandbox, outside: str) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let output = run_in(sandbox.scratch, sandbox.wrap(["python3", "-I", "-c", PROOF_PROGRAM.clone(), outside.clone(), NIX_DAEMON_SOCKET.clone()]), PROOF_TIMEOUT_NANOSECONDS)?
     if !succeeded(output) { fail CannotReplay { reason: "the sandbox did not start: ${output.stderr.trim()}" } }
     output.stdout.trim().clone()
 }
 
 pub fn proven_sandbox(scratch: str) -> Sandbox needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
     std.sys.Fs.make_dir_all("$scratch/tmp")?
-    let on_linux = std.os.target() is .Linux
-    let sockets: Vec<str> = [MACOS_NAME_RESOLVER_SOCKET.clone()]
-    if on_linux { sockets = listening_sockets() }
-    let wrapper = if on_linux { linux_wrapper(scratch, sockets) } else { macos_wrapper(scratch) }
+    let wrapper = if std.os.target() is .Linux { linux_wrapper(scratch)? } else { macos_wrapper(scratch) }
     let sandbox = Sandbox { scratch: scratch.clone(), wrapper }
-    let answer = proof(sandbox, "$scratch.escaped", sockets)?
+    let answer = proof(sandbox, "$scratch.escaped")?
     if answer != ALL_DENIED { fail CannotReplay { reason: "the sandbox does not hold ($answer), so no input was run" } }
     sandbox
 }
