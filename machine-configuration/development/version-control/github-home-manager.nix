@@ -23,7 +23,7 @@ in
     ];
     before = [ ];
     data = ''
-      ${githubAuthenticationPython}/bin/python3 ${./scripts/deploy_github_authentication.py} ${pkgs.gh}/bin/gh ${lib.escapeShellArg githubTokenFile} ${lib.escapeShellArg githubCredentialFile}
+      ${githubAuthenticationPython}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/deploy_github_authentication.py} ${pkgs.gh}/bin/gh ${lib.escapeShellArg githubTokenFile} ${lib.escapeShellArg githubCredentialFile}
     '';
   };
 }
