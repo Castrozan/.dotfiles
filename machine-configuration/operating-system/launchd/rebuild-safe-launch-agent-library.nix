@@ -20,7 +20,9 @@ let
   restartLaunchAgentOnNewPackage = pkgs.writeShellApplication {
     name = "restart-launch-agent-on-new-package";
     runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ./scripts/restart-launch-agent-on-new-package.sh;
+    text = ''
+      exec ${pkgs.bash}/bin/bash -euo pipefail ${pkgs.liveCheckoutPath ./scripts/restart-launch-agent-on-new-package.sh} "$@"
+    '';
   };
 in
 {
