@@ -1,0 +1,63 @@
+namespace replay
+
+priv const QUERY_TIMEOUT_NANOSECONDS: u64 = 120000000000
+priv const OPENCODE_CALLS: str = """
+select json_object('tool', json_extract(part.value, '$$.name'), 'input', json_extract(part.value, '$$.state.input'), 'directory', session_v2.directory)
+from session_message join session_v2 on session_v2.id = session_message.session_id, json_each(session_message.data, '$$.content') part
+where session_message.type = 'assistant' and json_extract(part.value, '$$.type') = 'tool' and json_type(part.value, '$$.state.input') = 'object'
+"""
+
+priv fn canonical_tool(name: str) -> str {
+    match name {
+        "bash" | "shell" => "Bash",
+        "write" => "Write",
+        "webfetch" => "WebFetch",
+        "skill" => "Skill",
+        "subagent" | "task" => "Agent",
+        "patch" => "apply_patch",
+        _ => name.clone(),
+    }
+}
+
+priv fn canonical_field(tool: str, field: str) -> str {
+    match field {
+        "filePath" => "file_path",
+        "path" => if tool == "edit" || tool == "Write" { "file_path" } else { "path" },
+        "oldString" => "old_string",
+        "newString" => "new_string",
+        "replaceAll" => "replace_all",
+        _ => field.clone(),
+    }
+}
+
+priv fn canonical_input(tool: str, mut input: std.json.Cursor) -> str fails { std.json.Bad } {
+    if tool == "apply_patch" {
+        if input.opt_str("patchText")? is .Some(patch) { return std.json.encode(patch) }
+    }
+    let fields: Vec<str> = []
+    while input.next_field()? is .Some(field) {
+        let name = canonical_field(tool, std.json.key_str(field.key_raw)?)
+        fields.push("${std.json.encode(name)}:${std.text.from_utf8_lossy(field.value.raw()?)}")
+    }
+    "{${std.text.join(fields, ",")}}"
+}
+
+priv fn call_in_opencode_row(row: str) -> Option<ToolCall> {
+    try {
+        let call = std.json.Cursor.new(row)
+        let tool = canonical_tool(call.str_or("tool", "")?)
+        let .Some(input) = call.opt_field("input")? else { return .None }
+        .Some(ToolCall { harness: "opencode", tool: tool.clone(), input: canonical_input(tool, mut input)?, directory: call.str_or("directory", "")? })
+    } catch { std.json.Bad { .. } => .None }
+}
+
+pub fn calls_in_opencode(database: str) -> Vec<ToolCall> needs { std.sys.Fs, std.sys.Process } fails { CannotReplay } {
+    if !(std.sys.Fs.exists(database) ?? false) { return [] }
+    let output = run_in("/", ["sqlite3", "-readonly", database.clone(), OPENCODE_CALLS], QUERY_TIMEOUT_NANOSECONDS)?
+    if !succeeded(output) { fail CannotReplay { reason: "cannot read OpenCode's calls: ${output.stderr.trim()}" } }
+    let calls: Vec<ToolCall> = []
+    for row in output.stdout.lines() {
+        if call_in_opencode_row(row) is .Some(call) { calls.push(call) }
+    }
+    calls
+}

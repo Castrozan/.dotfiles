@@ -1,0 +1,23 @@
+namespace replay
+
+priv const CLAUDE_CALL_MARK: str = "\"type\":\"tool_use\""
+
+pub fn calls_in_claude_line(line: [u8]) -> Vec<ToolCall> fails { std.json.Bad } {
+    let calls: Vec<ToolCall> = []
+    let row = std.json.Cursor.new(line)
+    let .Some(message) = row.opt_field("message")? else { return calls }
+    let directory = row.str_or("cwd", "")?
+    let .Some(content) = message.opt_field("content")? else { return calls }
+    if content.kind()? != .Array { return calls }
+    while content.next_elem()? is .Some(part) {
+        if part.kind()? != .Object || part.str_or("type", "")? != "tool_use" { continue }
+        let .Some(input) = part.opt_field("input")? else { continue }
+        calls.push(ToolCall {
+            harness: "claude",
+            tool: part.str_or("name", "")?,
+            input: std.text.from_utf8_lossy(input.raw()?),
+            directory: directory.clone(),
+        })
+    }
+    calls
+}

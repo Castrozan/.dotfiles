@@ -1,0 +1,121 @@
+namespace replay
+
+priv const USAGE: str = """
+replay runs the last accepted version and the current commit of a program on the same past inputs and reports every
+difference. A repository declares its programs, called surfaces, in replay.json.
+
+  replay [SURFACE...] [--all]                            compare; --all runs every past input, not 2,000
+  replay accept SURFACE --because WHY [--at COMMIT]      make a version the accepted one
+  replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
+
+It exits 0 without differences, 1 with differences and 2 when it could not replay.
+"""
+priv const SAME: u8 = 0
+priv const DIFFERENT: u8 = 1
+priv const NOT_REPLAYED: u8 = 2
+
+priv struct Arguments {
+    words: Vec<str>
+    because: str
+    at: str
+    tools: Vec<str>
+    every_input: bool
+}
+
+priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
+    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], every_input: false }
+    let index: u64 = 0
+    while index < given.len() {
+        let word = given[index]
+        if word == "--all" { parsed.every_input = true; index += 1; continue }
+        if !word.starts_with("--") { parsed.words.push(word.clone()); index += 1; continue }
+        let .Some(value) = given.get_cloned(index + 1) else { fail CannotReplay { reason: "$word needs a value" } }
+        match word {
+            "--because" => { parsed.because = value.trim().clone() }
+            "--at" => { parsed.at = value }
+            "--tools" => { parsed.tools = value.split(",") }
+            _ => fail CannotReplay { reason: "$word is not an option\n$USAGE" },
+        }
+        index += 2
+    }
+    parsed
+}
+
+priv fn compared(repository: str, surface: Surface, every_input: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let after = git(repository, ["rev-parse", "HEAD"])?
+    let .Some(accepted) = accepted_version(repository, surface) else {
+        std.sys.Stdio.write_out("${surface.name} has no accepted version on this machine. If this commit behaves as it should, run\n  replay accept ${surface.name} --at ${short(after)} --because 'first accepted version'\n")?
+        return DIFFERENT
+    }
+    let versions = Versions { accepted: accepted.clone(), before: version_to_compare_with(repository, surface, accepted, after), after }
+    if !surface_changed(repository, surface, versions) {
+        std.sys.Stdio.write_out("${surface.name}: unchanged since ${short(versions.before)}, the accepted version.\n")?
+        return SAME
+    }
+    let result = replay(Request { repository: repository.clone(), surface: surface.clone(), versions: versions.clone(), every_input })?
+    if !result.groups.is_empty() {
+        std.sys.Stdio.write_out(difference_report(surface, versions, result, commits_between(repository, surface, versions)))?
+        return DIFFERENT
+    }
+    if !record_version(repository, surface, versions, account_for_note(result, ""))? {
+        std.sys.Stdio.eprintln("another session accepted ${surface.name} meanwhile, replaying against its version")
+        return compared(repository, surface, every_input)?
+    }
+    std.sys.Stdio.write_out(identical_report(surface, versions, result))?
+    SAME
+}
+
+priv fn accept_first(repository: str, surface: Surface, after: str, reason: str) needs { std.sys.Process } fails { CannotReplay } {
+    let versions = Versions { accepted: "", before: after.clone(), after: after.clone() }
+    if !record_version(repository, surface, versions, "because: $reason\n")? {
+        fail CannotReplay { reason: "another session accepted ${surface.name} meanwhile; run replay ${surface.name}" }
+    }
+}
+
+priv fn accept(repository: str, surface: Surface, given: Arguments) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    if given.because.is_empty() { fail CannotReplay { reason: "accept needs --because WHY, the reason these differences are meant" } }
+    let after = git(repository, ["rev-parse", "--verify", "${given.at}^{commit}"])?
+    let .Some(accepted) = accepted_version(repository, surface) else {
+        accept_first(repository, surface, after, given.because)?
+        std.sys.Stdio.write_out("${surface.name}: ${short(after)} is the first accepted version.\n")?
+        return SAME
+    }
+    let versions = Versions { accepted: accepted.clone(), before: version_to_compare_with(repository, surface, accepted, after), after }
+    let result = replay(Request { repository: repository.clone(), surface: surface.clone(), versions: versions.clone(), every_input: given.every_input })?
+    if words_quoted_from_inputs(given.because, result) is .Some(quoted) {
+        fail CannotReplay { reason: "the reason quotes a past input (\"$quoted\"), and past inputs are private; say it in your own words" }
+    }
+    if !record_version(repository, surface, versions, account_for_note(result, given.because))? {
+        fail CannotReplay { reason: "another session accepted ${surface.name} meanwhile, so replay it again: replay ${surface.name}" }
+    }
+    std.sys.Stdio.write_out("${surface.name}: accepted ${short(versions.after)} with ${result.groups.len()} groups of differences (${result.seconds} s).\n")?
+    SAME
+}
+
+priv fn run(given: Arguments) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    if given.words.len() == 1 && given.words[0] == "transcripts" {
+        write_transcripts(ToolFilter { names: given.tools.clone() })?
+        return SAME
+    }
+    let repository = git(".", ["rev-parse", "--show-toplevel"])?
+    let surfaces = surfaces_of(repository)?
+    if given.words.len() == 2 && given.words[0] == "accept" { return accept(repository, surface_named(surfaces, given.words[1])?, given)? }
+    let outcome = SAME
+    for surface in surfaces {
+        if !given.words.is_empty() && !given.words.contains(surface.name) { continue }
+        outcome = std.num.max(outcome, compared(repository, surface, given.every_input)?)
+    }
+    for name in given.words { let _ = surface_named(surfaces, name)? }
+    outcome
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let words = std.os.args()
+        if words.contains("--help") || words.contains("-h") { std.sys.Stdio.eprintln(USAGE); return SAME }
+        try { run(arguments_in(words)?)? } catch {
+            CannotReplay { reason } => { std.sys.Stdio.eprintln("replay: $reason"); NOT_REPLAYED },
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("replay: $path: $kind"); NOT_REPLAYED },
+        }
+    }
+}

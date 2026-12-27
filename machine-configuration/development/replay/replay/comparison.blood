@@ -1,0 +1,133 @@
+namespace replay
+
+@derive(std.Json, Eq)
+pub struct Answer {
+    @std.Json(default: true) pub verdict: str
+    @std.Json(default: true) pub text: str
+    @std.Json(default: true) pub rewrite: str
+}
+
+pub struct Difference {
+    pub input: u64
+    pub part: str
+    pub before: Answer
+    pub after: Answer
+}
+
+pub struct RunnerOutput {
+    pub lines: Vec<str>
+    pub failure: str
+}
+
+pub const NO_ANSWER: str = "no-answer"
+priv const RUNNER: str = "runner"
+priv const NOTHING: str = "nothing"
+
+priv fn runner_answer(verdict: str, text: str) -> Map<str, Answer> {
+    let answers: Map<str, Answer> = Map.new()
+    answers.insert(RUNNER.clone(), Answer { verdict: verdict.clone(), text: text.clone(), rewrite: "" })
+    answers
+}
+
+priv fn answers_to(output: RunnerOutput, input: u64) -> Map<str, Answer> {
+    let .Some(line) = output.lines.get_view(input) else { return runner_answer(NO_ANSWER, output.failure) }
+    try { std.json.decode<Map<str, Answer>>(line.to_owned())? } catch { std.json.Bad { .. } => runner_answer("unreadable-answer", "") }
+}
+
+priv fn silent() -> Answer { Answer { verdict: NOTHING.clone(), text: "", rewrite: "" } }
+
+pub fn differences_at(before: RunnerOutput, after: RunnerOutput, input: u64) -> Vec<Difference> {
+    let differences: Vec<Difference> = []
+    if input < before.lines.len() && input < after.lines.len() && before.lines[input] == after.lines[input] { return differences }
+    let old_answers = answers_to(before, input)
+    let new_answers = answers_to(after, input)
+    let parts: Set<str> = Set.new()
+    for part in old_answers.keys() { parts.insert(part.clone()) }
+    for part in new_answers.keys() { parts.insert(part.clone()) }
+    for part in parts.items() {
+        let old_answer = old_answers.get_cloned(part) ?? silent()
+        let new_answer = new_answers.get_cloned(part) ?? silent()
+        if old_answer != new_answer || old_answer.verdict == NO_ANSWER || new_answer.verdict == NO_ANSWER {
+            differences.push(Difference { input, part: part.clone(), before: old_answer, after: new_answer })
+        }
+    }
+    differences
+}
+
+pub fn repeats_itself(first: RunnerOutput, difference: Difference, second: RunnerOutput, place: u64) -> bool {
+    let earlier = answers_to(first, difference.input).get_cloned(difference.part) ?? silent()
+    let later = answers_to(second, place).get_cloned(difference.part) ?? silent()
+    earlier == later || earlier.verdict == NO_ANSWER
+}
+
+pub fn all_differences(before: RunnerOutput, after: RunnerOutput, inputs: u64) -> Vec<Difference> {
+    let differences: Vec<Difference> = []
+    for input in 0..inputs {
+        for difference in differences_at(before, after, input) { differences.push(difference.clone()) }
+    }
+    differences
+}
+
+pub struct Group {
+    pub part: str
+    pub before: str
+    pub after: str
+    pub was: str
+    pub is_now: str
+    pub inputs: Vec<u64>
+}
+
+priv struct ChangedWords { was: str, is_now: str }
+
+priv fn changed_words(before: str, after: str) -> ChangedWords {
+    let old_words = std.text.split_whitespace(before)
+    let new_words = std.text.split_whitespace(after)
+    let shorter = std.num.min(old_words.len(), new_words.len())
+    let head: u64 = 0
+    while head < shorter && old_words[head] == new_words[head] { head += 1 }
+    let tail: u64 = 0
+    while tail < shorter - head && old_words[old_words.len() - 1 - tail] == new_words[new_words.len() - 1 - tail] { tail += 1 }
+    ChangedWords {
+        was: std.text.join(old_words.slice(head, old_words.len() - tail), " "),
+        is_now: std.text.join(new_words.slice(head, new_words.len() - tail), " "),
+    }
+}
+
+priv fn group_of(difference: Difference) -> Group {
+    let changed = if difference.before.verdict != difference.after.verdict {
+        ChangedWords { was: "", is_now: "" }
+    } else if difference.before.text != difference.after.text {
+        changed_words(difference.before.text, difference.after.text)
+    } else {
+        changed_words(difference.before.rewrite, difference.after.rewrite)
+    }
+    Group {
+        part: difference.part.clone(),
+        before: difference.before.verdict.clone(),
+        after: difference.after.verdict.clone(),
+        was: changed.was,
+        is_now: changed.is_now,
+        inputs: [difference.input],
+    }
+}
+
+priv fn is_same_change(left: Group, right: Group) -> bool {
+    left.part == right.part && left.before == right.before && left.after == right.after && left.was == right.was && left.is_now == right.is_now
+}
+
+pub fn grouped(differences: Vec<Difference>) -> Vec<Group> ensures { groups => groups.is_empty() == differences.is_empty() } {
+    let groups: Vec<Group> = []
+    for difference in differences {
+        let found = group_of(difference)
+        let place = groups.find_index({ group => is_same_change(group, found) }) ?? groups.len()
+        if place == groups.len() { groups.push(found) } else { groups[place].inputs.push(difference.input) }
+    }
+    groups.sort_by({ left, right => rank_of(right).cmp(rank_of(left)) })
+    groups
+}
+
+priv const VERDICT_CHANGE_WEIGHT: u64 = 1000000000
+
+priv fn rank_of(group: Group) -> u64 {
+    if group.before == group.after { group.inputs.len() } else { group.inputs.len() + VERDICT_CHANGE_WEIGHT }
+}

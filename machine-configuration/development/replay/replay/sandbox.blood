@@ -1,0 +1,57 @@
+namespace replay
+
+pub struct Sandbox {
+    priv scratch: str
+    priv wrapper: Vec<str>
+}
+
+priv const PROOF_TIMEOUT_NANOSECONDS: u64 = 20000000000
+priv const BOTH_DENIED: str = "write denied, network denied"
+priv const PROOF_PROGRAM: str = """
+import socket, sys
+def attempt(name, action):
+    try:
+        action()
+    except OSError:
+        return name + " denied"
+    return name + " ALLOWED"
+def write():
+    open(sys.argv[1], "w").close()
+def connect():
+    socket.socket(socket.AF_INET, socket.SOCK_DGRAM).connect(("192.0.2.1", 9))
+print(attempt("write", write) + ", " + attempt("network", connect))
+"""
+
+priv fn macos_wrapper(scratch: str) -> Vec<str> {
+    let profile = "(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath \"$scratch\") (literal \"/dev/null\"))"
+    ["/usr/bin/sandbox-exec", "-p", profile]
+}
+
+priv fn linux_wrapper(scratch: str) -> Vec<str> {
+    [
+        "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run/user", "--tmpfs", "/tmp",
+        "--bind", scratch.clone(), scratch.clone(), "--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--",
+    ]
+}
+
+pub fn Sandbox.wrap(sandbox: Sandbox, words: Vec<str>) -> Vec<str> requires !words.is_empty() ensures { wrapped => wrapped.len() > words.len() } {
+    let wrapped = sandbox.wrapper.clone()
+    for word in ["env", "TMPDIR=${sandbox.scratch}/tmp", "XDG_STATE_HOME=${sandbox.scratch}/state"] { wrapped.push(word.clone()) }
+    for word in words { wrapped.push(word.clone()) }
+    wrapped
+}
+
+pub fn proof(sandbox: Sandbox, outside: str) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let output = run_in(sandbox.scratch, sandbox.wrap(["python3", "-I", "-c", PROOF_PROGRAM, outside.clone()]), PROOF_TIMEOUT_NANOSECONDS)?
+    if !succeeded(output) { fail CannotReplay { reason: "the sandbox did not start: ${output.stderr.trim()}" } }
+    output.stdout.trim().clone()
+}
+
+pub fn proven_sandbox(scratch: str) -> Sandbox needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    std.sys.Fs.make_dir_all("$scratch/tmp")?
+    let wrapper = if std.os.target() is .Linux { linux_wrapper(scratch) } else { macos_wrapper(scratch) }
+    let sandbox = Sandbox { scratch: scratch.clone(), wrapper }
+    let answer = proof(sandbox, "$scratch.escaped")?
+    if answer != BOTH_DENIED { fail CannotReplay { reason: "the sandbox does not hold ($answer), so no input was run" } }
+    sandbox
+}

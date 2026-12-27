@@ -1,0 +1,90 @@
+namespace replay
+
+priv const EXAMPLES_PER_GROUP: u64 = 3
+priv const EXAMPLE_LENGTH: u64 = 140
+priv const CHANGE_LENGTH: u64 = 160
+priv const LISTED_GROUPS: u64 = 8
+priv const QUOTED_WORDS: u64 = 5
+priv const LONGEST_LABEL: u64 = 40
+priv const SHORT_COMMIT: u64 = 9
+
+pub fn short(commit: str) -> str { commit[0..std.num.min(SHORT_COMMIT, commit.len())].clone() }
+
+priv fn shortened(text: str, length: u64) -> str {
+    let flat = std.text.join(std.text.split_whitespace(text), " ")
+    if flat.len() <= length { return flat }
+    "${flat[0..std.text.floor_char_boundary(flat, length)]}…"
+}
+
+priv fn shown_input(line: str) -> str {
+    try {
+        let call = std.json.Cursor.new(line)
+        let tool = call.str_or("tool_name", "")?
+        let .Some(input) = call.opt_field("tool_input")? else { return shortened(line, EXAMPLE_LENGTH) }
+        let raw = std.text.from_utf8_lossy(input.raw()?)
+        let shown = if input.kind()? == .Object { input.str_or("command", raw)? } else { raw }
+        "$tool: ${shortened(shown, EXAMPLE_LENGTH)}"
+    } catch { std.json.Bad { .. } => shortened(line, EXAMPLE_LENGTH) }
+}
+
+priv fn change_shown(group: Group) -> str {
+    if group.before != group.after { return "${group.part}: ${group.before} -> ${group.after}" }
+    "${group.part}: still ${group.before}, but \"${shortened(group.was, CHANGE_LENGTH)}\" became \"${shortened(group.is_now, CHANGE_LENGTH)}\""
+}
+
+priv fn inputs_counted(count: u64) -> str { if count == 1 { "1 input" } else { "$count inputs" } }
+
+priv fn measured(result: Replay) -> str {
+    let noise = if result.noisy == 0 { "" } else { ", ${inputs_counted(result.noisy)} ignored as noise because the old version disagreed with itself" }
+    "${result.inputs.len()} of ${result.distinct} past inputs, ${result.kinds} kinds, ${result.seconds} s$noise"
+}
+
+pub fn identical_report(surface: Surface, versions: Versions, result: Replay) -> str {
+    "${surface.name}: no difference between ${short(versions.before)} and ${short(versions.after)} (${measured(result)}).\n"
+}
+
+pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str) -> str requires !result.groups.is_empty() {
+    let report = "${surface.name} behaves differently at ${short(versions.after)} than at ${short(versions.before)}, the last accepted version (${measured(result)}).\n"
+    for index in 0..std.num.min(LISTED_GROUPS, result.groups.len()) {
+        let group = result.groups[index]
+        report.push("\n${index + 1}. ${change_shown(group)} (${inputs_counted(group.inputs.len())})\n")
+        for place in 0..std.num.min(EXAMPLES_PER_GROUP, group.inputs.len()) {
+            report.push("   ${shown_input(result.inputs[group.inputs[place]])}\n")
+        }
+    }
+    if result.groups.len() > LISTED_GROUPS { report.push("\nand ${result.groups.len() - LISTED_GROUPS} more groups\n") }
+    report.push("\nCommits between the two versions:\n$commits\n")
+    report.push("\nFix what you did not mean to change; the next turn end replays again. If every difference is meant, run\n")
+    report.push("  replay accept ${surface.name} --at ${short(versions.after)} --because 'WHY'\n")
+    report.push("Leave a difference that comes from another session's commit to that session.\n")
+    report
+}
+
+priv fn label(verdict: str) -> str {
+    if verdict.len() > LONGEST_LABEL || std.text.split_whitespace(verdict).len() != 1 { "unnamed" } else { verdict.clone() }
+}
+
+pub fn account_for_note(result: Replay, reason: str) -> str requires result.groups.is_empty() || !reason.is_empty() {
+    let account = "${measured(result)}\n"
+    for group in result.groups {
+        account.push("${label(group.part)}: ${label(group.before)} -> ${label(group.after)}, ${inputs_counted(group.inputs.len())}\n")
+    }
+    if !reason.is_empty() { account.push("because: $reason\n") }
+    account
+}
+
+pub fn words_quoted_from_inputs(reason: str, result: Replay) -> Option<str> {
+    let words = std.text.split_whitespace(reason)
+    if words.len() < QUOTED_WORDS { return .None }
+    for group in result.groups {
+        for input in group.inputs {
+            let line = result.inputs[input].replace("\\n", " ").replace("\\\"", "\"")
+            let flat = std.text.join(std.text.split_whitespace(line), " ")
+            for start in 0..(words.len() - QUOTED_WORDS + 1) {
+                let run = std.text.join(words.slice(start, start + QUOTED_WORDS), " ")
+                if flat.contains(run) { return .Some(run) }
+            }
+        }
+    }
+    .None
+}

@@ -1,0 +1,51 @@
+namespace replay
+
+priv const FLUSH_BYTES: u64 = 1048576
+
+priv struct CallWriter {
+    filter: ToolFilter
+    waiting: std.bytes.Bytes
+}
+
+priv fn CallWriter.add(mut writer: CallWriter, call: ToolCall) {
+    if writer.filter.accepts(call.tool) { writer.waiting.push_str(call.line()) }
+}
+
+priv fn CallWriter.flush(mut writer: CallWriter, above: u64) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if writer.waiting.len() <= above { return }
+    std.sys.Stdio.write_out(writer.waiting)?
+    writer.waiting.clear()
+}
+
+priv fn write_claude_calls(directory: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let contents = std.bytes.Bytes.new()
+    for path in record_files_under(directory)? {
+        for_each_marked_line(path, CLAUDE_CALL_MARK, mut contents, { line =>
+            for call in calls_in_claude_line(line) ?? [] { writer.add(call) }
+        })?
+        writer.flush(FLUSH_BYTES)?
+    }
+}
+
+priv fn write_codex_calls(directory: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let contents = std.bytes.Bytes.new()
+    for path in record_files_under(directory)? {
+        let working_directory = ""
+        for_each_marked_line(path, CODEX_DIRECTORY_MARK, mut contents, { line =>
+            if working_directory.is_empty() { working_directory = directory_in_codex_line(line) ?? "" }
+        })?
+        for_each_marked_line(path, CODEX_CALL_MARK, mut contents, { line =>
+            for call in calls_in_codex_line(line, working_directory) ?? [] { writer.add(call) }
+        })?
+        writer.flush(FLUSH_BYTES)?
+    }
+}
+
+pub fn write_transcripts(filter: ToolFilter) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let writer = CallWriter { filter: ToolFilter { names: filter.names.clone() }, waiting: std.bytes.Bytes.new() }
+    write_claude_calls("$home/.claude/projects", mut writer)?
+    write_codex_calls("${std.sys.Env.var("CODEX_HOME") ?? "$home/.codex"}/sessions", mut writer)?
+    for call in calls_in_opencode("${std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"}/opencode/opencode.db")? { writer.add(call) }
+    writer.flush(0)?
+}

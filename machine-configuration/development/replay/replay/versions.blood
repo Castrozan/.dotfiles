@@ -1,0 +1,85 @@
+namespace replay
+
+priv const NO_COMMIT: str = "0000000000000000000000000000000000000000"
+priv const NOTES: str = "--ref=replay"
+priv const LISTED_COMMITS: str = "--max-count=8"
+
+pub struct Versions {
+    pub accepted: str
+    pub before: str
+    pub after: str
+}
+
+priv fn reference(surface: Surface) -> str { "refs/replay/${surface.name}" }
+
+pub fn accepted_version(repository: str, surface: Surface) -> Option<str> needs { std.sys.Process } {
+    git_answers(repository, ["rev-parse", "--verify", "--quiet", reference(surface)])
+}
+
+priv fn is_ancestor(repository: str, older: str, newer: str) -> bool needs { std.sys.Process } {
+    git_answers(repository, ["merge-base", "--is-ancestor", older.clone(), newer.clone()]).is_some()
+}
+
+priv fn was_rebased_into(repository: str, accepted: str, head: str) -> bool needs { std.sys.Process } {
+    let .Some(missing) = git_answers(repository, ["cherry", head.clone(), accepted.clone()]) else { return false }
+    for line in missing.lines() {
+        if line.starts_with("+") { return false }
+    }
+    true
+}
+
+priv fn nearest_noted_ancestor(repository: str, surface: Surface, head: str) -> Option<str> needs { std.sys.Process } {
+    let noted: Set<str> = Set.new()
+    for line in (git_answers(repository, ["notes", NOTES, "list"]) ?? "").lines() {
+        noted.insert(line.split(" ")[1].clone())
+    }
+    if noted.is_empty() { return .None }
+    for commit in (git_answers(repository, ["rev-list", head.clone()]) ?? "").lines() {
+        if !noted.contains(commit) { continue }
+        let note = git_answers(repository, ["notes", NOTES, "show", commit.clone()]) ?? ""
+        if note.lines().contains(note_heading(surface)) { return .Some(commit.clone()) }
+    }
+    .None
+}
+
+pub fn version_to_compare_with(repository: str, surface: Surface, accepted: str, head: str) -> str needs { std.sys.Process } {
+    if is_ancestor(repository, accepted, head) || was_rebased_into(repository, accepted, head) { return accepted.clone() }
+    nearest_noted_ancestor(repository, surface, head) ?? accepted.clone()
+}
+
+pub fn surface_changed(repository: str, surface: Surface, versions: Versions) -> bool needs { std.sys.Process } {
+    let words: Vec<str> = ["diff", "--quiet", versions.before.clone(), versions.after.clone(), "--"]
+    for path in surface.paths { words.push(path.clone()) }
+    git_answers(repository, words).is_none()
+}
+
+pub fn commits_between(repository: str, surface: Surface, versions: Versions) -> str needs { std.sys.Process } {
+    let words: Vec<str> = [
+        "log", LISTED_COMMITS, "--format=  %h %s (%(trailers:key=Agent-Name,valueonly,separator=%x2C)%x20%an)",
+        "${versions.before}..${versions.after}", "--",
+    ]
+    for path in surface.paths { words.push(path.clone()) }
+    git_answers(repository, words) ?? ""
+}
+
+pub fn unpack(repository: str, surface: Surface, commit: str, directory: str) needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(directory)?
+    let archive = "$directory.tar"
+    let words: Vec<str> = ["archive", "--format=tar", "--output=$archive", commit.clone(), "--"]
+    for path in surface.paths {
+        if !(git(repository, ["ls-tree", "--name-only", commit.clone(), "--", path.clone()])?).is_empty() { words.push(path.clone()) }
+    }
+    let _ = git(repository, words)?
+    let extracted = run_in(directory, ["tar", "-xf", archive.clone()], GIT_TIMEOUT_NANOSECONDS)?
+    if !succeeded(extracted) { fail CannotReplay { reason: "cannot unpack $commit: ${extracted.stderr.trim()}" } }
+    std.sys.Fs.remove(archive)?
+}
+
+priv fn note_heading(surface: Surface) -> str { "replay ${surface.name}" }
+
+pub fn record_version(repository: str, surface: Surface, versions: Versions, account: str) -> bool needs { std.sys.Process } fails { CannotReplay } {
+    let note = "${note_heading(surface)}\nfrom ${versions.before}\n$account"
+    let _ = git(repository, ["notes", NOTES, "append", "-m", note, versions.after.clone()])?
+    let expected = if versions.accepted.is_empty() { NO_COMMIT.clone() } else { versions.accepted.clone() }
+    git_answers(repository, ["update-ref", reference(surface), versions.after.clone(), expected]).is_some()
+}

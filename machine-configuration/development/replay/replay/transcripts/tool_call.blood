@@ -1,0 +1,32 @@
+namespace replay
+
+pub struct ToolCall {
+    pub harness: str
+    pub tool: str
+    pub input: str
+    pub directory: str
+}
+
+pub struct ToolFilter { pub names: Vec<str> }
+
+pub fn ToolFilter.accepts(filter: ToolFilter, tool: str) -> bool {
+    filter.names.is_empty() || filter.names.contains(tool)
+}
+
+pub fn ToolCall.kinds(call: ToolCall) -> Vec<str> {
+    if call.tool != "Bash" { return [call.tool.clone()] }
+    let command = command_of(call.input)
+    let kinds: Vec<str> = []
+    for program in programs_started_by(command) { kinds.push("Bash $program") }
+    if kinds.is_empty() { kinds.push("Bash") }
+    kinds
+}
+
+priv fn command_of(input: str) -> str {
+    try { std.json.Cursor.new(input).str_or("command", "")? } catch { std.json.Bad { .. } => "" }
+}
+
+pub fn ToolCall.line(call: ToolCall) -> str {
+    let kinds = std.json.encode(call.kinds())
+    "{\"kinds\":$kinds,\"harness\":${std.json.encode(call.harness)},\"tool_name\":${std.json.encode(call.tool)},\"tool_input\":${call.input},\"cwd\":${std.json.encode(call.directory)}}\n"
+}

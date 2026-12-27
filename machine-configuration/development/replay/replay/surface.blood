@@ -1,0 +1,36 @@
+namespace replay
+
+@derive(Show)
+pub struct CannotReplay { pub reason: str }
+
+@derive(std.Json)
+pub struct Surface {
+    pub name: str
+    pub paths: Vec<str>
+    pub inputs: Vec<str>
+    @std.Json(default: true) pub prepare: Vec<str>
+    pub runner: Vec<str>
+}
+
+@derive(std.Json)
+priv struct SurfaceFile { surfaces: Vec<Surface> }
+
+pub const SURFACE_FILE: str = "replay.json"
+
+pub fn surfaces_of(repository: str) -> Vec<Surface> needs { std.sys.Fs } fails { CannotReplay } {
+    let path = "$repository/$SURFACE_FILE"
+    let text = std.sys.Fs.read_text(path) catch { _ => fail CannotReplay { reason: "$path is missing, so this repository declares no surface" } }
+    let declared = std.json.decode<SurfaceFile>(text) catch {
+        problem => fail CannotReplay { reason: "$path is not a valid surface list: $problem" }
+    }
+    declared.surfaces
+}
+
+pub fn surface_named(surfaces: Vec<Surface>, name: str) -> Surface fails { CannotReplay } {
+    let known: Vec<str> = []
+    for surface in surfaces {
+        if surface.name == name { return surface.clone() }
+        known.push(surface.name.clone())
+    }
+    fail CannotReplay { reason: "no surface is named $name; this repository has ${std.text.join(known, ", ")}" }
+}

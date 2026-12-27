@@ -1,0 +1,34 @@
+namespace replay
+
+priv const GIT_TIMEOUT_NANOSECONDS: u64 = 60000000000
+
+pub fn command_from(words: Vec<str>, directory: str) -> std.sys.Command requires !words.is_empty() {
+    let command = std.sys.command(words[0])
+    for index in 1..words.len() { std.sys.arg(mut command, words[index]) }
+    std.sys.in_dir(mut command, directory)
+    command
+}
+
+pub fn run_in(directory: str, words: Vec<str>, timeout: u64) -> std.sys.Output needs { std.sys.Process } fails { CannotReplay } {
+    let command = command_from(words, directory)
+    std.sys.timeout(mut command, timeout)
+    std.sys.Process.run_status(command) catch {
+        problem => fail CannotReplay { reason: "${words[0]} did not start: $problem" }
+    }
+}
+
+pub fn succeeded(output: std.sys.Output) -> bool { output.status is .Code { code: 0 } }
+
+pub fn git(directory: str, arguments: Vec<str>) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let words: Vec<str> = ["git"]
+    for argument in arguments { words.push(argument.clone()) }
+    let output = run_in(directory, words, GIT_TIMEOUT_NANOSECONDS)?
+    if !succeeded(output) {
+        fail CannotReplay { reason: "${std.text.join(words, " ")} failed: ${output.stderr.trim()}" }
+    }
+    output.stdout.trim().clone()
+}
+
+pub fn git_answers(directory: str, arguments: Vec<str>) -> Option<str> needs { std.sys.Process } {
+    try { .Some(git(directory, arguments)?) } catch { CannotReplay { .. } => .None }
+}

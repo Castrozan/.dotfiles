@@ -1,0 +1,87 @@
+namespace replay
+
+priv const CODEX_CALL_MARK: str = "_call\""
+priv const CODEX_DIRECTORY_MARK: str = "\"type\":\"turn_context\""
+priv const SHELL_CALL: str = "tools.exec_command("
+priv const PATCH_START: str = "*** Begin Patch"
+priv const PATCH_END: str = "*** End Patch"
+
+priv fn end_of_literal(program: str, start: u64, quote: u8) -> u64 {
+    let index = start
+    while index < program.len() && std.text.byte(program, index) != quote {
+        index += if std.text.byte(program, index) == '\\' { 2 } else { 1 }
+    }
+    std.num.min(index, program.len())
+}
+
+priv fn literal_after(program: str, name: str, from: u64) -> Option<str> {
+    let start = std.text.find_from(program, name, from) catch { NotFound => return .None }
+    let index = start + name.len()
+    while index < program.len() && (std.text.byte(program, index) == '"' || std.text.byte(program, index) == ':' || std.text.byte(program, index) == ' ') {
+        if std.text.byte(program, index) == '"' && index > start + name.len() { break }
+        index += 1
+    }
+    if index >= program.len() { return .None }
+    let quote = std.text.byte(program, index)
+    if quote != '"' && quote != '`' { return .None }
+    let end = end_of_literal(program, index + 1, quote)
+    let body = program[(index + 1)..end].clone()
+    if quote == '`' {
+        if body.contains("$${") { return .None }
+        return .Some(body.replace("\\`", "`").replace("\\\\", "\\"))
+    }
+    try { .Some(std.json.decode<str>("\"$body\"")?) } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn shell_calls_in(program: str, directory: str) -> Vec<ToolCall> {
+    let calls: Vec<ToolCall> = []
+    let position: u64 = 0
+    loop {
+        let start = std.text.find_from(program, SHELL_CALL, position) catch { NotFound => return calls }
+        position = start + SHELL_CALL.len()
+        let end = std.text.find_from(program, SHELL_CALL, position) ?? program.len()
+        let call = program[start..end]
+        let .Some(command) = literal_after(call, "cmd", 0) else { continue }
+        calls.push(ToolCall {
+            harness: "codex",
+            tool: "Bash",
+            input: "{\"command\":${std.json.encode(command)}}",
+            directory: literal_after(call, "workdir", 0) ?? directory.clone(),
+        })
+    }
+}
+
+priv fn patch_calls_in(program: str, directory: str) -> Vec<ToolCall> {
+    let start = std.text.find(program, PATCH_START) catch { NotFound => return [] }
+    let end = std.text.find_from(program, PATCH_END, start) catch { NotFound => return [] }
+    let written = program[start..(end + PATCH_END.len())].clone()
+    let patch = if written.contains("\n") { written.clone() } else { written.replace("\\n", "\n").replace("\\\"", "\"").replace("\\\\", "\\") }
+    [ToolCall { harness: "codex", tool: "apply_patch", input: std.json.encode(patch), directory: directory.clone() }]
+}
+
+pub fn directory_in_codex_line(line: [u8]) -> Option<str> {
+    try {
+        let .Some(payload) = std.json.Cursor.new(line).opt_field("payload")? else { return .None }
+        payload.opt_str("cwd")?
+    } catch { std.json.Bad { .. } => .None }
+}
+
+pub fn calls_in_codex_line(line: [u8], directory: str) -> Vec<ToolCall> fails { std.json.Bad } {
+    let .Some(payload) = std.json.Cursor.new(line).opt_field("payload")? else { return [] }
+    let kind = payload.str_or("type", "")?
+    let name = payload.str_or("name", "")?
+    if kind == "custom_tool_call" {
+        let program = payload.str_or("input", "")?
+        let calls = shell_calls_in(program, directory)
+        for call in patch_calls_in(program, directory) { calls.push(call.clone()) }
+        return calls
+    }
+    if kind != "function_call" { return [] }
+    let arguments = payload.str_or("arguments", "{}")?
+    if name != "exec_command" && name != "shell" {
+        return [ToolCall { harness: "codex", tool: name, input: arguments, directory: directory.clone() }]
+    }
+    let call = std.json.Cursor.new(arguments)
+    let input = if name == "shell" { arguments.clone() } else { "{\"command\":${std.json.encode(call.str_or("cmd", "")?)}}" }
+    [ToolCall { harness: "codex", tool: if name == "shell" { "shell" } else { "Bash" }, input, directory: call.str_or("workdir", directory)? }]
+}

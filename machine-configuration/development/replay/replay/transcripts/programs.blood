@@ -1,0 +1,120 @@
+namespace replay
+
+priv const LONGEST_PROGRAM_NAME: u64 = 40
+
+priv fn precedes_a_program(word: str) -> bool {
+    match word {
+        "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "time" | "sudo" | "exec" | "env" | "nohup" | "command" | "{" | "!" => true,
+        _ => false,
+    }
+}
+
+priv fn starts_no_program(word: str) -> bool {
+    match word {
+        "for" | "case" | "select" | "function" | "in" | "done" | "fi" | "esac" | "export" | "}" => true,
+        _ => false,
+    }
+}
+
+priv fn is_program_byte(byte: u8) -> bool {
+    std.text.is_ascii_alnum(byte) || byte == '-' || byte == '_' || byte == '.' || byte == '+'
+}
+
+priv fn program_named_by(word: str) -> Option<str> {
+    let start: u64 = 0
+    for index in 0..word.len() {
+        if std.text.byte(word, index) == '/' { start = index + 1 }
+    }
+    let length = word.len() - start
+    if length == 0 || length > LONGEST_PROGRAM_NAME { return .None }
+    if !std.text.is_ascii_alpha(std.text.byte(word, start)) { return .None }
+    for index in start..word.len() {
+        if !is_program_byte(std.text.byte(word, index)) { return .None }
+    }
+    .Some(word[start..].clone())
+}
+
+priv fn separates_commands(byte: u8) -> bool {
+    byte == '\n' || byte == ';' || byte == '|' || byte == '&' || byte == '(' || byte == ')'
+}
+
+priv fn after_quoted(command: str, start: u64) -> u64 {
+    let quote = std.text.byte(command, start)
+    let index = start + 1
+    while index < command.len() && std.text.byte(command, index) != quote {
+        index += if quote == '"' && std.text.byte(command, index) == '\\' { 2 } else { 1 }
+    }
+    std.num.min(index + 1, command.len())
+}
+
+priv fn after_word(command: str, start: u64) -> u64 {
+    let index = start
+    while index < command.len() {
+        let byte = std.text.byte(command, index)
+        if std.text.is_ascii_space(byte) || separates_commands(byte) { return index }
+        index = if byte == '"' || byte == '\'' { after_quoted(command, index) } else if byte == '\\' { std.num.min(index + 2, command.len()) } else { index + 1 }
+    }
+    index
+}
+
+priv fn after_line(command: str, start: u64) -> u64 {
+    let end = std.text.find_byte_in(command, start, command.len(), '\n')
+    std.num.min(end + 1, command.len())
+}
+
+priv fn after_heredoc_body(command: str, start: u64, delimiter: str) -> u64 {
+    let index = start
+    while index < command.len() {
+        let next = after_line(command, index)
+        if command[index..next].trim() == delimiter { return next }
+        index = next
+    }
+    index
+}
+
+priv fn heredoc_delimiter(word: str) -> Option<str> {
+    let start = std.text.find(word, "<<") catch { NotFound => return .None }
+    let named = word[(start + 2)..].clone()
+    if named.starts_with("<") { return .None }
+    .Some(named.replace("-", "").replace("'", "").replace("\"", "").replace("\\", ""))
+}
+
+pub fn programs_started_by(command: str) -> Vec<str> {
+    let programs: Vec<str> = []
+    let delimiters: Vec<str> = []
+    let expects_program = true
+    let expects_delimiter = false
+    let index: u64 = 0
+    while index < command.len() {
+        let byte = std.text.byte(command, index)
+        if byte == '\n' {
+            index += 1
+            for delimiter in delimiters { index = after_heredoc_body(command, index, delimiter) }
+            delimiters.clear()
+            expects_program = true
+            continue
+        }
+        if separates_commands(byte) { expects_program = true; index += 1; continue }
+        if std.text.is_ascii_space(byte) { index += 1; continue }
+        if byte == '#' { index = std.text.find_byte_in(command, index, command.len(), '\n'); continue }
+        let end = after_word(command, index)
+        let word = command[index..end].clone()
+        index = end
+        if expects_delimiter {
+            delimiters.push(word.replace("'", "").replace("\"", "").replace("\\", ""))
+            expects_delimiter = false
+            continue
+        }
+        if heredoc_delimiter(word) is .Some(delimiter) {
+            if delimiter.is_empty() { expects_delimiter = true } else { delimiters.push(delimiter) }
+            continue
+        }
+        if !expects_program || word.contains("=") || precedes_a_program(word) { continue }
+        expects_program = false
+        if starts_no_program(word) { continue }
+        if program_named_by(word) is .Some(name) {
+            if !programs.contains(name) { programs.push(name) }
+        }
+    }
+    programs
+}

@@ -1,0 +1,181 @@
+namespace replay
+
+priv const DEFAULT_INPUTS: u64 = 2000
+priv const RUN_TIMEOUT_NANOSECONDS: u64 = 900000000000
+priv const FAILURE_LENGTH: u64 = 600
+
+pub struct Request {
+    pub repository: str
+    pub surface: Surface
+    pub versions: Versions
+    pub every_input: bool
+}
+
+pub struct Replay {
+    pub inputs: Vec<str>
+    pub distinct: u64
+    pub kinds: u64
+    pub groups: Vec<Group>
+    pub noisy: u64
+    pub seconds: u64
+}
+
+priv fn cache_directory() -> str needs { std.sys.Env } {
+    std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.cache"
+}
+
+priv fn owned_directory(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !(std.sys.Fs.exists(path)?) { std.sys.Fs.create_dir_mode(path, 0o700)? }
+    std.sys.Fs.resolve(path)?
+}
+
+priv fn ended_well(output: std.sys.Output) -> bool { succeeded(output) && !output.timed_out }
+
+priv fn account_of(output: std.sys.Output) -> str {
+    if output.timed_out { return "it did not finish in time" }
+    let message = output.stderr.trim()
+    let start = if message.len() > FAILURE_LENGTH { std.text.floor_char_boundary(message, message.len() - FAILURE_LENGTH) } else { 0 }
+    "it ended with ${output.status}: ${message[start..]}"
+}
+
+priv fn collect_inputs(request: Request, path: str) needs { std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    let words: Vec<str> = ["sh", "-c", r#"exec "$@" >"$0""#, path.clone()]
+    for index in 0..request.surface.inputs.len() {
+        let word = request.surface.inputs[index]
+        words.push(if index == 0 && word == "replay" { std.sys.Process.self_path()? } else { word.clone() })
+    }
+    let output = run_in(request.repository, words, RUN_TIMEOUT_NANOSECONDS)?
+    if !ended_well(output) { fail CannotReplay { reason: "the inputs of ${request.surface.name} were not collected: ${account_of(output)}" } }
+}
+
+priv struct Workshop {
+    sandbox: Sandbox
+    directory: str
+    surface: Surface
+}
+
+priv const BEFORE: str = "before"
+priv const AFTER: str = "after"
+
+priv fn Workshop.failures_preparing(workshop: Workshop) -> Vec<str> needs { std.sys.Process } fails { std.sys.IoError } {
+    if workshop.surface.prepare.is_empty() { return ["", ""] }
+    let commands: Vec<std.sys.Command> = []
+    for version in [BEFORE, AFTER] {
+        let command = command_from(workshop.sandbox.wrap(workshop.surface.prepare), "${workshop.directory}/$version")
+        std.sys.timeout(mut command, RUN_TIMEOUT_NANOSECONDS)
+        commands.push(command)
+    }
+    let failures: Vec<str> = []
+    for output in std.sys.run_batch(commands, 2)? {
+        failures.push(if ended_well(output) { "" } else { "it does not build, ${account_of(output)}" })
+    }
+    failures
+}
+
+priv fn Workshop.answers_path(workshop: Workshop, version: str) -> str { "${workshop.directory}/$version.answers" }
+
+priv fn Workshop.runner_command(workshop: Workshop, version: str, inputs: str) -> std.sys.Command {
+    let words: Vec<str> = ["sh", "-c", r#"answers=$0 inputs=$1; shift; exec "$@" <"$inputs" >"$answers""#, workshop.answers_path(version), inputs.clone()]
+    for word in workshop.surface.runner { words.push(word.clone()) }
+    words.push("${workshop.directory}/$version")
+    let command = command_from(workshop.sandbox.wrap(words), "${workshop.directory}/$AFTER")
+    std.sys.timeout(mut command, RUN_TIMEOUT_NANOSECONDS)
+    command
+}
+
+priv fn Workshop.runner_output(workshop: Workshop, version: str, output: std.sys.Output, inputs: u64) -> RunnerOutput needs { std.sys.Fs } {
+    let lines = (std.sys.Fs.read_text(workshop.answers_path(version)) ?? "").lines()
+    if lines.len() > inputs { return RunnerOutput { lines: [], failure: "it printed ${lines.len()} answers to $inputs inputs" } }
+    if ended_well(output) { return RunnerOutput { lines, failure: "it printed too few answers" } }
+    if lines.len() == inputs { let _ = lines.pop() ?? "" }
+    RunnerOutput { lines, failure: account_of(output) }
+}
+
+priv fn write_lines(path: str, lines: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text = std.text.join(lines, "\n")
+    text.push("\n")
+    std.sys.write_text(path, text)?
+}
+
+priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -> Vec<RunnerOutput> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let path = "${workshop.directory}/inputs"
+    write_lines(path, inputs)?
+    let commands: Vec<std.sys.Command> = []
+    for version in versions { commands.push(workshop.runner_command(version, path)) }
+    let outputs = std.sys.run_batch(commands, versions.len())?
+    let read: Vec<RunnerOutput> = []
+    for index in 0..versions.len() { read.push(workshop.runner_output(versions[index], outputs[index], inputs.len())) }
+    read
+}
+
+priv struct Settled {
+    differences: Vec<Difference>
+    noisy: u64
+}
+
+priv fn Workshop.without_noise(workshop: Workshop, differences: Vec<Difference>, inputs: Vec<str>, before: RunnerOutput) -> Settled needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let places: Map<u64, u64> = Map.new()
+    let repeated: Vec<str> = []
+    for difference in differences {
+        if places.contains(difference.input) { continue }
+        places.insert(difference.input, repeated.len())
+        repeated.push(inputs[difference.input].clone())
+    }
+    let again = workshop.run([BEFORE.clone()], repeated)?
+    let settled: Vec<Difference> = []
+    let noisy: Set<u64> = Set.new()
+    for difference in differences {
+        let place = places.lookup(difference.input) ?? 0
+        if repeats_itself(before, difference, again[0], place) { settled.push(difference.clone()) } else { noisy.insert(difference.input) }
+    }
+    Settled { differences: settled, noisy: noisy.len() }
+}
+
+priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+    let started = std.sys.Clock.now()
+    let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone() }
+    let every_input = "$scratch/every-input"
+    collect_inputs(request, every_input)?
+    let limit = if request.every_input { std.u64.MAX } else { DEFAULT_INPUTS }
+    let selection = select_inputs(every_input, request.versions.before, limit)?
+    std.sys.Fs.remove(every_input)?
+    if selection.lines.is_empty() { fail CannotReplay { reason: "no past input was found for ${request.surface.name}" } }
+    unpack(request.repository, request.surface, request.versions.before, "$scratch/$BEFORE")?
+    unpack(request.repository, request.surface, request.versions.after, "$scratch/$AFTER")?
+    let failures = workshop.failures_preparing()?
+    let outputs = workshop.run([BEFORE.clone(), AFTER.clone()], selection.lines)?
+    let before = with_preparation(outputs[0], failures[0])
+    let after = with_preparation(outputs[1], failures[1])
+    let differences = all_differences(before, after, selection.lines.len())
+    let settled = if differences.is_empty() { Settled { differences: [], noisy: 0 } } else { workshop.without_noise(differences, selection.lines, before)? }
+    Replay {
+        inputs: selection.lines,
+        distinct: selection.distinct,
+        kinds: selection.kinds,
+        groups: grouped(settled.differences),
+        noisy: settled.noisy,
+        seconds: (std.sys.Clock.now() - started) / 1000000000,
+    }
+}
+
+priv fn with_preparation(output: RunnerOutput, failure: str) -> RunnerOutput {
+    if failure.is_empty() { output.clone() } else { RunnerOutput { lines: [], failure: failure.clone() } }
+}
+
+pub fn replay(request: Request) -> Replay needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+    let cache = cache_directory()
+    std.sys.Fs.make_dir_all(cache)?
+    let home = owned_directory("$cache/replay")?
+    let name = request.surface.name
+    std.sys.Fs.with_lock("$home/$name.lock", .Exclusive, || {
+        let scratch = "$home/$name"
+        clear(scratch)?
+        std.sys.Fs.create_dir_mode(scratch, 0o700)?
+        defer { try { clear(scratch)? } catch { std.sys.IoError { .. } => {} } }
+        replay_in(request, scratch)?
+    })?
+}
+
+priv fn clear(directory: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(directory)? { std.sys.Fs.remove_tree(directory)? }
+}
