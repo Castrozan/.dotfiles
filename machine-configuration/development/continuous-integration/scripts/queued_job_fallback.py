@@ -9,6 +9,7 @@ import single_job_runner
 
 REPOSITORY = "Castrozan/avatar"
 HOSTED_WAIT_SECONDS = 300
+PAUSE_BETWEEN_RUNNERS_SECONDS = 15
 RUNNER_COMMANDS = {
     "macos-latest": single_job_runner.on_this_mac,
     "ubuntu-latest": single_job_runner.on_the_linux_machine,
@@ -37,6 +38,8 @@ def only_one_job_served_here(state_directory, label):
 
 
 def serve(github, job, state_directory):
+    if not github.is_pushed_to_main(job):
+        return
     label = served_label(job)
     wait_for_a_hosted_machine(job)
     with only_one_job_served_here(state_directory, label):
@@ -45,3 +48,4 @@ def serve(github, job, state_directory):
             single_job_runner.take_one_job(
                 github, job["id"], label, state_directory, RUNNER_COMMANDS[label]
             )
+            time.sleep(PAUSE_BETWEEN_RUNNERS_SECONDS)

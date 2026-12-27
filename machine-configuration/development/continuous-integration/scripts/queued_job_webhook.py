@@ -22,6 +22,8 @@ def is_signed_by_github(secret, body, signature):
 def queued_main_job(event, delivery):
     if event != "workflow_job" or delivery["action"] != "queued":
         return None
+    if delivery["repository"]["full_name"] != queued_job_fallback.REPOSITORY:
+        return None
     job = delivery["workflow_job"]
     is_served = queued_job_fallback.served_label(job) is not None
     return job if is_served and job["head_branch"] == "main" else None

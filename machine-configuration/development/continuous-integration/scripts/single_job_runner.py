@@ -64,6 +64,20 @@ def on_this_mac(name, repository, configuration, state_directory):
         shutil.rmtree(runner_root, ignore_errors=True)
 
 
+def remove_linux_runner(name, runner_directory):
+    stop_container = shlex.join(["docker", "rm", "--force", name])
+    volume = f"{LINUX_RUNNERS_DIRECTORY}:{LINUX_RUNNERS_DIRECTORY}"
+    delete_files = shlex.join(
+        [
+            *("docker", "run", "--rm", "--user", "root", "--volume", volume),
+            *("--entrypoint", "rm", LINUX_RUNNER_IMAGE, "-rf", runner_directory),
+        ]
+    )
+    subprocess.run(
+        ["ssh", LINUX_MACHINE, f"{stop_container}; {delete_files}"], timeout=120
+    )
+
+
 @contextlib.contextmanager
 def on_the_linux_machine(name, repository, configuration, _state_directory):
     runner_directory = f"{LINUX_RUNNERS_DIRECTORY}/{name}"
@@ -87,16 +101,15 @@ def on_the_linux_machine(name, repository, configuration, _state_directory):
         text=True,
         start_new_session=True,
     )
-    process.stdin.write(f"{configuration}\n")
-    process.stdin.write(Path(os.environ["FALLBACK_JOB_GUARD"]).read_text())
-    process.stdin.close()
     try:
+        process.stdin.write(f"{configuration}\n")
+        process.stdin.write(Path(os.environ["FALLBACK_JOB_GUARD"]).read_text())
+        process.stdin.close()
         yield process
     finally:
         if process.poll() is None:
             stop(process)
-            removal = shlex.join(["docker", "rm", "--force", name])
-            subprocess.run(["ssh", LINUX_MACHINE, removal], timeout=60)
+            remove_linux_runner(name, runner_directory)
 
 
 def wait_while_needed(process, still_needed):
@@ -115,7 +128,13 @@ def take_one_job(github, job_id, label, state_directory, start_runner):
     runner_id = registration["runner"]["id"]
 
     def still_needed():
-        return github.job(job_id)["status"] == "queued" or github.is_busy(runner_id)
+        job = github.job(job_id)
+        is_running_here = (
+            job["status"] == "in_progress" and job["runner_id"] == runner_id
+        )
+        return (
+            job["status"] == "queued" or is_running_here or github.is_busy(runner_id)
+        )
 
     try:
         with start_runner(

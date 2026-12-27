@@ -26,6 +26,14 @@ class GitHubActions:
     def job(self, job_id):
         return self.request(f"actions/jobs/{job_id}")
 
+    def is_pushed_to_main(self, job):
+        run = self.request(f"actions/runs/{job['run_id']}")
+        return (
+            run["event"] == "push"
+            and run["head_branch"] == "main"
+            and run["head_repository"]["full_name"] == self.repository
+        )
+
     def register_single_job_runner(self, name, label):
         return self.request(
             "actions/runners/generate-jitconfig",
