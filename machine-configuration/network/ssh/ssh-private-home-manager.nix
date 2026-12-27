@@ -21,7 +21,7 @@ let
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       export SSH_HOSTS_FILE="/run/agenix/ssh-hosts"
-      exec ${pkgs.bash}/bin/bash ${./scripts/generate-private-ssh-config.sh}
+      exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/generate-private-ssh-config.sh}
     '';
   };
 in
