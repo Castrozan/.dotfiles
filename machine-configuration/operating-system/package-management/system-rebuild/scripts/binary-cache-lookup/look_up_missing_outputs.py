@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 LOOKUP_TIMEOUT_SECONDS = 60
+NOTHING_TO_DOWNLOAD = "nothing-to-download"
 OUTPUT = re.compile(r'\("([^"]*)","(/nix/store/[^"]+)"')
 INPUT_DERIVATION = re.compile(r'\("(/nix/store/[^"]+\.drv)",\[([^\]]*)\]\)')
 OUTPUT_NAME = re.compile(r'"([^"]+)"')
@@ -40,17 +41,22 @@ def unbuilt_derivations(system_derivation: str) -> list[str]:
 def main() -> int:
     unbuilt = unbuilt_derivations(sys.argv[1])
     if not unbuilt:
+        print(NOTHING_TO_DOWNLOAD)
         return 0
     try:
-        subprocess.run(
+        plan = subprocess.run(
             ["nix-store", "--realise", "--dry-run", *unbuilt],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
             timeout=LOOKUP_TIMEOUT_SECONDS,
             check=False,
         )
     except subprocess.TimeoutExpired:
         print("the binary caches are slow to answer; building anyway", file=sys.stderr)
+        return 0
+    if plan.returncode == 0 and "will be fetched" not in plan.stderr:
+        print(NOTHING_TO_DOWNLOAD)
     return 0
 
 

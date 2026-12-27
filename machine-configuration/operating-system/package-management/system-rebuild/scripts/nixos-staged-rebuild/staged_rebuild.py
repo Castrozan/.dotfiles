@@ -51,7 +51,14 @@ def run_staged_rebuild(action, request_path, temporary):
     validate_store_path(derivation)
     if not derivation.endswith(".drv"):
         raise ValueError("evaluation did not return a system derivation")
-    run_command("cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation])
+    cache_verdict = run_command(
+        "cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation], True
+    )
+    download_flags = (
+        ["--option", "substitute", "false"]
+        if cache_verdict == "nothing-to-download"
+        else []
+    )
     realization_root = Path(temporary) / "system"
     run_command(
         "realization",
@@ -65,6 +72,7 @@ def run_staged_rebuild(action, request_path, temporary):
             "--max-jobs",
             PARALLEL_SMALL_DERIVATION_BUILDS,
             *options.realization_flags,
+            *download_flags,
             "--add-root",
             realization_root,
             "--indirect",
