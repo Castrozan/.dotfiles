@@ -11,6 +11,7 @@
   "filler_words_enabled": "true",
   "tech_words_enabled": "true",
   "unload_idle": "true",
+  "keep_mic_open": "true",
   "live_preview": "true",
   "meetings_enabled": "true",
   "copy_only": "false",
