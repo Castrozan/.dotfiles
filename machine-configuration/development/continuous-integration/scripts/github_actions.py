@@ -3,7 +3,6 @@ import subprocess
 
 RUNNER_GROUP_OF_PERSONAL_REPOSITORIES = 1
 REQUEST_TIMEOUT_SECONDS = 60
-NO_MACHINE_CAME = "was not acquired by Runner"
 
 
 class GitHubActions:
@@ -24,23 +23,8 @@ class GitHubActions:
         )
         return json.loads(answer.stdout) if answer.stdout.strip() else {}
 
-    def run(self, run_id):
-        return self.request(f"actions/runs/{run_id}")
-
-    def jobs(self, run_id):
-        return self.request(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"]
-
-    def newest_push_to_main(self, workflow_id):
-        newest = "branch=main&event=push&per_page=1"
-        runs = self.request(f"actions/workflows/{workflow_id}/runs?{newest}")
-        return runs["workflow_runs"][0]
-
-    def never_got_a_machine(self, job):
-        annotations = self.request(f"check-runs/{job['id']}/annotations")
-        return any(NO_MACHINE_CAME in note["message"] for note in annotations)
-
-    def retry_failed_jobs(self, run_id):
-        self.request(f"actions/runs/{run_id}/rerun-failed-jobs", "POST")
+    def job(self, job_id):
+        return self.request(f"actions/jobs/{job_id}")
 
     def register_single_job_runner(self, name, label):
         return self.request(
@@ -53,9 +37,14 @@ class GitHubActions:
             },
         )
 
-    def registered_runners(self):
-        return self.request("actions/runners?per_page=100")["runners"]
+    def registered_runner(self, runner_id):
+        runners = self.request("actions/runners?per_page=100")["runners"]
+        return next((runner for runner in runners if runner["id"] == runner_id), None)
+
+    def is_busy(self, runner_id):
+        runner = self.registered_runner(runner_id)
+        return runner is not None and runner["busy"]
 
     def remove_runner(self, runner_id):
-        if any(runner["id"] == runner_id for runner in self.registered_runners()):
+        if self.registered_runner(runner_id) is not None:
             self.request(f"actions/runners/{runner_id}", "DELETE")
