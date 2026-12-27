@@ -7,13 +7,13 @@
 let
   btPolicy = import ./bluetooth-policy.nix;
 
-  moveAllStreamsToDefaultSink = pkgs.writeShellScriptBin "move-all-streams-to-default-sink" (
-    builtins.readFile ./scripts/move-all-streams-to-default-sink
-  );
+  moveAllStreamsToDefaultSink = pkgs.writeShellScriptBin "move-all-streams-to-default-sink" ''
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/move-all-streams-to-default-sink} "$@"
+  '';
 
-  bluetoothAudioAutoswitch = pkgs.writeShellScriptBin "bluetooth-audio-autoswitch" (
-    builtins.readFile ./scripts/bluetooth-audio-autoswitch
-  );
+  bluetoothAudioAutoswitch = pkgs.writeShellScriptBin "bluetooth-audio-autoswitch" ''
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/bluetooth-audio-autoswitch} "$@"
+  '';
 
   bluetoothAudioAutoswitchToolPath = lib.makeBinPath [
     pkgs.pulseaudio
