@@ -11,7 +11,7 @@ let
 
   grokBotForMachine = pkgs.callPackage ../../applications/grok-bot/package.nix { };
 
-  hyprlandPythonLibraryPath = ./scripts/lib;
+  hyprlandPythonLibraryPath = pkgs.liveCheckoutPath ./scripts/lib;
 
   mkHyprlandPythonScript = name: file: mkHyprlandPythonScriptWithDeps name file [ ];
 
