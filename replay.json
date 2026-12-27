@@ -8,7 +8,7 @@
       ],
       "inputs": ["replay", "transcripts", "--tools", "Bash"],
       "prepare": [
-        "blood", "--db", ".blood-store", "build", "--release", "--frozen", "-o", "fleet-kernel",
+        "env", "BLOOD_CACHE_DIR=.blood-cache", "blood", "--db", ".blood-store", "build", "--release", "--frozen", "-o", "fleet-kernel",
         "machine-configuration/development/fleet-kernel/kernel"
       ],
       "runner": ["python3", "machine-configuration/development/fleet-kernel/replay/run_command_judgements.py"]
