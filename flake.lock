@@ -46,28 +46,6 @@
         "type": "github"
       }
     },
-    "agent-evals": {
-      "inputs": {
-        "nixpkgs": [
-          "dependencies",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798210641,
-        "narHash": "sha256-69RCnoRqmkhIexnlBVr5b8QSQHGfaqX++LAEEhXoRvc=",
-        "owner": "Castrozan",
-        "repo": "agent-evals",
-        "rev": "a261c5ff642de78923defcd28937c1bb2e914351",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "agent-evals",
-        "rev": "a261c5ff642de78923defcd28937c1bb2e914351",
-        "type": "github"
-      }
-    },
     "aquamarine": {
       "inputs": {
         "hyprutils": [
@@ -407,7 +385,6 @@
       "inputs": {
         "agenix": "agenix",
         "agent-api": "agent-api",
-        "agent-evals": "agent-evals",
         "arr-stack": "arr-stack",
         "avatar": "avatar",
         "avatar-release-aarch64-darwin": "avatar-release-aarch64-darwin",
