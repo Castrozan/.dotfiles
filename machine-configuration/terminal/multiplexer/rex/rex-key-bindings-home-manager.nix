@@ -28,7 +28,7 @@ in
           agentResumeCommandFinder = lib.getExe agentResumePackage;
           herdrPaneCommandLineOverRex = lib.getExe herdrPaneCommandLineOverRex;
         };
-    "rex/key_bindings.lua".source = ./program-configuration/key_bindings.lua;
+    "rex/key_bindings.lua".source = liveProgramConfiguration ./program-configuration/key_bindings.lua;
     "rex/pi_resume.lua".text = ''
       rex.set("resume.trust.pi_dotfiles", {
         command = {
