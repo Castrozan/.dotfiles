@@ -56,9 +56,11 @@ prepare_rebuild_memory_metrics() {
 finish_rebuild_memory_metrics() {
 	local rebuild_status="$1"
 	local metrics_directory="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-memory"
-	"$REBUILD_MEMORY_REPORTER" publish "$REBUILD_MEMORY_RECORDS" "$metrics_directory" \
-		"$REBUILD_MEMORY_ACTION" "$MACHINE_ALIAS" "$REBUILD_MEMORY_STARTED_AT" "$rebuild_status" ||
-		echo "error: could not persist rebuild memory metrics" >&2
+	if [ -f "$REBUILD_MEMORY_RECORDS" ]; then
+		"$REBUILD_MEMORY_REPORTER" publish "$REBUILD_MEMORY_RECORDS" "$metrics_directory" \
+			"$REBUILD_MEMORY_ACTION" "$MACHINE_ALIAS" "$REBUILD_MEMORY_STARTED_AT" "$rebuild_status" ||
+			echo "error: could not persist rebuild memory metrics" >&2
+	fi
 	rm -rf -- "$REBUILD_MEMORY_DIRECTORY"
 	exit "$rebuild_status"
 }
