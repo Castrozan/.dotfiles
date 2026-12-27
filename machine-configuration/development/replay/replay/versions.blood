@@ -77,9 +77,18 @@ pub fn unpack(repository: str, surface: Surface, commit: str, directory: str) ne
 
 priv fn note_heading(surface: Surface) -> str { "replay ${surface.name}" }
 
+priv fn write_note(repository: str, surface: Surface, versions: Versions, account: str) needs { std.sys.Process } fails { CannotReplay } {
+    let note = "${note_heading(surface)}\nfrom ${versions.before}\n${account.trim()}"
+    let written = git_answers(repository, ["notes", NOTES, "append", "--no-stripspace", "-m", note.clone(), versions.after.clone()]).is_some()
+    let kept = git_answers(repository, ["notes", NOTES, "show", versions.after.clone()]) ?? ""
+    if !written || !kept.contains(note) {
+        fail CannotReplay { reason: "${surface.name} is accepted at ${versions.after}, but git lost the note that says why; add it with git notes $NOTES append ${versions.after}" }
+    }
+}
+
 pub fn record_version(repository: str, surface: Surface, versions: Versions, account: str) -> bool needs { std.sys.Process } fails { CannotReplay } {
-    let note = "${note_heading(surface)}\nfrom ${versions.before}\n$account"
-    let _ = git(repository, ["notes", NOTES, "append", "-m", note, versions.after.clone()])?
     let expected = if versions.accepted.is_empty() { NO_COMMIT.clone() } else { versions.accepted.clone() }
-    git_answers(repository, ["update-ref", reference(surface), versions.after.clone(), expected]).is_some()
+    let moved = git_answers(repository, ["update-ref", reference(surface), versions.after.clone(), expected]).is_some()
+    if moved { write_note(repository, surface, versions, account)? }
+    moved
 }
