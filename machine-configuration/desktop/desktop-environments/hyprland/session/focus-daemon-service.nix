@@ -1,17 +1,11 @@
 { pkgs, ... }:
 let
-  hyprlandPythonLibraryPath = ../scripts/lib;
+  hyprlandPythonLibraryPath = pkgs.liveCheckoutPath ../scripts/lib;
 
-  daemonPackage =
-    let
-      pythonSource = pkgs.writeText "hypr-focus-daemon-source.py" (
-        builtins.readFile ../scripts/windows/focus_daemon.py
-      );
-    in
-    pkgs.writeShellScriptBin "hypr-focus-daemon" ''
-      export PYTHONPATH="${hyprlandPythonLibraryPath}:''${PYTHONPATH:-}"
-      exec ${pkgs.python312}/bin/python3 -P ${pythonSource} "$@"
-    '';
+  daemonPackage = pkgs.writeShellScriptBin "hypr-focus-daemon" ''
+    export PYTHONPATH="${hyprlandPythonLibraryPath}:''${PYTHONPATH:-}"
+    exec ${pkgs.python312}/bin/python3 -P ${pkgs.liveCheckoutPath ../scripts/windows/focus_daemon.py} "$@"
+  '';
 in
 {
   systemd.user.services.hypr-focus-daemon = {
