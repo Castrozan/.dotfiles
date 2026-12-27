@@ -42,6 +42,7 @@
     ../voice/hex-darwin-home-manager.nix
     inputs.home-assistant.homeManagerModules.remote
 
+    ../development/continuous-integration/mac-ci-fallback-home-manager.nix
     ../development/cost-monitoring/ccusage-home-manager.nix
     ../development/development-environments/devenv-home-manager.nix
     ../development/version-control/git-home-manager.nix
