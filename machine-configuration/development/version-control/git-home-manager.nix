@@ -21,8 +21,8 @@ let
   };
   guardPersonalHistory = pkgs.writeShellScript "guard-personal-history" ''
     export PATH="${pkgs.git}/bin:$PATH"
-    export PYTHONPATH="${../../../agent-harness/hooks/runtime/pre-tool-use/prohibited-words-guard}"
-    exec ${pkgs.python312}/bin/python3 ${../../../repository/git-hooks/personal-history}/guard_personal_history.py "$@"
+    export PYTHONPATH="${pkgs.liveCheckoutPath ../../../agent-harness/hooks/runtime/pre-tool-use/prohibited-words-guard}"
+    exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ../../../repository/git-hooks/personal-history}/guard_personal_history.py "$@"
   '';
   fleetKernel = import ../fleet-kernel/fleet-kernel-package.nix { inherit config inputs pkgs; };
 in
