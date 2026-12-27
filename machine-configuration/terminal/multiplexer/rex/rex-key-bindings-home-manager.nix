@@ -19,8 +19,9 @@ let
 in
 {
   xdg.configFile = {
-    "rex/claude_resume.lua".source = ./program-configuration/claude_resume.lua;
-    "rex/custom_actions.lua".source = ./program-configuration/custom_actions.lua;
+    "rex/claude_resume.lua".source = liveProgramConfiguration ./program-configuration/claude_resume.lua;
+    "rex/custom_actions.lua".source =
+      liveProgramConfiguration ./program-configuration/custom_actions.lua;
     "rex/agent_resume_action.lua".source =
       pkgs.replaceVars ./program-configuration/agent_resume_action.lua
         {
