@@ -72,7 +72,7 @@ let
           browser
           speech
           pkgs.ffmpeg
-          pkgs.yt-dlp
+          videoDownload
           pkgs.git
           pkgs.bash
         ]
