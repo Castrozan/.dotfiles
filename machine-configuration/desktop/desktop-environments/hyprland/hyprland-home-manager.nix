@@ -24,7 +24,9 @@
   ];
 
   home = {
-    file.".config/hypr".source = ./program-configuration;
+    file.".config/hypr".source = config.lib.file.mkOutOfStoreSymlink (
+      pkgs.liveCheckoutPath ./program-configuration
+    );
 
     activation.ensureMonitorOverrideFile = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
       touch "$HOME/.cache/hypr-monitors-override.conf"
