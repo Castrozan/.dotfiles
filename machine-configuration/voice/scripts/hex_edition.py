@@ -82,6 +82,7 @@ def configure_blood():
     settings = json.loads((VOICE_DIRECTORY / "blood-hex-settings.json").read_text())
     for key, value in settings.items():
         blood("--setting", key, value)
+    blood("router", "set", "send", "off")
 
 
 def quit_blood():
