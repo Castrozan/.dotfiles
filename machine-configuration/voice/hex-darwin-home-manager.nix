@@ -20,6 +20,11 @@ let
 in
 {
   home = {
+    packages = [
+      (pkgs.writeShellScriptBin "hex-dictation" ''
+        exec ${pkgs.python312}/bin/python3 -I ${pkgs.liveCheckoutPath ./scripts/hex_dictation.py} "$@"
+      '')
+    ];
     file = {
       ".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
       ".local/share/hex-annotate-guide/SKILL.md".source = "${inputs.hex}/skills/hex-annotate/SKILL.md";
@@ -33,7 +38,7 @@ in
         ${vocabularyCommands}
         # enable_on_launch requires listener_control, which Hex does not provide on macOS.
         run ${hexCommand} launch-at-login on
-      else
+      elif [ ! -S "$HOME/.blood-hex/ctl.sock" ]; then
         warnEcho "Hex is not responding. Open Hex, then rebuild to apply its settings."
       fi
     '';

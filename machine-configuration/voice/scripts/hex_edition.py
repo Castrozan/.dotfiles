@@ -23,7 +23,7 @@ BLOOD_SPEECH_MODEL = (
     / "Library/Application Support/hex/models/cohere-transcribe-2.0-Q8_0.gguf"
 )
 CHOSEN_EDITION = Path.home() / ".local/state/hex-edition"
-EDITIONS = ("blood", "classic")
+EXECUTABLES = {"blood": BLOOD_HEX, "classic": CLASSIC_HEX}
 
 
 def wait_until(condition, seconds, failure):
@@ -155,7 +155,6 @@ def switch_to(edition):
         start_blood()
     except (RuntimeError, OSError, subprocess.CalledProcessError):
         start_classic()
-        choose("classic")
         raise
     choose("blood")
 
@@ -167,19 +166,21 @@ def main():
     )
     parser.add_argument(
         "edition",
-        choices=[*EDITIONS, "start", "status"],
+        choices=[*EXECUTABLES, "start", "status"],
         help="blood or classic switches and is remembered; start opens the remembered one",
     )
     requested = parser.parse_args().edition
     if requested == "status":
         running = [
             name
-            for name, executable in zip(EDITIONS, (BLOOD_HEX, CLASSIC_HEX))
+            for name, executable in EXECUTABLES.items()
             if is_running(executable)
         ]
         print(f"chosen: {chosen_edition()}, running: {', '.join(running) or 'none'}")
         return
     edition = chosen_edition() if requested == "start" else requested
+    if requested == "start" and is_running(EXECUTABLES[edition]):
+        return
     switch_to(edition)
     print(f"Dictation now runs on {edition} Hex.")
 

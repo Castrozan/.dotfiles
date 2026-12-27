@@ -1,5 +1,6 @@
+{ userBinPath }:
 let
-  hexDictationCommand = "/Applications/Hex.app/Contents/MacOS/hex dictation";
+  hexDictationCommand = "${userBinPath}/hex-dictation";
 in
 [
   {
