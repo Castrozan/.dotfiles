@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   wallpaperSources = import ../../../appearance/theming/wallpaper-sources.nix;
   wallpapersDirectory = "${config.xdg.dataHome}/wallpapers";
@@ -50,14 +55,12 @@ in
       mkdir -p ${wallpapersDirectory}
       touch $HOME/.config/hypr-theme/current/theme/hyprland.conf
 
-      find ${wallpapersDirectory} -maxdepth 1 -type l ! -exec test -e {} \; -delete
-
-      ${builtins.concatStringsSep "\n      " (
-        map (
-          file:
-          ''ln -sf "${dotfilesThemingWallpapersPath}/${wallpaperSources.${file}}" "${wallpapersDirectory}/${file}"''
-        ) wallpaperFiles
-      )}
+      find ${wallpapersDirectory} -maxdepth 1 -xtype l -delete
+      ln -sf -t ${wallpapersDirectory} ${
+        lib.escapeShellArgs (
+          map (file: "${dotfilesThemingWallpapersPath}/${wallpaperSources.${file}}") wallpaperFiles
+        )
+      }
 
       ${pkgs.python3}/bin/python3 ${pkgs.liveCheckoutPath ../scripts/theme/repair_wallpaper_links.py}
     '';
