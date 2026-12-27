@@ -106,8 +106,15 @@ prepare_exclusive_rebuild_lock() {
 		"rebuild" "$TYPICAL_REBUILD_DURATION_SECONDS" "$REBUILD_SWITCH_LOG_PATH"
 }
 
+submodules_match_their_pins() {
+	local submodule_states
+	submodule_states="$(git -C "$DOTFILES_DIRECTORY" submodule status --recursive)" || return 1
+	! grep -q '^[^ ]' <<<"$submodule_states"
+}
+
 initialize_git_submodules() {
 	[ -f "${DOTFILES_DIRECTORY}/.gitmodules" ] || return 0
+	submodules_match_their_pins && return 0
 	local submodule_path
 	while read -r _ submodule_path; do
 		git -C "$DOTFILES_DIRECTORY" -c merge.ff=only -c advice.diverging=false \
