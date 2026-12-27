@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  commandLauncherScripts = ./scripts/command-launcher;
+  commandLauncherScripts = pkgs.liveCheckoutPath ./scripts/command-launcher;
 
   commandHistoryRankerBackend = pkgs.hstr.overrideAttrs (previous: {
     pname = "command-history-ranker-backend";
