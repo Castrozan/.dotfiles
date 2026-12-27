@@ -17,8 +17,8 @@ system_derivation="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORT
 	"$RUN_WITH_LOCAL_SUBMODULES" "$ACTIVATABLE_SYSTEM_INSTALLABLE" \
 	nix --extra-experimental-features "nix-command flakes" eval \
 	--raw "$@" -- "${ACTIVATABLE_SYSTEM_INSTALLABLE}.drvPath")"
-"$REBUILD_MEMORY_REPORTER" run cache_lookup "$LOOK_UP_MISSING_OUTPUTS" "$system_derivation"
-activatable_system="$("$REBUILD_MEMORY_REPORTER" run realization \
+"${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run cache_lookup "$LOOK_UP_MISSING_OUTPUTS" "$system_derivation"
+activatable_system="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run realization \
 	"$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
 	nix --extra-experimental-features "nix-command flakes" build \
 	--max-jobs "$PARALLEL_SMALL_DERIVATION_BUILDS" --no-link --print-out-paths "$@" -- "${system_derivation}^*")"

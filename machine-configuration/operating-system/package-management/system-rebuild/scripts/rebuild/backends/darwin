@@ -145,8 +145,14 @@ delete_unused_application_bundles_once_a_day() {
 	delete_unused_application_bundles_with_terminal_app_management_grant
 }
 
+apply_macos_theme_appearance() {
+	command -v apply-macos-theme-appearance >/dev/null 2>&1 || return 0
+	apply-macos-theme-appearance
+}
+
 backend_after_switch() {
 	{
+		apply_macos_theme_appearance || true
 		reload_hammerspoon_config
 		delete_unused_application_bundles_once_a_day
 	} </dev/null >"${REBUILD_SWITCH_LOG_PATH}.after-switch" 2>&1 &
