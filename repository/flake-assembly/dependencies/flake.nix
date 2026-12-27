@@ -25,7 +25,6 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-
     hammerspoon = {
       url = "git+ssh://git@github.com/Castrozan/hammerspoon-config?ref=main&rev=4dad3e5f39289a0c1e8372ce2cbde15ecc7a35be";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -33,7 +32,7 @@
     };
 
     agent-api = {
-      url = "github:Castrozan/agent-api/dfb229bec26efde6e800880a1dc728114e029fa8";
+      url = "github:Castrozan/agent-api/9df8d6e28b889e01de587fb66ed1237acc64570a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
