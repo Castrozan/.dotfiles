@@ -31,7 +31,7 @@ let
     export CONFIG_DIR=${lib.escapeShellArg obsidianHeadlessConfigDirectory}
     export VAULT_PATH=${lib.escapeShellArg vaultPath}
     export PATH=${pkgs.gnused}/bin:$PATH
-    ${builtins.readFile ./scripts/place-obsidian-headless-secrets.sh}
+    exec ${pkgs.bash}/bin/bash ${pkgs.liveCheckoutPath ./scripts/place-obsidian-headless-secrets.sh} "$@"
   '';
 
   obsidianHeadlessWrapper = pkgs.writeShellScriptBin "ob" ''
