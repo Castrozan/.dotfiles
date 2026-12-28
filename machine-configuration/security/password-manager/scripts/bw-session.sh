@@ -6,6 +6,7 @@ usage: bw-session [ACCOUNT]               unlock the account and print its sessi
 ACCOUNT defaults to personal. A search can find several items: list them, then get one by id.
   bw-session -- list items --search TERM
   bw-session -- get password ID
+  bw-session -- get password ID | CMD     feed a secret to a command without showing it
 Store with get template item, jq, encode and create item. Repeat the call when bw says it is locked.
 HELP
 }
