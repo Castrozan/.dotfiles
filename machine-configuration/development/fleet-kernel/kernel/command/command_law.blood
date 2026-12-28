@@ -49,7 +49,7 @@ pub fn CommandLaw.reason(law: CommandLaw) -> str {
         .DirenvIsNotUsed => "Use 'devenv shell' or 'devenv shell -- command' instead of direnv. Read the workspace skill for more information."
         .LaunchctlSubmitIsForever => "launchctl submit creates a KeepAlive job that launchd relaunches every time it exits, forever. Run one-shot work through the harness's background execution facility."
         .HerdrClosesAreLiteral => "A herdr workspace/tab/pane close needs a literal target id like w2F:t3 to avoid blind work drop. Read the herdr skill for more information."
-        .HeadlessClaudeIsSanctioned => "claude -p/--print needs the prefix CLAUDE_HEADLESS_SANCTIONED=1 for a sanctioned one-off; otherwise drive an interactive session. Read the orchestrate skill for more information."
+        .HeadlessClaudeIsSanctioned => "claude -p/--print needs the prefix CLAUDE_HEADLESS_SANCTIONED=1 for a sanctioned one-off; otherwise launch a session through 'agent-session --help'."
         .DestructionIsForHumans => "This agent may not run destructive system commands. Ask the human to run it."
     }
 }
