@@ -69,7 +69,7 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    from feature_events import observe
+    from machine_status.feature_events import observe
 
     arguments = sys.argv[1:]
     feature = (

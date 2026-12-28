@@ -42,3 +42,7 @@
 	path = tools/wellkept
 	url = git@github.com:Castrozan/wellkept.git
 	update = merge
+[submodule "tools/machine-status"]
+	path = tools/machine-status
+	url = https://github.com/Castrozan/machine-status.git
+	update = merge

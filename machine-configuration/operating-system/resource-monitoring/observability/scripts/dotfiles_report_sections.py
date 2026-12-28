@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 MAX_SOURCE_BYTES = 128 * 1024
@@ -113,3 +114,23 @@ def latest_sampler_measurements():
         return sampler_measurements(recent_sampler_lines(path)) if path else []
     except OSError:
         return []
+
+
+def print_latest_rebuild():
+    rebuild = latest_rebuild()
+    if not rebuild:
+        return
+    print(f"  finished {rebuild['finished_at']}, exit {rebuild['exit_status']}")
+    for phase in rebuild["phases"]:
+        print(f"  {phase['phase']:27} {phase['wall_seconds']:8.2f} s")
+
+
+def print_host_samples():
+    for sample in latest_sampler_measurements():
+        labels = ",".join(sample["labels"].values())
+        name = f"{sample['metric']}[{labels}]" if labels else sample["metric"]
+        print(f"  {name:34} {sample['value']:12.2f}  {sample['timestamp']}")
+
+
+if __name__ == "__main__":
+    {"rebuild": print_latest_rebuild, "samples": print_host_samples}[sys.argv[1]]()

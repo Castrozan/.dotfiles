@@ -25,7 +25,7 @@ in
     ../../../media/video-download/video-download-system.nix
     ../../../security/secrets/agenix-nixos.nix
     ../../../operating-system/package-management/system-rebuild/nixos-rebuild-guard-nixos.nix
-    ../../../operating-system/resource-monitoring/observability/observability-execution-nixos.nix
+    ../../../operating-system/resource-monitoring/observability/machine-status-nixos.nix
     ../../../network/vpn/protonvpn/protonvpn-nixos.nix
     ../../../network/tailscale/tailscale-nixos.nix
     ../../../operating-system/manual-pages/man-cache-nixos.nix

@@ -1,1 +1,1 @@
-{"does":"Health failures are reported on Discord through the existing bot.","paths":["machine-configuration/operating-system/resource-monitoring/observability/health/scripts/health_report.py","machine-configuration/operating-system/resource-monitoring/observability/health/health-report-home-manager.nix"]}
+{"does":"Health failures are reported on Discord through the existing bot.","paths":["machine-configuration/operating-system/resource-monitoring/observability/machine-status-home-manager.nix"]}

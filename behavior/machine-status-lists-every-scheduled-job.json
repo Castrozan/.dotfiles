@@ -1,1 +1,0 @@
-{"does":"The runs of every scheduled job are recorded by name, not only those of chosen jobs.","paths":["machine-configuration/operating-system/resource-monitoring/observability/scripts/job_runs.py","machine-configuration/operating-system/resource-monitoring/observability/scripts/machine_status.py"]}
