@@ -65,7 +65,8 @@ def listed(keys: list[str], problems: dict[str, dict]) -> list[str]:
     lines = []
     for key in keys[:LISTED_PROBLEMS]:
         reason = problems[key]["reason"]
-        lines.append(f"- {key}" + (f": {reason}" if reason else ""))
+        label = key.replace(": ", " ", 1)
+        lines.append(f"- {label}" + (f": {reason}" if reason else ""))
     if len(keys) > LISTED_PROBLEMS:
         lines.append(f"- and {len(keys) - LISTED_PROBLEMS} more")
     return lines
