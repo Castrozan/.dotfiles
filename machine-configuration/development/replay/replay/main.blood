@@ -6,12 +6,18 @@ difference. A repository declares its programs, called surfaces, in replay.json.
 
   replay [SURFACE...] [--all] [--reader AGENT]           compare; --all runs every past input, not 2,000
   replay accept SURFACE --because WHY [--at COMMIT]      make a version the accepted one
-  replay [SURFACE] [--commits A,B]                       report behavior these commits changed without being asked
+  replay [SURFACE] [--commits A,B] [--transcript FILE]   report behavior these commits changed without being asked
+  replay behavior list [PATH...]                         print the behavior Lucas asked for, all or for these paths
+  replay behavior set NAME --does TEXT --paths A,B       record one behavior he asked for, with its reason in TEXT
+  replay behavior drop NAME                              remove one he no longer wants
   replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
 
 --commits is for a surface of the kind unrequested-changes: a model reads the program before and after the commits. It
 needs only a name, that kind and its paths in replay.json, reads HEAD when no commit is given, and never reads a commit
-twice.
+twice. --transcript is the Claude Code session that made them, read for what Lucas asked.
+
+A recorded behavior is one file, behavior/NAME.json, in the repository whose code does it. The list joins this checkout
+with the last fetched origin/HEAD, and an entry has authority once it is there.
 
 Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
 It exits 0 without differences, 1 with differences and 2 when it could not replay.
@@ -29,10 +35,13 @@ priv struct Arguments {
     every_input: bool
     reader: str
     commits: Vec<str>
+    does: str
+    paths: Vec<str>
+    transcript: str
 }
 
 priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
-    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false, reader: "", commits: [] }
+    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false, reader: "", commits: [], does: "", paths: [], transcript: "" }
     let index: u64 = 0
     while index < given.len() {
         let word = given[index]
@@ -45,6 +54,9 @@ priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
             "--tools" => { parsed.tools = value.split(",") }
             "--part" => { parsed.part = value }
             "--commits" => { parsed.commits = value.split(",") }
+            "--does" => { parsed.does = value.clone() }
+            "--paths" => { parsed.paths = value.split(",") }
+            "--transcript" => { parsed.transcript = value.clone() }
             "--reader" => { parsed.reader = value }
             _ => fail CannotReplay { reason: "$word is not an option\n$USAGE" },
         }
@@ -112,6 +124,11 @@ let filter = ToolFilter { names: given.tools.clone() }
         return SAME
     }
     let repository = git(".", ["rev-parse", "--show-toplevel"])?
+    if !given.words.is_empty() && given.words[0] == "behavior" {
+        let words: Vec<str> = []
+        for index in 1..given.words.len() { words.push(given.words[index].clone()) }
+        return keep_behavior(repository, words, given.does, given.paths)?
+    }
     let surfaces = if given.commits.is_empty() { surfaces_of(repository)? } else { surfaces_at(repository, given.commits[given.commits.len() - 1])? }
     if given.words.len() == 2 && given.words[0] == "accept" {
         let accepted = surface_named(surfaces, given.words[1])?
@@ -122,7 +139,7 @@ let filter = ToolFilter { names: given.tools.clone() }
     for surface in surfaces {
         if !given.words.is_empty() && !given.words.contains(surface.name) { continue }
         if surface.is_read_for_unrequested_changes() {
-            outcome = std.num.max(outcome, read_for_unrequested_changes(repository, surface, given.commits)?)
+            outcome = std.num.max(outcome, read_for_unrequested_changes(repository, surface, given.commits, given.transcript)?)
             continue
         }
         if !given.commits.is_empty() { continue }

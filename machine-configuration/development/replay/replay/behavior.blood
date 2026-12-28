@@ -1,0 +1,237 @@
+namespace replay
+
+pub const BEHAVIOR_FOLDER: str = "behavior"
+priv const SHARED_BRANCH: str = "origin/HEAD"
+priv const LONGEST_BEHAVIOR: u64 = 300
+priv const LONGEST_NAME: u64 = 60
+priv const LONGEST_RECORD: u64 = 40000
+
+@derive(std.Json)
+priv struct EntryFile {
+    does: str
+    paths: Vec<str>
+}
+
+pub struct Entry {
+    pub name: str
+    pub does: str
+    pub paths: Vec<str>
+    pub accepted: bool
+}
+
+pub struct Record {
+    pub entries: Vec<Entry>
+    pub damaged: Vec<str>
+    pub shared: bool
+}
+
+pub struct EntryChange {
+    pub name: str
+    pub before: str
+    pub after: str
+}
+
+pub fn file_of_entry(name: str) -> str { "$BEHAVIOR_FOLDER/$name.json" }
+
+priv fn name_in(file: str) -> Option<str> {
+    if !file.starts_with("$BEHAVIOR_FOLDER/") || !file.ends_with(".json") { return .None }
+    let name = file[(BEHAVIOR_FOLDER.len() + 1)..(file.len() - ".json".len())].clone()
+    if name.contains("/") { .None } else { .Some(name) }
+}
+
+priv fn texts_at(repository: str, commit: str) -> Map<str, str> needs { std.sys.Process } {
+    let texts: Map<str, str> = Map.new()
+    let found = git_answers(repository, ["-c", "core.quotePath=false", "grep", "-I", "--full-name", "-e", "", commit.clone(), "--", BEHAVIOR_FOLDER.clone()]) ?? ""
+    let mark = "$commit:"
+    for line in found.lines() {
+        if !line.starts_with(mark) { continue }
+        let rest = line[mark.len()..].clone()
+        let end = std.text.find(rest, ":") catch { NotFound => continue }
+        let .Some(name) = name_in(rest[..end].clone()) else { continue }
+        texts.insert(name.clone(), "${texts.lookup(name) ?? ""}${rest[(end + 1)..]}\n")
+    }
+    texts
+}
+
+priv fn texts_in_folder(repository: str) -> Map<str, str> needs { std.sys.Fs } {
+    let texts: Map<str, str> = Map.new()
+    for item in std.sys.Fs.list("$repository/$BEHAVIOR_FOLDER") ?? [] {
+        let .Some(name) = name_in("$BEHAVIOR_FOLDER/${item.name}") else { continue }
+        texts.insert(name, std.sys.Fs.read_text("$repository/$BEHAVIOR_FOLDER/${item.name}") ?? "")
+    }
+    texts
+}
+
+priv fn same_text(left: Option<str>, right: Option<str>) -> bool { (left ?? "").trim() == (right ?? "").trim() }
+
+priv fn combined(here: Map<str, str>, base: Map<str, str>, shared: Map<str, str>, has_shared: bool) -> Record {
+    let names: Vec<str> = []
+    for name in here.keys_view() { names.push(name.clone()) }
+    for name in shared.keys_view() { if !here.contains(name) { names.push(name.clone()) } }
+    names.sort()
+    let record = Record { entries: [], damaged: [], shared: has_shared }
+    for name in names {
+        let own = here.lookup(name)
+        let theirs = shared.lookup(name)
+        let changed_here = !same_text(own, base.lookup(name))
+        let chosen = if !has_shared || changed_here { own.clone() } else { theirs.clone() }
+        let .Some(text) = chosen else { continue }
+        let file = std.json.decode<EntryFile>(text.clone()) catch { _ => { record.damaged.push(file_of_entry(name)); continue } }
+        record.entries.push(Entry { name: name.clone(), does: file.does, paths: file.paths, accepted: has_shared && same_text(.Some(text), theirs) })
+    }
+    record
+}
+
+priv fn combined_with_shared(repository: str, here: Map<str, str>, commit: str) -> Record needs { std.sys.Process } {
+    let shared = git_answers(repository, ["rev-parse", "--verify", "--quiet", SHARED_BRANCH.clone()]) ?? ""
+    if shared.is_empty() { return combined(here, Map.new(), Map.new(), false) }
+    let base = git_answers(repository, ["merge-base", commit.clone(), shared.clone()]) ?? ""
+    let shared_texts = texts_at(repository, shared)
+    let base_texts: Map<str, str> = if base.is_empty() { Map.new() } else if base == shared { shared_texts.clone() } else { texts_at(repository, base) }
+    combined(here, base_texts, shared_texts, true)
+}
+
+pub fn record_before(repository: str, commit: str) -> Record needs { std.sys.Process } {
+    combined_with_shared(repository, texts_at(repository, commit), commit)
+}
+
+pub fn record_now(repository: str) -> Record needs { std.sys.Fs, std.sys.Process } {
+    combined_with_shared(repository, texts_in_folder(repository), "HEAD")
+}
+
+pub fn covers(entry_path: str, path: str) -> bool { path == entry_path || path.starts_with("$entry_path/") }
+
+priv fn touches(entry: Entry, path: str) -> bool {
+    if path.is_empty() { return true }
+    for entry_path in entry.paths { if covers(entry_path, path) || covers(path, entry_path) { return true } }
+    false
+}
+
+pub fn matches_any(entry: Entry, files: Vec<str>) -> bool {
+    for file in files { for path in entry.paths { if covers(path, file) { return true } } }
+    false
+}
+
+pub fn entry_line(entry: Entry) -> str {
+    let mark = if entry.accepted { "" } else { " (on this branch only)" }
+    "${entry.name}$mark: ${entry.does} [${std.text.join(entry.paths, ", ")}]"
+}
+
+pub fn record_for_reader(record: Record, changed: Vec<str>) -> str {
+    let first: Vec<str> = []
+    let rest: Vec<str> = []
+    for entry in record.entries { if matches_any(entry, changed) { first.push(entry_line(entry)) } else { rest.push(entry_line(entry)) } }
+    let text = ""
+    let left_out: Vec<str> = []
+    for line in rest { first.push(line.clone()) }
+    for line in first {
+        if text.len() + line.len() < LONGEST_RECORD { text.push("- $line\n") } else { left_out.push(line.split(":")[0].clone()) }
+    }
+    if !left_out.is_empty() { text.push("Left out for length: ${std.text.join(left_out, ", ")}\n") }
+    text
+}
+
+pub fn entry_changes(repository: str, before: str, after: str) -> Vec<EntryChange> needs { std.sys.Process } {
+    let old = texts_at(repository, before)
+    let new = texts_at(repository, after)
+    let changes: Vec<EntryChange> = []
+    for name in old.keys_view() {
+        if !same_text(old.lookup(name), new.lookup(name)) {
+            changes.push(EntryChange { name: name.clone(), before: old.lookup(name) ?? "", after: new.lookup(name) ?? "" })
+        }
+    }
+    for name in new.keys_view() {
+        if !old.contains(name) { changes.push(EntryChange { name: name.clone(), before: "", after: new.lookup(name) ?? "" }) }
+    }
+    changes
+}
+
+pub fn is_as_proposed(change: EntryChange, does: str, paths: Vec<str>) -> bool {
+    let file = std.json.decode<EntryFile>(change.after.clone()) catch { _ => return false }
+    file.does == does && std.text.join(file.paths, ",") == std.text.join(paths, ",")
+}
+
+pub fn quoted_for_shell(text: str) -> str { "'${text.replace("'", "'\\''")}'" }
+
+pub fn command_to_set(name: str, does: str, paths: Vec<str>) -> str {
+    "replay behavior set ${quoted_for_shell(name)} --does ${quoted_for_shell(does)} --paths ${quoted_for_shell(std.text.join(paths, ","))}"
+}
+
+priv fn is_entry_name(name: str) -> bool {
+    if name.is_empty() || name.len() > LONGEST_NAME || name.starts_with("-") { return false }
+    for index in 0..name.len() {
+        let byte = name.byte(index)
+        if !((byte >= 'a' && byte <= 'z') || (byte >= '0' && byte <= '9') || byte == '-') { return false }
+    }
+    true
+}
+
+priv fn path_in(repository: str, given: str) -> str needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    let folder = git_answers(".", ["rev-parse", "--show-prefix"]) ?? ""
+    let whole = std.path.normalize(if given.starts_with("/") { given.clone() } else { "$repository/$folder$given" })
+    let real = std.sys.Fs.resolve(whole) ?? whole
+    if real == repository { return "" }
+    if !real.starts_with("$repository/") { fail CannotReplay { reason: "$given is outside $repository" } }
+    real[(repository.len() + 1)..].clone()
+}
+
+priv fn set_entry(repository: str, name: str, does: str, given: Vec<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    if !is_entry_name(name) { fail CannotReplay { reason: "a name has 1 to $LONGEST_NAME small letters, digits and dashes" } }
+    let text = std.text.join(std.text.split_whitespace(does), " ")
+    if text.is_empty() || text.len() > LONGEST_BEHAVIOR { fail CannotReplay { reason: "--does needs 1 to $LONGEST_BEHAVIOR bytes, and this has ${text.len()}" } }
+    if given.is_empty() { fail CannotReplay { reason: "--paths needs the files or folders whose code does this" } }
+    let paths: Vec<str> = []
+    for path in given {
+        let inside = path_in(repository, path.trim())?
+        if inside.is_empty() { fail CannotReplay { reason: "name the files or folders that do this, not the whole repository" } }
+        if !(std.sys.Fs.exists("$repository/$inside")?) { fail CannotReplay { reason: "$path matches nothing in $repository" } }
+        paths.push(inside)
+    }
+    std.sys.Fs.make_dir_all("$repository/$BEHAVIOR_FOLDER")?
+    std.sys.Fs.write_atomic("$repository/${file_of_entry(name)}", "${std.json.encode(EntryFile { does: text, paths })}\n")?
+    std.sys.Stdio.write_out("Wrote ${file_of_entry(name)}. Commit it with the work. Everyone who can read the repository can read it, so it must hold no\nquote, person, company, machine or session. It has authority once it is on $SHARED_BRANCH.\n")?
+    let checked = false
+    for surface in surfaces_of(repository) ?? [] { if surface.is_read_for_unrequested_changes() { checked = true } }
+    if !checked { std.sys.Stdio.write_out("Finished turns are not checked against it here: $SURFACE_FILE has no surface of the kind unrequested-changes.\n")? }
+}
+
+priv fn drop_entry(repository: str, name: str) needs { std.sys.Fs, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let file = file_of_entry(name)
+    if !is_entry_name(name) || !(std.sys.Fs.exists("$repository/$file")?) {
+        fail CannotReplay { reason: "$file is not in this checkout; if replay behavior list shows $name, take in $SHARED_BRANCH first" }
+    }
+    std.sys.Fs.remove("$repository/$file")?
+    std.sys.Stdio.write_out("Dropped $file. Commit it with the work.\n")?
+}
+
+priv fn list_entries(repository: str, given: Vec<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let wanted: Vec<str> = []
+    for path in given { wanted.push(path_in(repository, path)?) }
+    let record = record_now(repository)
+    let files = (git_answers(repository, ["-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"]) ?? "").lines()
+    for entry in record.entries {
+        let shown = wanted.is_empty()
+        for path in wanted { if touches(entry, path) { shown = true } }
+        if !shown { continue }
+        let lost = if matches_any(entry, files) { "" } else { " (its paths match nothing here)" }
+        std.sys.Stdio.write_out("${entry_line(entry)}$lost\n")?
+    }
+    if !wanted.is_empty() { return }
+    for file in record.damaged { std.sys.Stdio.write_out("$file is not a readable entry and was skipped\n")? }
+    if !record.shared { std.sys.Stdio.write_out("There is no $SHARED_BRANCH here, so only this checkout was read and no entry has authority.\n")? }
+}
+
+pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let action = words.get_cloned(0) ?? "list"
+    if action == "list" {
+        let paths_listed: Vec<str> = []
+        for index in 1..words.len() { paths_listed.push(words[index].clone()) }
+        list_entries(repository, paths_listed)?
+        return SAME
+    }
+    let .Some(name) = words.get_cloned(1) else { fail CannotReplay { reason: "replay behavior is followed by list [PATH...], set NAME --does TEXT --paths A,B or drop NAME" } }
+    if words.len() != 2 { fail CannotReplay { reason: "$action takes one name" } }
+    if action == "set" { set_entry(repository, name, does, paths)?; return SAME }
+    if action == "drop" { drop_entry(repository, name)?; return SAME }
+    fail CannotReplay { reason: "$action is not list, set or drop" }
+}

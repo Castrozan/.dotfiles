@@ -4,6 +4,7 @@ priv const LONGEST_DIFF: u64 = 200000
 priv const MOST_ROUNDS: u64 = 2
 priv const ROUNDS_END_AFTER_SECONDS: i64 = 3600
 priv const REPORTED: str = "reported"
+priv const PROPOSED: str = "proposed"
 priv const CLEAN: str = "clean"
 priv const TOO_LARGE: str = "too large"
 priv const TOO_MANY_ROUNDS: str = "too many rounds"
@@ -16,6 +17,8 @@ priv struct PastReading {
     commits: Vec<str>
     patches: Vec<str>
     changes: Vec<UnrequestedChange>
+    @std.Json(default: true) entries: Vec<UnsupportedEntry>
+    @std.Json(default: true) record: Vec<ProposedEntry>
     tokens: u64
     cached_tokens: u64
     seconds: u64
@@ -121,15 +124,18 @@ priv fn commits_listed(repository: str, before: str, after: str) -> str needs { 
     git(repository, ["log", "--reverse", "--format=  %h %s", "$before..$after"])?
 }
 
-priv fn change_report(surface: Surface, changes: Vec<UnrequestedChange>, listed: str) -> str {
-    let report = "${surface.name}: your finished change also altered behavior its commit messages do not ask for.\n\nCommits read:\n  ${listed.trim()}\n"
-    for index in 0..changes.len() {
-        let change = changes[index]
-        let line = if change.line.starts_with("after/") { change.line["after/".len()..].clone() } else { change.line.clone() }
-        report.push("\n${index + 1}. $line\n   When: ${change.input}\n   Before: ${change.before}\n   Now: ${change.after}\n")
+priv fn changed_files(repository: str, before: str, after: str) -> Vec<str> needs { std.sys.Process } fails { CannotReplay } {
+    git(repository, ["-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", before.clone(), after.clone()])?.lines()
+}
+
+priv fn only_records_proposals(files: Vec<str>, edits: Vec<EntryChange>, readings: Vec<PastReading>) -> bool {
+    if edits.len() != files.len() { return false }
+    for edit in edits {
+        let proposed = false
+        for reading in readings { for entry in reading.record { if entry.name == edit.name && is_as_proposed(edit, entry.does, entry.paths) { proposed = true } } }
+        if !proposed { return false }
     }
-    report.push("\nA model read the code and ran nothing, so check each one first. Fix an accident in a new commit. If Lucas asked for the\nchange, or the finding is wrong, change nothing.\n")
-    report
+    true
 }
 
 priv struct ReadRequest {
@@ -137,30 +143,38 @@ priv struct ReadRequest {
     surface: Surface
     scratch: str
     readings_path: str
+    transcript: str
 }
 
-priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let before = run[0].parent
     let after = run[run.len() - 1].name
-    if !changes_product_code(request.repository, request.surface, before, after)? { return SAME }
+    let edits = entry_changes(request.repository, before, after)
+    let files = changed_files(request.repository, before, after)?
+    if edits.is_empty() && !changes_product_code(request.repository, request.surface, before, after)? { return SAME }
+    if !edits.is_empty() && only_records_proposals(files, edits, readings) { return SAME }
+    let record = record_before(request.repository, before)
+    let after_files = git(request.repository, ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", after.clone()])?.lines()
+    let before_files = git(request.repository, ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", before.clone()])?.lines()
+    let plain = "${edits_listed(edits)}${lost_entries(record, before_files, after_files)}"
     let now = std.time.wall_ns() / 1000000000
     let round = round_after(readings, patch_of(request.repository, before)?, now)
     let names: Vec<str> = []
     let patches: Vec<str> = []
     for commit in run { names.push(commit.name.clone()); patches.push(commit.patch.clone()) }
-    let reading = PastReading { at: now, outcome: "", round, commits: names, patches, changes: [], tokens: 0, cached_tokens: 0, seconds: 0 }
+    let reading = PastReading { at: now, outcome: "", round, commits: names, patches, changes: [], entries: [], record: [], tokens: 0, cached_tokens: 0, seconds: 0 }
     let listed = commits_listed(request.repository, before, after)?
     if round > MOST_ROUNDS {
         reading.outcome = TOO_MANY_ROUNDS.clone()
         remember(request.readings_path, reading)?
-        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $MOST_ROUNDS changes before it were each reported within the hour. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n")?
+        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $MOST_ROUNDS changes before it were each reported within the hour. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n$plain")?
         return NOT_REPLAYED
     }
     let diff = git(request.repository, ["diff", "-M", "-U8", before.clone(), after.clone()])?
     if diff.len() > LONGEST_DIFF {
         reading.outcome = TOO_LARGE.clone()
         remember(request.readings_path, reading)?
-        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the change is ${diff.len()} bytes and the limit is $LONGEST_DIFF. Look yourself for behavior nobody\nasked to change in:\n  ${listed.trim()}\n")?
+        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the change is ${diff.len()} bytes and the limit is $LONGEST_DIFF. Look yourself for behavior nobody\nasked to change in:\n  ${listed.trim()}\n$plain")?
         return NOT_REPLAYED
     }
     let folder = "${request.scratch}/change"
@@ -169,34 +183,45 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     unpack_without_tests(request.repository, before, "$folder/before")?
     unpack_without_tests(request.repository, after, "$folder/after")?
     let requested = git(request.repository, ["log", "--reverse", "--format=%B", "$before..$after"])?
-    let read = read_both_versions(folder, "<request>\n$requested\n</request>\n\n<diff>\n$diff\n</diff>")?
-    reading.outcome = if read.changes.is_empty() { CLEAN.clone() } else { REPORTED.clone() }
-    reading.changes = read.changes
+    let asked = words_asked(request.transcript)?
+    let words = if asked.known { asked.text.clone() } else { "unavailable" }
+    let read = read_both_versions(folder, "<lucas>\n$words\n</lucas>\n\n<behavior>\n${record_for_reader(record, files)}</behavior>\n\n<commit_messages>\n$requested\n</commit_messages>\n\n<diff>\n$diff\n</diff>")?
+    reading.changes = read.answer.changes
+    if asked.known {
+        reading.entries = read.answer.entries
+        reading.record = read.answer.record
+    }
+    let lost = lost_entries(record, before_files, after_files)
+    reading.outcome = if !reading.changes.is_empty() || !reading.entries.is_empty() { REPORTED.clone() }
+        else if !reading.record.is_empty() || !lost.is_empty() { PROPOSED.clone() }
+        else { CLEAN.clone() }
     reading.tokens = read.tokens
     reading.cached_tokens = read.cached_tokens
     reading.seconds = read.seconds
     remember(request.readings_path, reading)?
-    if reading.changes.is_empty() {
-        std.sys.Stdio.write_out("${request.surface.name}: nothing changed that the commit messages do not ask for.\n")?
+    if reading.outcome == CLEAN {
+        std.sys.Stdio.write_out("${request.surface.name}: nothing changed that was not asked for.\n")?
         return SAME
     }
-    std.sys.Stdio.write_out(change_report(request.surface, reading.changes, listed))?
+    std.sys.Stdio.write_out(finished_report(request.surface.name, ReaderAnswer { changes: reading.changes.clone(), entries: reading.entries.clone(), record: reading.record.clone() }, listed, asked.known, lost))?
     DIFFERENT
 }
 
-priv fn ReadRequest.unread_or_told(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn ReadRequest.unread_or_told(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
     try { request.unread_run(run, readings)? } catch {
         CannotReplay { reason } => {
             let names: Vec<str> = []
             for commit in run { names.push(short(commit.name)) }
-            std.sys.Stdio.write_out("${request.surface.name}: not checked, so this says nothing about your change: $reason\nTo try once more, run in ${request.repository}\n  replay ${request.surface.name} --commits ${std.text.join(names, ",")}\n")?
+            let session = if request.transcript.is_empty() { "" } else { " --transcript ${quoted_for_shell(request.transcript)}" }
+            let edits = entry_changes(request.repository, run[0].parent, run[run.len() - 1].name)
+            std.sys.Stdio.write_out("${request.surface.name}: not checked, so this says nothing about your change: $reason\nTo try once more, run in ${request.repository}\n  replay ${request.surface.name} --commits ${std.text.join(names, ",")}$session\n${edits_listed(edits)}")?
             NOT_REPLAYED
         }
         _ => ?,
     }
 }
 
-pub fn read_for_unrequested_changes(repository: str, surface: Surface, given: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+pub fn read_for_unrequested_changes(repository: str, surface: Surface, given: Vec<str>, transcript: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let cache = cache_directory()
     std.sys.Fs.make_dir_all(cache)?
     let home = owned_directory("$cache/replay")?
@@ -206,7 +231,7 @@ pub fn read_for_unrequested_changes(repository: str, surface: Surface, given: Ve
     std.sys.Fs.with_lock("$home/${surface.name}.lock", .Exclusive, || {
         let scratch = owned_directory("$home/${surface.name}")?
         defer { try { clear(scratch)? } catch { std.sys.IoError { .. } => {} } }
-        let request = ReadRequest { repository: repository.clone(), surface: surface.clone(), scratch: scratch.clone(), readings_path: "$readings_directory/${surface.name}.jsonl" }
+        let request = ReadRequest { repository: repository.clone(), surface: surface.clone(), scratch: scratch.clone(), readings_path: "$readings_directory/${surface.name}.jsonl", transcript: transcript.clone() }
         let readings = past_readings(request.readings_path)?
         let outcome = SAME
         for run in runs_of(unread_commits(repository, names, readings)?) { outcome = std.num.max(outcome, request.unread_or_told(run, readings)?) }

@@ -1,0 +1,49 @@
+namespace replay
+
+priv fn unasked_change_shown(number: u64, change: UnrequestedChange) -> str {
+    let line = if change.line.starts_with("after/") { change.line["after/".len()..].clone() } else { change.line.clone() }
+    let broken = if change.expected.is_empty() { "" } else { "   Breaks the recorded behavior ${change.expected}\n" }
+    "\n$number. $line\n   When: ${change.input}\n   Before: ${change.before}\n   Now: ${change.after}\n$broken"
+}
+
+pub fn edits_listed(edits: Vec<EntryChange>) -> str {
+    if edits.is_empty() { return "" }
+    let text = "\nRecorded behavior edited by these commits and not judged:\n"
+    for edit in edits { text.push("  ${file_of_entry(edit.name)}${if edit.after.is_empty() { " (dropped)" } else { "" }}\n") }
+    text
+}
+
+pub fn lost_entries(record: Record, before: Vec<str>, after: Vec<str>) -> str {
+    let text = ""
+    for entry in record.entries {
+        if !matches_any(entry, before) || matches_any(entry, after) { continue }
+        text.push("  ${command_to_set(entry.name, entry.does, ["NEW_PATHS"])}\n")
+    }
+    if text.is_empty() { return "" }
+    "\nThe code of these recorded behaviors moved or went away. Name its new paths, or drop the entry if Lucas ended it:\n$text"
+}
+
+pub fn finished_report(surface: str, answer: ReaderAnswer, commits: str, words_known: bool, lost: str) -> str {
+    let report = "$surface: a model read your finished change and ran nothing, so check each point first.\n\nCommits read:\n  ${commits.trim()}\n"
+    if !words_known { report.push("Lucas's words were not available, so only the commit messages say what was asked.\n") }
+    if !answer.changes.is_empty() {
+        report.push("\nBehavior changed that nothing it read asks for:\n")
+        for index in 0..answer.changes.len() { report.push(unasked_change_shown(index + 1, answer.changes[index])) }
+        report.push("""
+
+For each: if it is an accident, restore the old behavior in a new commit. If Lucas asked for it, keep it and update or drop
+the recorded behavior it breaks. If only another agent's brief asks for it, change nothing and ask that agent. If nothing
+settles it, change nothing and tell Lucas in one line of your closing reply.
+""")
+    }
+    if !answer.entries.is_empty() {
+        report.push("\n\nRecorded behavior edited without his words supporting it. Put each back unless he asked for it:\n")
+        for entry in answer.entries { report.push("  ${file_of_entry(entry.name)}: ${entry.why}\n") }
+    }
+    if !answer.record.is_empty() {
+        report.push("\n\nLucas asked for this lasting behavior and nothing records it. Correct what is wrong, run each and commit the files:\n")
+        for entry in answer.record { report.push("  ${command_to_set(entry.name, entry.does, entry.paths)}\n") }
+    }
+    report.push(lost)
+    report
+}

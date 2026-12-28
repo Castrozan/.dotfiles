@@ -29,7 +29,8 @@ pub fn surfaces_of(repository: str) -> Vec<Surface> needs { std.sys.Fs } fails {
 }
 
 pub fn surfaces_at(repository: str, commit: str) -> Vec<Surface> needs { std.sys.Process } fails { CannotReplay } {
-    surfaces_in(git(repository, ["show", "$commit:$SURFACE_FILE"])?, "$SURFACE_FILE at $commit")?
+    if git_answers(repository, ["show", "$commit:$SURFACE_FILE"]) is .Some(text) { return surfaces_in(text, "$SURFACE_FILE at $commit")? }
+    surfaces_in(git(repository, ["show", "origin/HEAD:$SURFACE_FILE"])?, "$SURFACE_FILE at origin/HEAD")?
 }
 
 priv fn surfaces_in(text: str, path: str) -> Vec<Surface> fails { CannotReplay } {
