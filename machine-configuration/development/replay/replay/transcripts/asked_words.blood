@@ -1,7 +1,5 @@
 namespace replay
 
-priv const LONGEST_MESSAGE: u64 = 2000
-priv const LONGEST_WORDS: u64 = 40000
 priv const SHORTEST_SEARCHED: u64 = 25
 priv const LONGEST_SEARCHED: u64 = 80
 priv const LONGEST_SENDER: u64 = 40
@@ -145,9 +143,9 @@ priv fn mark_briefs(messages: Vec<Message>, transcript: str) -> Vec<Message> nee
     marked
 }
 
-priv fn shown_message(message: Message) -> str {
+priv fn shown_message(message: Message, longest: u64) -> str {
     let flat = message.text
-    let shown = if flat.len() <= LONGEST_MESSAGE { flat.clone() } else { "${flat[..std.text.floor_char_boundary(flat, LONGEST_MESSAGE)]} [cut]" }
+    let shown = if flat.len() <= longest { flat.clone() } else { "${flat[..std.text.floor_char_boundary(flat, longest)]} [cut]" }
     let who = if message.is_brief { "BRIEF from another agent" } else { "LUCAS" }
     "[${message.written} $who] $shown\n"
 }
@@ -167,11 +165,13 @@ pub fn words_asked(transcript: str) -> AskedWords needs { std.sys.Fs, std.sys.En
     }
     all.sort_by({ left, right => left.at.cmp(right.at) })
     let lines: Vec<str> = []
+    let longest_words = setting_number("words-bytes")?
+    let longest_message = setting_number("message-bytes")?
     let length: u64 = 0
     let left_out: u64 = 0
     for offset in 0..all.len() {
-        let line = shown_message(all[all.len() - 1 - offset])
-        if left_out > 0 || length + line.len() > LONGEST_WORDS { left_out += 1; continue }
+        let line = shown_message(all[all.len() - 1 - offset], longest_message)
+        if left_out > 0 || length + line.len() > longest_words { left_out += 1; continue }
         length += line.len()
         lines.push(line)
     }

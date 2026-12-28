@@ -33,6 +33,9 @@ in
   ];
 
   xdg.configFile."fleet-kernel/config.json".source = "${fleetKernel}/share/fleet-kernel/config.json";
+  xdg.configFile."replay".source = config.lib.file.mkOutOfStoreSymlink (
+    pkgs.liveCheckoutPath ../replay/settings
+  );
 
   programs.git = {
     enable = true;

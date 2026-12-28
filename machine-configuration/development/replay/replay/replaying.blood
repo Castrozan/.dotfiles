@@ -1,7 +1,6 @@
 namespace replay
 
-priv const DEFAULT_INPUTS: u64 = 2000
-priv const RUN_TIMEOUT_NANOSECONDS: u64 = 900000000000
+priv const MINUTE_NANOSECONDS: u64 = 60000000000
 priv const FAILURE_LENGTH: u64 = 600
 
 pub struct Request {
@@ -38,13 +37,13 @@ pub fn account_of(output: std.sys.Output) -> str {
     "it ended with ${output.status}: ${message[start..]}"
 }
 
-priv fn collect_inputs(request: Request, path: str) needs { std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+priv fn collect_inputs(request: Request, path: str, timeout: u64) needs { std.sys.Process } fails { CannotReplay, std.sys.IoError } {
     let words: Vec<str> = ["sh", "-c", r#"exec "$@" >"$0""#, path.clone()]
     for index in 0..request.surface.inputs.len() {
         let word = request.surface.inputs[index]
         words.push(if index == 0 && word == "replay" { std.sys.Process.self_path()? } else { word.clone() })
     }
-    let output = run_in(request.repository, words, RUN_TIMEOUT_NANOSECONDS)?
+    let output = run_in(request.repository, words, timeout)?
     if !ended_well(output) { fail CannotReplay { reason: "the inputs of ${request.surface.name} were not collected: ${account_of(output)}" } }
 }
 
@@ -52,6 +51,7 @@ priv struct Workshop {
     sandbox: Sandbox
     directory: str
     surface: Surface
+    timeout: u64
 }
 
 priv const BEFORE: str = "before"
@@ -62,7 +62,7 @@ priv fn Workshop.failures_preparing(workshop: Workshop) -> Vec<str> needs { std.
     let commands: Vec<std.sys.Command> = []
     for version in [BEFORE, AFTER] {
         let command = command_from(workshop.sandbox.wrap(workshop.surface.prepare), "${workshop.directory}/$version")
-        std.sys.timeout(mut command, RUN_TIMEOUT_NANOSECONDS)
+        std.sys.timeout(mut command, workshop.timeout)
         commands.push(command)
     }
     let failures: Vec<str> = []
@@ -85,7 +85,7 @@ priv fn Workshop.runner_command(workshop: Workshop, version: str, share: u64) ->
     for word in workshop.surface.runner { words.push(word.clone()) }
     words.push("${workshop.directory}/$version")
     let command = command_from(workshop.sandbox.wrap(words), "${workshop.directory}/$AFTER")
-    std.sys.timeout(mut command, RUN_TIMEOUT_NANOSECONDS)
+    std.sys.timeout(mut command, workshop.timeout)
     command
 }
 
@@ -154,12 +154,13 @@ priv fn Workshop.without_noise(workshop: Workshop, differences: Vec<Difference>,
     Settled { differences: settled, noisy: noisy.len() }
 }
 
-priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
     let started = std.sys.Clock.now()
-    let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone() }
+    let timeout = setting_number("run-minutes")? * MINUTE_NANOSECONDS
+    let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone(), timeout }
     let every_input = "$scratch/every-input"
-    collect_inputs(request, every_input)?
-    let limit = if request.every_input { std.u64.MAX } else { DEFAULT_INPUTS }
+    collect_inputs(request, every_input, timeout)?
+    let limit = if request.every_input { std.u64.MAX } else { setting_number("inputs")? }
     let selection = select_inputs(every_input, request.versions.before, limit)?
     std.sys.Fs.remove(every_input)?
     if selection.lines.is_empty() { fail CannotReplay { reason: "no past input was found for ${request.surface.name}" } }

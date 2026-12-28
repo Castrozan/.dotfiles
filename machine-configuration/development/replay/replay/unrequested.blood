@@ -1,8 +1,5 @@
 namespace replay
 
-priv const LONGEST_DIFF: u64 = 200000
-priv const MOST_ROUNDS: u64 = 2
-priv const ROUNDS_END_AFTER_SECONDS: i64 = 3600
 priv const REPORTED: str = "reported"
 priv const PROPOSED: str = "proposed"
 priv const CLEAN: str = "clean"
@@ -167,11 +164,11 @@ priv fn unpack_without_tests(repository: str, commit: str, directory: str) needs
     }
 }
 
-priv fn round_after(readings: Vec<PastReading>, patch: str, now: i64) -> u64 {
+priv fn round_after(readings: Vec<PastReading>, patch: str, now: i64, ends_after_seconds: i64) -> u64 {
     let round: u64 = 1
     for reading in readings {
         if patch.is_empty() || !reading.patches.contains(patch) { continue }
-        let continues = (reading.outcome == REPORTED || reading.outcome == TOO_MANY_ROUNDS) && now - reading.at < ROUNDS_END_AFTER_SECONDS
+        let continues = (reading.outcome == REPORTED || reading.outcome == TOO_MANY_ROUNDS) && now - reading.at < ends_after_seconds
         round = if continues { reading.round + 1 } else { 1 }
     }
     round
@@ -213,23 +210,26 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     }
     let plain = "${edits_listed(edits)}${lost_entries(record, before_files, after_files)}"
     let now = std.time.wall_ns() / 1000000000
-    let round = round_after(readings, patch_of(request.repository, before)?, now)
+    let round_minutes = setting_number("round-minutes")?
+    let most_rounds = setting_number("rounds")?
+    let longest_diff = setting_number("diff-bytes")?
+    let round = round_after(readings, patch_of(request.repository, before)?, now, round_minutes.to_i64() * 60)
     let names: Vec<str> = []
     let patches: Vec<str> = []
     for commit in run { names.push(commit.name.clone()); patches.push(commit.patch.clone()) }
     let reading = PastReading { at: now, outcome: "", round, commits: names, patches, changes: [], entries: [], record: [], tokens: 0, cached_tokens: 0, seconds: 0 }
     let listed = commit_texts(request.repository, run, "  %h %s")?
-    if round > MOST_ROUNDS {
+    if round > most_rounds {
         reading.outcome = TOO_MANY_ROUNDS.clone()
         remember(request.readings_path, reading)?
-        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $MOST_ROUNDS changes before it were each reported within the hour. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n$plain")?
+        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $most_rounds changes before it were each reported within $round_minutes minutes. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n$plain")?
         return NOT_REPLAYED
     }
     let diff = own_diff(request.repository, run, files)?
-    if diff.len() > LONGEST_DIFF {
+    if diff.len() > longest_diff {
         reading.outcome = TOO_LARGE.clone()
         remember(request.readings_path, reading)?
-        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the change is ${diff.len()} bytes and the limit is $LONGEST_DIFF. Look yourself for behavior nobody\nasked to change in:\n  ${listed.trim()}\n$plain")?
+        std.sys.Stdio.write_out("${request.surface.name}: not checked, because the change is ${diff.len()} bytes and the limit is $longest_diff (replay config diff-bytes). Look yourself for behavior nobody\nasked to change in:\n  ${listed.trim()}\n$plain")?
         return NOT_REPLAYED
     }
     let folder = "${request.scratch}/change"
@@ -240,7 +240,7 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     let requested = commit_texts(request.repository, run, "%B")?
     let asked = words_asked(request.transcript)?
     let words = if asked.known { asked.text.clone() } else { "unavailable" }
-    let read = read_both_versions(folder, "<lucas>\n$words\n</lucas>\n\n<behavior>\n${record_for_reader(record, files)}</behavior>\n\n<commit_messages>\n$requested\n</commit_messages>\n\n<diff>\n$diff\n</diff>")?
+    let read = read_both_versions(folder, "<lucas>\n$words\n</lucas>\n\n<behavior>\n${record_for_reader(record, files, setting_number("behavior-bytes")?)}</behavior>\n\n<commit_messages>\n$requested\n</commit_messages>\n\n<diff>\n$diff\n</diff>")?
     reading.changes = read.answer.changes
     if asked.known {
         reading.entries = read.answer.entries

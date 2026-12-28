@@ -4,7 +4,6 @@ pub const BEHAVIOR_FOLDER: str = "behavior"
 priv const SHARED_BRANCH: str = "origin/HEAD"
 priv const LONGEST_BEHAVIOR: u64 = 300
 priv const LONGEST_NAME: u64 = 60
-priv const LONGEST_RECORD: u64 = 40000
 
 @derive(std.Json)
 priv struct EntryFile {
@@ -117,7 +116,7 @@ pub fn entry_line(entry: Entry) -> str {
     "${entry.name}$mark: ${entry.does} [${std.text.join(entry.paths, ", ")}]"
 }
 
-pub fn record_for_reader(record: Record, changed: Vec<str>) -> str {
+pub fn record_for_reader(record: Record, changed: Vec<str>, longest: u64) -> str {
     let first: Vec<str> = []
     let rest: Vec<str> = []
     for entry in record.entries { if matches_any(entry, changed) { first.push(entry_line(entry)) } else { rest.push(entry_line(entry)) } }
@@ -125,7 +124,7 @@ pub fn record_for_reader(record: Record, changed: Vec<str>) -> str {
     let left_out: Vec<str> = []
     for line in rest { first.push(line.clone()) }
     for line in first {
-        if text.len() + line.len() < LONGEST_RECORD { text.push("- $line\n") } else { left_out.push(line.split(":")[0].clone()) }
+        if text.len() + line.len() < longest { text.push("- $line\n") } else { left_out.push(line.split(":")[0].clone()) }
     }
     if !left_out.is_empty() { text.push("Left out for length: ${std.text.join(left_out, ", ")}\n") }
     text

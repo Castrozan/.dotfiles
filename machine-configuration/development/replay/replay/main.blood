@@ -4,12 +4,13 @@ priv const USAGE: str = """
 replay runs the last accepted version and the current commit of a program on the same past inputs and reports every
 difference. A repository declares its programs, called surfaces, in replay.json.
 
-  replay [SURFACE...] [--all] [--reader AGENT]           compare; --all runs every past input, not 2,000
+  replay [SURFACE...] [--all] [--reader AGENT]           compare; --all runs every past input
   replay accept SURFACE --because WHY [--at COMMIT]      make a version the accepted one
   replay [SURFACE] [--commits A,B] [--transcript FILE]   report behavior these commits changed without being asked
   replay behavior list [PATH...]                         print the behavior Lucas asked for, all or for these paths
   replay behavior set NAME --does TEXT --paths A,B       record one behavior he asked for, with its reason in TEXT
   replay behavior drop NAME                              remove one he no longer wants
+  replay config [NAME [VALUE]]                             print every limit and choice, or one, or change it
   replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
 
 --commits is for a surface of the kind unrequested-changes: a model reads the program before and after the commits. It
@@ -18,6 +19,8 @@ twice. --transcript is the Claude Code session that made them, read for what Luc
 
 A recorded behavior is one file, behavior/NAME.json, in the repository whose code does it. The list joins this checkout
 with the last fetched origin/HEAD, and an entry has authority once it is there.
+
+Settings are kept in ~/.config/replay/config.json, and VALUE standard returns one to its standard value.
 
 Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
 It exits 0 without differences, 1 with differences and 2 when it could not replay.
@@ -78,7 +81,7 @@ priv fn compared(repository: str, surface: Surface, every_input: bool, reader: s
     }
     let result = replay(Request { repository: repository.clone(), surface: surface.clone(), versions: versions.clone(), every_input })?
     if !result.groups.is_empty() {
-        std.sys.Stdio.write_out(difference_report(surface, versions, result, commits_between(repository, surface, versions), reader))?
+        std.sys.Stdio.write_out(difference_report(surface, versions, result, commits_between(repository, surface, versions), reader, setting_number("groups")?, setting_number("examples")?))?
         return DIFFERENT
     }
     if !record_version(repository, surface, versions, account_for_note(result, ""))? {
@@ -122,6 +125,11 @@ priv fn run(given: Arguments) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Pro
 let filter = ToolFilter { names: given.tools.clone() }
         if given.part.is_empty() { write_transcripts(filter)? } else { write_part(filter, given.part)? }
         return SAME
+    }
+    if !given.words.is_empty() && given.words[0] == "config" {
+        let words: Vec<str> = []
+        for index in 1..given.words.len() { words.push(given.words[index].clone()) }
+        return keep_settings(words)?
     }
     let repository = git(".", ["rev-parse", "--show-toplevel"])?
     if !given.words.is_empty() && given.words[0] == "behavior" {

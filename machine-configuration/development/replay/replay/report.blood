@@ -1,9 +1,7 @@
 namespace replay
 
-priv const EXAMPLES_PER_GROUP: u64 = 3
 priv const EXAMPLE_LENGTH: u64 = 140
 priv const CHANGE_LENGTH: u64 = 160
-priv const LISTED_GROUPS: u64 = 8
 priv const QUOTED_WORDS: u64 = 5
 priv const LONGEST_LABEL: u64 = 40
 priv const SHORT_COMMIT: u64 = 9
@@ -52,20 +50,20 @@ pub fn identical_report(surface: Surface, versions: Versions, result: Replay) ->
     "${surface.name}: no difference between ${short(versions.before)} and ${short(versions.after)} (${measured(result)}).\n"
 }
 
-pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str, reader: str) -> str requires !result.groups.is_empty() {
+pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str, reader: str, most_groups: u64, most_examples: u64) -> str requires !result.groups.is_empty() {
     let report = "${surface.name} behaves differently at ${short(versions.after)} than at ${short(versions.before)}, the last accepted version (${measured(result)}).\n"
-    for index in 0..std.num.min(LISTED_GROUPS, result.groups.len()) {
+    for index in 0..std.num.min(most_groups, result.groups.len()) {
         let group = result.groups[index]
         let quotable: Vec<u64> = []
         for input in group.inputs { if is_from(result.inputs[input], reader) { quotable.push(input) } }
         let quotes_account = is_from(result.inputs[group.inputs[0]], reader)
         report.push("\n${index + 1}. ${change_shown(group, !quotable.is_empty(), quotes_account)} (${inputs_counted(group.inputs.len())})\n")
-        for place in 0..std.num.min(EXAMPLES_PER_GROUP, quotable.len()) {
+        for place in 0..std.num.min(most_examples, quotable.len()) {
             report.push("   ${shown_input(result.inputs[quotable[place]])}\n")
         }
         if quotable.is_empty() { report.push("   not quoted: none came from the agent named with --reader\n") }
     }
-    if result.groups.len() > LISTED_GROUPS { report.push("\nand ${result.groups.len() - LISTED_GROUPS} more groups\n") }
+    if result.groups.len() > most_groups { report.push("\nand ${result.groups.len() - most_groups} more groups\n") }
     report.push("\nCommits between the two versions:\n")
     for commit in commits.lines() { report.push("   $commit\n") }
     report.push("\nFix what you did not mean to change; the next turn end replays again. If every difference is meant, run\n")

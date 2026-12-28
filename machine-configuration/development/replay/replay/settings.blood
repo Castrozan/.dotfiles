@@ -1,0 +1,122 @@
+namespace replay
+
+priv struct Setting {
+    name: str
+    standard: str
+    lowest: u64
+    highest: u64
+    choices: Vec<str>
+    meaning: str
+}
+
+priv fn count(name: str, standard: str, lowest: u64, highest: u64, meaning: str) -> Setting {
+    Setting { name: name.clone(), standard: standard.clone(), lowest, highest, choices: [], meaning: meaning.clone() }
+}
+
+priv fn choice(name: str, standard: str, choices: Vec<str>, meaning: str) -> Setting {
+    Setting { name: name.clone(), standard: standard.clone(), lowest: 0, highest: 0, choices: choices.clone(), meaning: meaning.clone() }
+}
+
+priv fn all_settings() -> Vec<Setting> {
+    [
+        count("quiet-minutes", "10", 0, 1200, "how long a Claude Code session stays quiet before its commits are read"),
+        count("abandoned-minutes", "60", 10, 100000, "how long a session is silent before another one reads its commits"),
+        choice("reader-model", "claude-sonnet-5-5", ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"], "the model that reads the commits"),
+        choice("reader-effort", "high", ["low", "medium", "high", "xhigh", "max"], "how hard that model thinks"),
+        count("reader-tool-calls", "25", 1, 1000, "how many file reads and searches it is told to stay within"),
+        count("reader-minutes", "10", 1, 120, "how long it may take"),
+        count("diff-bytes", "200000", 1000, 2000000, "the largest change it reads"),
+        count("words-bytes", "40000", 1000, 1000000, "how much of what Lucas said it receives, newest first"),
+        count("message-bytes", "2000", 100, 1000000, "how much of each message it receives"),
+        count("behavior-bytes", "40000", 1000, 1000000, "how much recorded behavior it receives"),
+        count("rounds", "2", 1, 100, "how many reports in a row before it stops reading the fixes"),
+        count("round-minutes", "60", 1, 100000, "how long a report counts as in a row"),
+        count("behaviors-shown", "10", 1, 1000, "how many recorded behaviors an agent sees when it touches their code"),
+        count("inputs", "2000", 1, 100000000, "how many past inputs a comparison runs, one of each kind first"),
+        count("run-minutes", "15", 1, 1200, "how long collecting or running those inputs may take"),
+        count("groups", "8", 1, 1000, "how many groups of differences a report lists"),
+        count("examples", "3", 1, 1000, "how many inputs it quotes from each group"),
+    ]
+}
+
+priv fn setting_named(name: str) -> Setting fails { CannotReplay } {
+    let known: Vec<str> = []
+    for setting in all_settings() {
+        if setting.name == name { return setting.clone() }
+        known.push(setting.name.clone())
+    }
+    fail CannotReplay { reason: "$name is not a setting; there are ${std.text.join(known, ", ")}" }
+}
+
+priv fn settings_directory() -> str needs { std.sys.Env } {
+    "${std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.config"}/replay"
+}
+
+priv fn settings_path() -> str needs { std.sys.Env } { "${settings_directory()}/config.json" }
+
+priv fn checked(setting: Setting, value: str) -> str fails { CannotReplay } {
+    if !setting.choices.is_empty() {
+        if setting.choices.contains(value) { return value.clone() }
+        fail CannotReplay { reason: "${setting.name} is one of ${std.text.join(setting.choices, ", ")}, not $value" }
+    }
+    let number = std.num.parse_u64(value) catch { _ => fail CannotReplay { reason: "${setting.name} is a whole number, not $value" } }
+    if number < setting.lowest || number > setting.highest {
+        fail CannotReplay { reason: "${setting.name} goes from ${setting.lowest} to ${setting.highest}, not $value" }
+    }
+    "$number"
+}
+
+priv fn chosen_values() -> Map<str, str> needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    let path = settings_path()
+    if !(std.sys.Fs.exists(path)?) { return Map.new() }
+    let text = std.sys.Fs.read_text(path) catch { _ => fail CannotReplay { reason: "$path is not readable text" } }
+    let values = std.json.decode<Map<str, str>>(text) catch { problem => fail CannotReplay { reason: "$path is not an object of names and quoted values: $problem" } }
+    for name in values.keys_view() {
+        let _ = checked(setting_named(name)?, values.lookup(name) ?? "")?
+    }
+    values
+}
+
+priv fn keep_values(values: Map<str, str>) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let lines: Vec<str> = []
+    for setting in all_settings() {
+        if values.lookup(setting.name) is .Some(value) { lines.push("  \"${setting.name}\": \"$value\"") }
+    }
+    std.sys.Fs.make_dir_all(settings_directory())?
+    std.sys.Fs.write_atomic(settings_path(), if lines.is_empty() { "{}\n" } else { "{\n${std.text.join(lines, ",\n")}\n}\n" })?
+}
+
+pub fn setting(name: str) -> str needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    let known = setting_named(name)?
+    chosen_values()?.lookup(name) ?? known.standard
+}
+
+pub fn setting_number(name: str) -> u64 needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    std.num.parse_u64(setting(name)?) catch { _ => fail CannotReplay { reason: "$name is not a number" } }
+}
+
+pub fn keep_settings(words: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    if words.is_empty() {
+        let values = chosen_values()?
+        for setting in all_settings() {
+            let value = values.lookup(setting.name) ?? setting.standard
+            let mark = if value == setting.standard { "" } else { " (standard ${setting.standard})" }
+            std.sys.Stdio.write_out("${setting.name} = $value$mark: ${setting.meaning}\n")?
+        }
+        std.sys.Stdio.write_out("Kept in ${settings_path()}\n")?
+        return SAME
+    }
+    let name = words[0].clone()
+    let known = setting_named(name)?
+    if words.len() == 1 {
+        std.sys.Stdio.write_out("${setting(name)?}\n")?
+        return SAME
+    }
+    if words.len() != 2 { fail CannotReplay { reason: "replay config is followed by nothing, NAME, NAME VALUE or NAME standard" } }
+    let values = chosen_values()?
+    let value = if words[1] == "standard" { known.standard.clone() } else { checked(known, words[1])? }
+    if value == known.standard { let _ = values.remove(name) } else { values.insert(name.clone(), value.clone()) }
+    keep_values(values)?
+    std.sys.Stdio.write_out("$name = $value, in ${settings_path()}\n")?
+    SAME
+}
