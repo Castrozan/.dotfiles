@@ -22,6 +22,8 @@ original-for = --exec*
 original-for = -[xX]*
 original-for = -[!-]*[xX]*
 original-for = *{[0-9,]*
+original-for = -g
+original-for = --glob
 rejection = error:
 rejection = bfd: regex:
 
