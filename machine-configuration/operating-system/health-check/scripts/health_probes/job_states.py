@@ -11,6 +11,7 @@ CRASH_LOOP_RESTARTS = 5
 SETTLED_SECONDS = 600
 STUCK_JOB_HOURS = 6
 REBUILD_STOP_STATUS = "-15"
+EXITED_BY_ITSELF = "1"
 SYSTEMD_UNIT_PATTERNS = ("*.service", "*.timer", "*.path", "*.socket", "*.mount")
 SYSTEMD_PROPERTIES = (
     "Id",
@@ -24,6 +25,8 @@ SYSTEMD_PROPERTIES = (
     "ActiveEnterTimestamp",
     "InactiveExitTimestamp",
     "InactiveEnterTimestamp",
+    "ExecMainCode",
+    "ExecMainStatus",
 )
 
 
@@ -71,11 +74,25 @@ def _seconds_since(timestamp: str) -> float:
     return time.time() - float(timestamp.removeprefix("@") or "0")
 
 
+def _moment_ended(unit: dict[str, str]) -> str:
+    ended = unit["InactiveEnterTimestamp"].removeprefix("@")
+    return time.strftime("%d %b %H:%M", time.localtime(float(ended or time.time())))
+
+
+def _last_scheduled_run_failed(unit: dict[str, str]) -> bool:
+    return (
+        unit["ActiveState"] == "inactive"
+        and ".timer" in unit.get("TriggeredBy", "")
+        and unit.get("ExecMainCode") == EXITED_BY_ITSELF
+        and unit.get("ExecMainStatus") != "0"
+    )
+
+
 def _systemd_problem(unit: dict[str, str]) -> str:
     if unit["ActiveState"] == "failed":
-        ended = unit["InactiveEnterTimestamp"].removeprefix("@")
-        moment = time.strftime("%d %b %H:%M", time.localtime(float(ended or time.time())))
-        return f"failed on {moment} ({unit['Result']})"
+        return f"failed on {_moment_ended(unit)} ({unit['Result']})"
+    if _last_scheduled_run_failed(unit):
+        return f"failed on {_moment_ended(unit)} (status {unit['ExecMainStatus']})"
     if unit["Id"].endswith(".timer"):
         stopped = unit["ActiveState"] == "inactive"
         return "timer is stopped" if stopped and unit["UnitFileState"] == "enabled" else ""
