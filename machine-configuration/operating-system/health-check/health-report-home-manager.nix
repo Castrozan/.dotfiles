@@ -6,6 +6,8 @@
   ...
 }:
 let
+  privateReportPath =
+    ../../../private-configuration + "/operating-system/health-check/health-report-home-manager.nix";
   notificationCommand = config.healthCheck.report.notificationCommand;
   checkIntervalSeconds = 600;
   searchPath = lib.concatStringsSep ":" [
@@ -24,6 +26,8 @@ let
   ++ notificationCommand;
 in
 {
+  imports = lib.optional (builtins.pathExists privateReportPath) privateReportPath;
+
   options.healthCheck.report.notificationCommand = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
