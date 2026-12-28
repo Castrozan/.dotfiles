@@ -6,7 +6,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from health_probes import probe_execution
+from health_probes import job_states, probe_execution
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = "10"
 UNKNOWN_ARGUMENT_EXIT_CODE = 2
@@ -29,7 +29,7 @@ def usage_text(probe_timeout_seconds: str) -> str:
     return (
         "Usage: health-check [--json|--summary] [--category=<cat[,cat...]>]\n"
         "\n"
-        "Categories: bin, app, config, daemon, secret, auth, nix, misc\n"
+        "Categories: bin, app, config, daemon, secret, auth, nix, job, disk, misc\n"
         "Statuses: pass, fail, skip. A probe skips when its applicability command\n"
         "reports the thing is not meant to be running right now, so a component that\n"
         "is dormant by design never counts as a failure.\n"
@@ -127,23 +127,18 @@ def main() -> int:
     counts = {"pass": 0, "fail": 0, "skip": 0}
     json_records = []
     for probe in probes:
-        _record_probe_result(
-            probe,
-            invocation,
-            probe_timeout_seconds,
-            counts,
-            json_records,
-        )
-
+        if probe_is_selected(probe["category"], invocation.category_filter):
+            outcome = probe_execution.evaluate_probe(probe, probe_timeout_seconds)
+            _record_outcome(outcome, invocation, counts, json_records)
+    if probe_is_selected("job", invocation.category_filter):
+        for outcome in job_states.job_outcomes():
+            _record_outcome(outcome, invocation, counts, json_records)
     _print_probe_summary(invocation, counts, json_records)
 
     return 1 if counts["fail"] > 0 else 0
 
 
-def _record_probe_result(probe, invocation, timeout, counts, json_records) -> None:
-    if not probe_is_selected(probe["category"], invocation.category_filter):
-        return
-    outcome = probe_execution.evaluate_probe(probe, timeout)
+def _record_outcome(outcome, invocation, counts, json_records) -> None:
     counts[outcome.status] += 1
     if invocation.json_mode:
         json_records.append(json_record(outcome))

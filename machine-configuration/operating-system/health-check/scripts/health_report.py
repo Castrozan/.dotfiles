@@ -74,7 +74,11 @@ def listed(keys: list[str], problems: dict[str, dict]) -> list[str]:
 def message(machine: str, new: list[str], problems: dict[str, dict]) -> str:
     noun = "problem" if len(new) == 1 else "problems"
     lines = [f"{len(new)} new {noun} on {machine}", *listed(new, problems)]
-    older = [key for key, problem in problems.items() if problem["reported"]]
+    older = [
+        key
+        for key, problem in problems.items()
+        if problem["reported"] and not problem["healthy_checks"]
+    ]
     if older:
         names = ", ".join(key.split(": ", 1)[1] for key in older[:LISTED_PROBLEMS])
         lines.append(f"Already reported and not fixed: {names}")
