@@ -1,0 +1,111 @@
+namespace replay
+
+priv const READER_PROMPT: str = r#"You check one finished code change for behavior that changed by accident. Your working directory holds the whole application twice: before/ without the change and after/ with it. The message holds what was requested, the diff and sometimes a list of expected behaviors. Read files with your tools; you cannot run anything. The old test suite is gone, so you are the one who would notice.
+
+1. For each changed or removed line, work out what the old code did for ordinary, empty, repeated, failing, boundary and restarted use, and what the new code does with the same input. Trace real values.
+2. Find in before/ and after/ who calls or reads what changed, in every language used, and carry the difference through to what a person or a calling agent would notice.
+3. Keep only differences the request does not ask for and does not plainly imply. If a list of expected behaviors is given, a difference that contradicts it matters most, but report others too.
+4. Try to disprove each one: another line that handles it, a caller that never sends that input, the old code already doing the same. Drop what you cannot show with a concrete input.
+
+Do not report style, missing tests, faults that existed before, or risks without a concrete input. An empty list is a good answer.
+Use at most 25 tool calls. End with only this JSON object, no other text:
+{"changes": [{"input": "<concrete situation>", "before": "<what happened>", "after": "<what happens now>", "line": "after/<path>:<line>", "expected": <number of the expected behavior it breaks, or null>}]}
+"#
+priv const READER_MODEL: str = "claude-sonnet-5-5"
+priv const READER_TIMEOUT_NANOSECONDS: u64 = 600000000000
+priv const UNREADABLE_LENGTH: u64 = 300
+priv const START_READER: str = r#"message=$0 answer=$1; shift; unset EMBEDDED_SEARCH_TOOLS; export CLAUDE_HEADLESS_SANCTIONED=1; exec claude "$@" <"$message" >"$answer""#
+
+@derive(std.Json)
+pub struct UnrequestedChange {
+    pub input: str
+    pub before: str
+    pub after: str
+    @std.Json(default: true) pub line: str
+}
+
+@derive(std.Json)
+priv struct ReaderAnswer { changes: Vec<UnrequestedChange> }
+
+pub struct Reading {
+    pub changes: Vec<UnrequestedChange>
+    pub tokens: u64
+    pub cached_tokens: u64
+    pub seconds: u64
+}
+
+priv struct ReaderRecord {
+    text: str
+    failed: bool
+    tokens: u64
+    cached_tokens: u64
+    paths: Vec<str>
+}
+
+priv fn paths_in_call(call: std.json.Cursor) -> Vec<str> fails { std.json.Bad } {
+    let paths: Vec<str> = []
+    let .Some(input) = call.opt_field("input")? else { return paths }
+    for key in ["file_path", "path"] {
+        let path = input.str_or(key, "")?
+        if !path.is_empty() { paths.push(path) }
+    }
+    if call.str_or("name", "")? == "Glob" { paths.push(input.str_or("pattern", "")?) }
+    paths
+}
+
+priv fn read_event(line: str, mut record: ReaderRecord) fails { std.json.Bad } {
+    let event = std.json.Cursor.new(line)
+    let kind = event.str_or("type", "")?
+    if kind == "result" {
+        record.text = event.str_or("result", "")?
+        record.failed = event.bool_or("is_error", false)?
+        let .Some(usage) = event.opt_field("usage")? else { return }
+        record.tokens = usage.u64_or("input_tokens", 0)? + usage.u64_or("cache_creation_input_tokens", 0)? + usage.u64_or("output_tokens", 0)?
+        record.cached_tokens = usage.u64_or("cache_read_input_tokens", 0)?
+    }
+    if kind != "assistant" { return }
+    let .Some(message) = event.opt_field("message")? else { return }
+    let .Some(content) = message.opt_field("content")? else { return }
+    while content.next_elem()? is .Some(part) {
+        if part.str_or("type", "")? != "tool_use" { continue }
+        for path in paths_in_call(part)? { record.paths.push(path.clone()) }
+    }
+}
+
+priv fn is_within(path: str, folder: str) -> bool needs { std.sys.Fs } {
+    let whole = std.path.normalize(if path.starts_with("/") { path.clone() } else { "$folder/$path" })
+    let real = std.sys.Fs.resolve(whole) ?? whole
+    real == folder || real.starts_with("$folder/")
+}
+
+priv fn changes_in(text: str) -> Vec<UnrequestedChange> fails { CannotReplay } {
+    let unreadable = "the reader gave no readable answer: ${text[..std.text.floor_char_boundary(text, std.num.min(text.len(), UNREADABLE_LENGTH))]}"
+    let start = std.text.find(text, "{") catch { _ => fail CannotReplay { reason: unreadable.clone() } }
+    let end = std.text.rfind(text, "}") catch { _ => fail CannotReplay { reason: unreadable.clone() } }
+    if end < start { fail CannotReplay { reason: unreadable.clone() } }
+    let answer = std.json.decode<ReaderAnswer>(text[start..(end + 1)]) catch { _ => fail CannotReplay { reason: unreadable.clone() } }
+    answer.changes
+}
+
+pub fn read_both_versions(folder: str, message: str) -> Reading needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    let message_path = "$folder.message"
+    let answer_path = "$folder.answer"
+    std.sys.write_text(message_path, message)?
+    let words: Vec<str> = [
+        "sh", "-c", START_READER.clone(), message_path.clone(), answer_path.clone(),
+        "-p", "--model", READER_MODEL.clone(), "--effort", "high", "--safe-mode", "--strict-mcp-config", "--tools", "Read,Grep,Glob",
+        "--no-session-persistence", "--system-prompt", READER_PROMPT.clone(), "--output-format", "stream-json", "--verbose",
+    ]
+    let output = run_in(folder, words, READER_TIMEOUT_NANOSECONDS)?
+    let record = ReaderRecord { text: "", failed: false, tokens: 0, cached_tokens: 0, paths: [] }
+    let answer = std.sys.Fs.read_text(answer_path) ?? ""
+    for line in answer.lines() {
+        if !line.starts_with("{") { continue }
+        read_event(line, mut record) catch { _ => fail CannotReplay { reason: "the reader printed an event that is not JSON" } }
+    }
+    if !ended_well(output) || record.failed { fail CannotReplay { reason: "the reader failed, ${account_of(output)} ${record.text}" } }
+    for path in record.paths {
+        if !is_within(path, folder) { fail CannotReplay { reason: "the reader opened $path, outside the two versions" } }
+    }
+    Reading { changes: changes_in(record.text)?, tokens: record.tokens, cached_tokens: record.cached_tokens, seconds: output.elapsed_ms / 1000 }
+}

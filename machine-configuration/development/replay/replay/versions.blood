@@ -62,11 +62,11 @@ pub fn commits_between(repository: str, surface: Surface, versions: Versions) ->
     git_answers(repository, words) ?? ""
 }
 
-pub fn unpack(repository: str, surface: Surface, commit: str, directory: str) needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+pub fn unpack(repository: str, paths: Vec<str>, commit: str, directory: str) needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
     std.sys.Fs.make_dir_all(directory)?
     let archive = "$directory.tar"
     let words: Vec<str> = ["archive", "--format=tar", "--output=$archive", commit.clone(), "--"]
-    for path in surface.paths {
+    for path in paths {
         if !(git(repository, ["ls-tree", "--name-only", commit.clone(), "--", path.clone()])?).is_empty() { words.push(path.clone()) }
     }
     let _ = git(repository, words)?

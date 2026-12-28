@@ -6,14 +6,19 @@ difference. A repository declares its programs, called surfaces, in replay.json.
 
   replay [SURFACE...] [--all] [--reader AGENT]           compare; --all runs every past input, not 2,000
   replay accept SURFACE --because WHY [--at COMMIT]      make a version the accepted one
+  replay [SURFACE] [--commits A,B]                       report behavior these commits changed without being asked
   replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
+
+--commits is for a surface of the kind unrequested-changes: a model reads the program before and after the commits. It
+needs only a name, that kind and its paths in replay.json, reads HEAD when no commit is given, and never reads a commit
+twice.
 
 Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
 It exits 0 without differences, 1 with differences and 2 when it could not replay.
 """
-priv const SAME: u8 = 0
-priv const DIFFERENT: u8 = 1
-priv const NOT_REPLAYED: u8 = 2
+pub const SAME: u8 = 0
+pub const DIFFERENT: u8 = 1
+pub const NOT_REPLAYED: u8 = 2
 
 priv struct Arguments {
     words: Vec<str>
@@ -23,10 +28,11 @@ priv struct Arguments {
     part: str
     every_input: bool
     reader: str
+    commits: Vec<str>
 }
 
 priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
-    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false, reader: "" }
+    let parsed = Arguments { words: [], because: "", at: "HEAD", tools: [], part: "", every_input: false, reader: "", commits: [] }
     let index: u64 = 0
     while index < given.len() {
         let word = given[index]
@@ -38,6 +44,7 @@ priv fn arguments_in(given: Vec<str>) -> Arguments fails { CannotReplay } {
             "--at" => { parsed.at = value }
             "--tools" => { parsed.tools = value.split(",") }
             "--part" => { parsed.part = value }
+            "--commits" => { parsed.commits = value.split(",") }
             "--reader" => { parsed.reader = value }
             _ => fail CannotReplay { reason: "$word is not an option\n$USAGE" },
         }
@@ -105,11 +112,20 @@ let filter = ToolFilter { names: given.tools.clone() }
         return SAME
     }
     let repository = git(".", ["rev-parse", "--show-toplevel"])?
-    let surfaces = surfaces_of(repository)?
-    if given.words.len() == 2 && given.words[0] == "accept" { return accept(repository, surface_named(surfaces, given.words[1])?, given)? }
+    let surfaces = if given.commits.is_empty() { surfaces_of(repository)? } else { surfaces_at(repository, given.commits[given.commits.len() - 1])? }
+    if given.words.len() == 2 && given.words[0] == "accept" {
+        let accepted = surface_named(surfaces, given.words[1])?
+        if accepted.is_read_for_unrequested_changes() { fail CannotReplay { reason: "${accepted.name} has no accepted version, so there is nothing to accept" } }
+        return accept(repository, accepted, given)?
+    }
     let outcome = SAME
     for surface in surfaces {
         if !given.words.is_empty() && !given.words.contains(surface.name) { continue }
+        if surface.is_read_for_unrequested_changes() {
+            outcome = std.num.max(outcome, read_for_unrequested_changes(repository, surface, given.commits)?)
+            continue
+        }
+        if !given.commits.is_empty() { continue }
         outcome = std.num.max(outcome, compared(repository, surface, given.every_input, given.reader)?)
     }
     for name in given.words { let _ = surface_named(surfaces, name)? }

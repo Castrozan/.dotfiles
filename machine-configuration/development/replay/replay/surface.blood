@@ -7,9 +7,10 @@ pub struct CannotReplay { pub reason: str }
 pub struct Surface {
     pub name: str
     pub paths: Vec<str>
-    pub inputs: Vec<str>
+    @std.Json(default: true) pub kind: str
+    @std.Json(default: true) pub inputs: Vec<str>
     @std.Json(default: true) pub prepare: Vec<str>
-    pub runner: Vec<str>
+    @std.Json(default: true) pub runner: Vec<str>
 }
 
 @derive(std.Json)
@@ -17,11 +18,28 @@ priv struct SurfaceFile { surfaces: Vec<Surface> }
 
 pub const SURFACE_FILE: str = "replay.json"
 
+priv const UNREQUESTED_CHANGES: str = "unrequested-changes"
+
+pub fn Surface.is_read_for_unrequested_changes(surface: Surface) -> bool { surface.kind == UNREQUESTED_CHANGES }
+
 pub fn surfaces_of(repository: str) -> Vec<Surface> needs { std.sys.Fs } fails { CannotReplay } {
     let path = "$repository/$SURFACE_FILE"
     let text = std.sys.Fs.read_text(path) catch { _ => fail CannotReplay { reason: "$path is missing, so this repository declares no surface" } }
+    surfaces_in(text, path)?
+}
+
+pub fn surfaces_at(repository: str, commit: str) -> Vec<Surface> needs { std.sys.Process } fails { CannotReplay } {
+    surfaces_in(git(repository, ["show", "$commit:$SURFACE_FILE"])?, "$SURFACE_FILE at $commit")?
+}
+
+priv fn surfaces_in(text: str, path: str) -> Vec<Surface> fails { CannotReplay } {
     let declared = std.json.decode<SurfaceFile>(text) catch {
         problem => fail CannotReplay { reason: "$path is not a valid surface list: $problem" }
+    }
+    for surface in declared.surfaces {
+        if surface.is_read_for_unrequested_changes() { continue }
+        if !surface.kind.is_empty() { fail CannotReplay { reason: "$path gives ${surface.name} the kind ${surface.kind}, and only $UNREQUESTED_CHANGES exists" } }
+        if surface.inputs.is_empty() || surface.runner.is_empty() { fail CannotReplay { reason: "$path gives ${surface.name} no inputs or no runner" } }
     }
     declared.surfaces
 }
