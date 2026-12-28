@@ -18,35 +18,56 @@ priv fn CallWriter.flush(mut writer: CallWriter, above: u64) needs { std.sys.Std
     writer.waiting.clear()
 }
 
-priv fn write_claude_calls(directory: str, part: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn remembered_calls(path: str, filter: ToolFilter, is_codex: bool) -> str needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    let stat = std.sys.Fs.stat(path)?
+    let version = "${stat.len} ${stat.modified.ns}\n"
+    let memory = "${owned_directory("${cache_directory()}/replay-calls")?}/${std.hash.wyhash("$path ${std.text.join(filter.names, ",")}", 0)}"
+    let known = std.sys.Fs.read_text(memory) ?? ""
+    if known.starts_with(version) { return known[version.len()..].clone() }
+    let calls = if is_codex { codex_calls(path, filter)? } else { claude_calls(path, filter)? }
+    std.sys.Fs.write_atomic(memory, "$version$calls")?
+    calls
+}
+
+priv fn claude_calls(path: str, filter: ToolFilter) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let contents = std.bytes.Bytes.new()
+    let calls = ""
+    for_each_marked_line(path, CLAUDE_CALL_MARK, mut contents, { line =>
+        for call in calls_in_claude_line(line) ?? [] { if filter.accepts(call.tool) { calls.push(call.line()) } }
+    })?
+    calls
+}
+
+priv fn codex_calls(path: str, filter: ToolFilter) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let contents = std.bytes.Bytes.new()
+    let calls = ""
+    let working_directory = ""
+    for_each_marked_line(path, CODEX_DIRECTORY_MARK, mut contents, { line =>
+        if working_directory.is_empty() { working_directory = directory_in_codex_line(line) ?? "" }
+    })?
+    for_each_marked_line(path, CODEX_CALL_MARK, mut contents, { line =>
+        for call in calls_in_codex_line(line, working_directory) ?? [] { if filter.accepts(call.tool) { calls.push(call.line()) } }
+    })?
+    calls
+}
+
+priv fn write_claude_calls(directory: str, part: str, filter: ToolFilter) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     for path in record_files_of_part(directory, part)? {
-        for_each_marked_line(path, CLAUDE_CALL_MARK, mut contents, { line =>
-            for call in calls_in_claude_line(line) ?? [] { writer.add(call) }
-        })?
-        writer.flush(FLUSH_BYTES)?
+        std.sys.Stdio.write_out(remembered_calls(path, filter, false)?)?
     }
 }
 
-priv fn write_codex_calls(directory: str, part: str, mut writer: CallWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
-    let contents = std.bytes.Bytes.new()
+priv fn write_codex_calls(directory: str, part: str, filter: ToolFilter) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     for path in record_files_of_part(directory, part)? {
-        let working_directory = ""
-        for_each_marked_line(path, CODEX_DIRECTORY_MARK, mut contents, { line =>
-            if working_directory.is_empty() { working_directory = directory_in_codex_line(line) ?? "" }
-        })?
-        for_each_marked_line(path, CODEX_CALL_MARK, mut contents, { line =>
-            for call in calls_in_codex_line(line, working_directory) ?? [] { writer.add(call) }
-        })?
-        writer.flush(FLUSH_BYTES)?
+        std.sys.Stdio.write_out(remembered_calls(path, filter, true)?)?
     }
 }
 
 pub fn write_part(filter: ToolFilter, part: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let home = std.sys.Env.var("HOME") ?? ""
     let writer = CallWriter { filter: ToolFilter { names: filter.names.clone() }, waiting: std.bytes.Bytes.new() }
-    write_claude_calls("$home/.claude/projects", part, mut writer)?
-    write_codex_calls("${std.sys.Env.var("CODEX_HOME") ?? "$home/.codex"}/sessions", part, mut writer)?
+    write_claude_calls("$home/.claude/projects", part, filter)?
+    write_codex_calls("${std.sys.Env.var("CODEX_HOME") ?? "$home/.codex"}/sessions", part, filter)?
     if part == "0" {
         for call in calls_in_opencode("${std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"}/opencode/opencode.db")? { writer.add(call) }
     }

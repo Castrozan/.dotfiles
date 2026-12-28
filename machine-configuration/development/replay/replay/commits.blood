@@ -1,0 +1,212 @@
+namespace replay
+
+priv const MOST_COMMITS: str = "--max-count=30"
+priv const LONGEST_BACKGROUND_SECONDS: i64 = 3600
+priv const EDIT_COMMIT_WITHIN_SECONDS: i64 = 60
+
+priv struct Window {
+    start: Event
+    end: i64
+    is_open: bool
+}
+
+priv struct ReflogEntry {
+    commit: str
+    parent: str
+    at: i64
+    action: str
+}
+
+pub fn enclosing_tree(path: str) -> str needs { std.sys.Fs } {
+    let folder = std.sys.Fs.resolve(path) ?? path.clone()
+    while folder.len() > 1 {
+        if std.sys.Fs.exists("$folder/.git") ?? false { return folder }
+        folder = std.path.parent(folder) ?? ""
+    }
+    ""
+}
+
+priv fn separates(byte: u8) -> bool {
+    byte <= ' ' || byte == '"' || byte == '\'' || byte == '=' || byte == ';' || byte == '&' || byte == '|' || byte == '(' || byte == ')' || byte == '<' || byte == '>'
+}
+
+pub fn paths_named_in(command: str, directory: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs } {
+    let words: Vec<str> = []
+    let start: u64 = 0
+    for index in 0..(command.len() + 1) {
+        if index < command.len() && !separates(command.byte(index)) { continue }
+        let word = command[start..index].clone()
+        start = index + 1
+        if word == "~" || word.starts_with("~/") { word = "${std.sys.Env.var("HOME") ?? ""}${word[1..]}" } else if !word.contains("/") { continue }
+        if !words.contains(word) { words.push(word) }
+    }
+    let folders: Vec<str> = [directory.clone()]
+    for word in words {
+        if !word.starts_with("/") { continue }
+        let stat = std.sys.Fs.stat(word) catch { _ => continue }
+        if stat.kind == .Dir { folders.push(word.clone()) }
+    }
+    let named: Vec<str> = []
+    for word in words {
+        for folder in folders {
+            let path = if word.starts_with("/") { word.clone() } else { "$folder/$word" }
+            if !named.contains(path) && (std.sys.Fs.exists(path) ?? false) { named.push(path) }
+        }
+    }
+    named
+}
+
+priv fn declared_surfaces(tree: str) -> Vec<Surface> needs { std.sys.Fs, std.sys.Process } {
+    surfaces_of(tree) ?? (surfaces_at(tree, "HEAD") ?? [])
+}
+
+priv fn main_tree(tree: str) -> str needs { std.sys.Process } {
+    let common = git_answers(tree, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) ?? ""
+    if common.ends_with("/.git") { return common[..(common.len() - "/.git".len())].clone() }
+    let submodule = git_answers(tree, ["config", "--file", "$common/config", "core.worktree"]) ?? ""
+    if submodule.is_empty() { tree.clone() } else { std.path.normalize("$common/$submodule") }
+}
+
+priv fn reflog_since(tree: str, since: i64, path: str) -> Vec<ReflogEntry> needs { std.sys.Process } {
+    let words: Vec<str> = ["log", "--walk-reflogs", "--no-merges", MOST_COMMITS.clone(), "--since=$since", "--format=%H%x09%P%x09%ct%x09%gs"]
+    if !path.is_empty() { words.push("--"); words.push(path.clone()) }
+    let entries: Vec<ReflogEntry> = []
+    for line in (git_answers(tree, words) ?? "").lines() {
+        let fields = line.split("\t")
+        if fields.len() < 4 || fields[1].is_empty() || fields[1].contains(" ") { continue }
+        let at = std.num.parse_i64(fields[2]) catch { _ => continue }
+        entries.push(ReflogEntry { commit: fields[0].clone(), parent: fields[1].clone(), at, action: fields[3].clone() })
+    }
+    entries.reverse()
+    entries
+}
+
+priv fn windows_of(events: Vec<Event>, now: i64) -> Vec<Window> {
+    let windows: Vec<Window> = []
+    for event in events {
+        if event.kind != "start" { continue }
+        let window = Window { start: event.clone(), end: now, is_open: now - event.at < LONGEST_BACKGROUND_SECONDS }
+        for other in events {
+            if other.kind != "end" || other.id != event.id || other.at < event.at { continue }
+            let outlived = event.waits_ms > 0 && (other.at - event.at) * 1000 >= event.waits_ms.to_i64()
+            if other.background || outlived { continue }
+            window.end = other.at
+            window.is_open = false
+        }
+        windows.push(window)
+    }
+    windows
+}
+
+priv fn is_made_elsewhere(session: Session, at: i64, now: i64) -> bool needs { std.sys.Env, std.sys.Fs } {
+    for other in known_sessions() {
+        if other.id == session.id { continue }
+        for window in windows_of(other.events(), now) { if window.start.at <= at && at <= window.end { return true } }
+    }
+    false
+}
+
+priv fn commits_of_window(session: Session, window: Window, tree: str, now: i64) -> Vec<ReflogEntry> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let named: Vec<ReflogEntry> = []
+    let likely: Vec<ReflogEntry> = []
+    for entry in reflog_since(tree, window.start.at, "") {
+        if !entry.action.starts_with("commit") || entry.at < window.start.at || entry.at > window.end { continue }
+        let colon = std.text.find(entry.action, ": ") catch { NotFound => continue }
+        if window.start.text.contains(entry.action[(colon + 2)..]) { named.push(entry.clone()); continue }
+        if !is_made_elsewhere(session, entry.at, now) { likely.push(entry.clone()) }
+    }
+    if named.is_empty() { likely } else { named }
+}
+
+priv fn commit_of_edit(event: Event, tree: str) -> Vec<ReflogEntry> needs { std.sys.Process } {
+    for entry in reflog_since(tree, event.at - EDIT_COMMIT_WITHIN_SECONDS, event.text) {
+        let distance = if entry.at > event.at { entry.at - event.at } else { event.at - entry.at }
+        if entry.action.starts_with("edit") && distance <= EDIT_COMMIT_WITHIN_SECONDS { return [entry.clone()] }
+    }
+    []
+}
+
+priv fn trees_reached(event: Event) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let paths: Vec<str> = []
+    if event.kind == "edit" { paths.push(event.text.clone()) } else {
+        paths = paths_named_in(event.text, event.directory)
+        paths.push(event.directory.clone())
+    }
+    let trees: Vec<str> = []
+    for path in paths {
+        let tree = enclosing_tree(path)
+        if !tree.is_empty() && !trees.contains(tree) { trees.push(tree) }
+    }
+    let declared: Vec<str> = []
+    for tree in trees { if !declared_surfaces(tree).is_empty() { declared.push(tree.clone()) } }
+    declared
+}
+
+pub fn Session.find_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let found: Vec<FoundCommit> = []
+    std.sys.Fs.make_dir_all(sessions_directory())?
+    std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
+        let now = seconds_now()
+        let events = session.events()
+        let kept = ""
+        let entries: Vec<(str, ReflogEntry)> = []
+        for window in windows_of(events, now) {
+            for tree in trees_reached(window.start) {
+                for entry in commits_of_window(session, window, tree, now) { entries.push((tree.clone(), entry.clone())) }
+            }
+            if window.is_open {
+                let still = window.start.clone()
+                kept.push("${std.json.encode(still)}\n")
+            }
+        }
+        for event in events {
+            if event.kind != "edit" { continue }
+            for tree in trees_reached(event) { for entry in commit_of_edit(event, tree) { entries.push((tree.clone(), entry.clone())) } }
+        }
+        std.sys.Fs.write_atomic(session.file("events"), kept)?
+        let seen = session.lines("seen")
+        for (tree, entry) in entries {
+            if seen.contains(entry.commit) { continue }
+            seen.push(entry.commit.clone())
+            session.add("seen", entry.commit)?
+            let commit = FoundCommit { tree: tree.clone(), parent: entry.parent.clone(), repository: main_tree(tree), commit: entry.commit.clone() }
+            session.add("commits", std.json.encode(commit))?
+            found.push(commit)
+        }
+    })?
+    found
+}
+
+pub fn Session.take_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let taken: Vec<FoundCommit> = []
+    std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
+        for line in session.lines("commits") {
+            let commit = std.json.decode<FoundCommit>(line.clone()) catch { _ => continue }
+            let kept: Vec<FoundCommit> = []
+            for earlier in taken { if earlier.tree != commit.tree || earlier.parent != commit.parent { kept.push(earlier.clone()) } }
+            kept.push(commit)
+            taken = kept
+        }
+        session.forget("commits")
+    })?
+    taken
+}
+
+pub fn compared_surfaces(commits: Vec<FoundCommit>) -> Map<str, Vec<str>> needs { std.sys.Fs, std.sys.Process } {
+    let names_by_repository: Map<str, Vec<str>> = Map.new()
+    for commit in commits {
+        let files = (git_answers(commit.repository, ["-c", "core.quotePath=false", "diff-tree", "-r", "--no-commit-id", "--name-only", commit.commit.clone()]) ?? "").lines()
+        let names = names_by_repository.lookup(commit.repository) ?? []
+        for surface in surfaces_of(commit.repository) ?? [] {
+            if surface.is_read_for_unrequested_changes() || names.contains(surface.name) { continue }
+            for file in files { if !names.contains(surface.name) && covered_by_any(surface.paths, file) { names.push(surface.name.clone()) } }
+        }
+        if !names.is_empty() { names_by_repository.insert(commit.repository.clone(), names) }
+    }
+    names_by_repository
+}
+
+priv fn covered_by_any(paths: Vec<str>, file: str) -> bool {
+    for path in paths { if covers(path, file) { return true } }
+    false
+}

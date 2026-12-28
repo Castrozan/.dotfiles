@@ -1,0 +1,225 @@
+namespace replay
+
+priv const PAUSE_SECONDS: i64 = 15
+priv const LONGEST_REPLAY_NANOSECONDS: u64 = 7200000000000
+priv const TRANSCRIPT_TAIL: str = "262144"
+priv const LAUNCH: str = r#"nohup replay hook later "$0" "$1" >/dev/null 2>&1 </dev/null &"#
+
+priv struct HookInput {
+    event: str
+    session: Session
+    reader: str
+    directory: str
+    transcript: str
+    tool: str
+    id: str
+    command: str
+    path: str
+    waits_ms: u64
+    background: bool
+    changed: Vec<str>
+}
+
+priv fn hook_input() -> HookInput needs { std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut bytes)? > 0 {}
+    try { input_in(std.json.Cursor.new(bytes.view_of()))? } catch { std.json.Bad { .. } => fail CannotReplay { reason: "the hook input is not JSON" } }
+}
+
+priv fn input_in(row: std.json.Cursor) -> HookInput fails { std.json.Bad } {
+    let session = row.str_or("session_id", "")?
+    let input = HookInput {
+        event: row.str_or("hook_event_name", "")?, session: Session { id: if session.is_empty() { "unknown-session" } else { session.clone() } },
+        reader: "$session${row.str_or("agent_id", "")?}", directory: row.str_or("cwd", "")?, transcript: row.str_or("transcript_path", "")?,
+        tool: row.str_or("tool_name", "")?, id: row.str_or("tool_use_id", "")?, command: "", path: "", waits_ms: 0, background: false, changed: [],
+    }
+    if row.opt_field("tool_input")? is .Some(given) {
+        if given.kind()? == .Object {
+            input.command = given.str_or("command", "")?
+            for key in ["file_path", "notebook_path", "path"] { if input.path.is_empty() { input.path = given.str_or(key, "")? } }
+            input.waits_ms = given.u64_or("yield_time_ms", 0)?
+            input.background = given.bool_or("run_in_background", false)?
+        }
+    }
+    if !row.str_or("background_task", "")?.is_empty() { input.background = true }
+    for path in row.str_or("changed_paths", "")?.lines() { input.changed.push(path.clone()) }
+    if input.id.is_empty() { input.id = input.command.clone() }
+    input
+}
+
+priv fn note_event(input: HookInput, kind: str, text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let transcript = input.session.file("transcript")
+    if !(std.sys.Fs.exists(transcript)?) {
+        std.sys.Fs.make_dir_all(sessions_directory())?
+        std.sys.write_text(transcript, input.transcript)?
+    }
+    let event = Event { kind: kind.clone(), id: input.id.clone(), at: seconds_now(), text: text.clone(), directory: input.directory.clone(), background: input.background, waits_ms: input.waits_ms }
+    input.session.add("events", std.json.encode(event))?
+}
+
+priv fn has_record(tree: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    (std.sys.Fs.exists("$tree/$BEHAVIOR_FOLDER") ?? false) || git_answers(tree, ["cat-file", "-e", "origin/HEAD:$BEHAVIOR_FOLDER"]).is_some()
+}
+
+priv fn show_behavior(input: HookInput) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let paths = paths_named_in(input.command, input.directory)
+    if !input.path.is_empty() { paths.push(if input.path.starts_with("/") { input.path.clone() } else { "${input.directory}/${input.path}" }) }
+    let files_by_tree: Map<str, Vec<str>> = Map.new()
+    for path in paths {
+        let real = std.sys.Fs.resolve(path) ?? path.clone()
+        let tree = enclosing_tree(real)
+        if tree.is_empty() || real.len() <= tree.len() { continue }
+        let files = files_by_tree.lookup(tree) ?? []
+        files.push(real[(tree.len() + 1)..].clone())
+        files_by_tree.insert(tree, files)
+    }
+    let reader = Session { id: input.reader.clone() }
+    let shown = reader.lines("shown")
+    for tree in files_by_tree.keys_view() {
+        if !has_record(tree) { continue }
+        let unseen: Vec<str> = []
+        for line in entries_touching(tree, files_by_tree.lookup(tree) ?? []) { if !shown.contains("$tree $line") { unseen.push(line.clone()) } }
+        if unseen.is_empty() { continue }
+        let most = setting_number("behaviors-shown")?
+        std.sys.Stdio.write_out("Behavior Lucas asked for in the code this names, recorded in $tree/$BEHAVIOR_FOLDER. Keep it unless his newer words change it; then edit the entry in the same work. One marked 'on this branch only' is unconfirmed: weigh it like a commit message.\n")?
+        for index in 0..std.num.min(most, unseen.len()) {
+            std.sys.Stdio.write_out("- ${unseen[index]}\n")?
+            reader.add("shown", "$tree ${unseen[index]}")?
+        }
+        if unseen.len() > most { std.sys.Stdio.write_out("${unseen.len() - most} more: `replay behavior list PATH` in $tree\n")? }
+    }
+}
+
+priv fn report_of(repository: str, words: Vec<str>) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let command: Vec<str> = ["replay"]
+    for word in words { command.push(word.clone()) }
+    let output = run_in(repository, command, LONGEST_REPLAY_NANOSECONDS)?
+    if succeeded(output) { "" } else { "${output.stdout}${output.stderr}\n" }
+}
+
+priv fn comparison_reports(commits: Vec<FoundCommit>, agent: str) -> str needs { std.sys.Fs, std.sys.Process } fails { CannotReplay } {
+    let report = ""
+    let due = compared_surfaces(commits)
+    for repository in due.keys_view() {
+        let words: Vec<str> = ["--reader", agent.clone()]
+        for name in due.lookup(repository) ?? [] { words.push(name.clone()) }
+        report.push(report_of(repository, words)?)
+    }
+    report
+}
+
+priv fn reading_reports(commits: Vec<FoundCommit>, agent: str, transcript: str) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let names_by_repository: Map<str, Vec<str>> = Map.new()
+    for commit in commits {
+        let names = names_by_repository.lookup(commit.repository) ?? []
+        names.push(commit.commit.clone())
+        names_by_repository.insert(commit.repository.clone(), names)
+    }
+    let report = ""
+    for repository in names_by_repository.keys_view() {
+        let words: Vec<str> = ["--reader", agent.clone(), "--commits", std.text.join(names_by_repository.lookup(repository) ?? [], ",")]
+        if !transcript.is_empty() { words.push("--transcript"); words.push(transcript.clone()) }
+        report.push(report_of(repository, words)?)
+    }
+    report
+}
+
+priv fn parent_process() -> str needs { std.sys.Process } {
+    let output = run_in("/", ["ps", "-o", "ppid=", "-p", "${std.sys.Process.pid()}"], LONGEST_REPLAY_NANOSECONDS) catch { _ => return "" }
+    output.stdout.trim().clone()
+}
+
+priv fn has_resumed(transcript: str, stopped: i64) -> bool needs { std.sys.Process } {
+    let output = run_in("/", ["tail", "-c", TRANSCRIPT_TAIL.clone(), transcript.clone()], LONGEST_REPLAY_NANOSECONDS) catch { _ => return true }
+    if !succeeded(output) { return true }
+    for line in output.stdout.lines() {
+        let is_later = try {
+            let row = std.json.Cursor.new(line)
+            let kind = row.str_or("type", "")?
+            let written = row.str_or("timestamp", "")?
+            (kind == "user" || kind == "assistant") && !written.is_empty() && std.time.parse_rfc3339(written)?.ns > stopped
+        } catch { _ => false }
+        if is_later { return true }
+    }
+    false
+}
+
+priv fn stayed_quiet(transcript: str, stopped: i64, seconds: u64) -> bool needs { std.sys.Process, std.sys.Clock } {
+    let parent = parent_process()
+    let started = std.sys.Clock.now()
+    while (std.sys.Clock.now() - started) / 1000000000 < seconds {
+        std.sys.Clock.sleep(std.time.seconds(PAUSE_SECONDS))
+        if parent_process() != parent || has_resumed(transcript, stopped) { return false }
+    }
+    !has_resumed(transcript, stopped)
+}
+
+priv fn abandoned_reports(own: Session, silent_seconds: u64) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+    let report = ""
+    for session in known_sessions() {
+        if session.id == own.id { continue }
+        let transcript = std.text.join(session.lines("transcript"), "")
+        let stat = std.sys.Fs.stat(transcript) catch { _ => continue }
+        if (std.time.wall_ns() - stat.modified.ns) / 1000000000 < silent_seconds.to_i64() { continue }
+        let _ = session.find_commits()?
+        report.push(reading_reports(session.take_commits()?, "claude", transcript)?)
+        for kind in ["events", "seen", "shown", "transcript"] { session.forget(kind) }
+    }
+    report
+}
+
+priv fn woken_with(report: str) -> u8 needs { std.sys.Stdio } {
+    if report.trim().is_empty() { return SAME }
+    std.sys.Stdio.eprintln(report.trim())
+    NOT_REPLAYED
+}
+
+priv fn settled(input: HookInput) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let stopped = std.time.wall_ns()
+    let compared = comparison_reports(input.session.find_commits()?, "claude")?
+    if !compared.trim().is_empty() { return woken_with(compared) }
+    if input.session.lines("commits").is_empty() && input.session.lines("events").is_empty() { return SAME }
+    let quiet = setting_number("quiet-minutes") catch { _ => 0 }
+    let silent = setting_number("abandoned-minutes") catch { _ => 60 }
+    if !stayed_quiet(input.transcript, stopped, quiet * 60) { return SAME }
+    let late = comparison_reports(input.session.find_commits()?, "claude")?
+    let read = reading_reports(input.session.take_commits()?, "claude", input.transcript)?
+    woken_with("$late$read${abandoned_reports(input.session, silent * 60)?}")
+}
+
+priv fn replay_later(session: Session, agent: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+    let compared = comparison_reports(session.find_commits()?, agent)?
+    let report = "$compared${reading_reports(session.take_commits()?, agent, "")?}"
+    if !report.trim().is_empty() { session.add("report", report.trim())? }
+    SAME
+}
+
+priv fn hand_over_report(session: Session) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let report = session.lines("report")
+    if report.is_empty() { return }
+    session.forget("report")
+    std.sys.Stdio.write_out("${std.text.join(report, "\n")}\n")?
+}
+
+pub fn answer_hook(words: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    if words.len() == 3 && words[0] == "later" { return replay_later(Session { id: words[1].clone() }, words[2])? }
+    if words.len() != 1 { fail CannotReplay { reason: "replay hook is followed by settled or the agent that sends the event" } }
+    let input = hook_input()?
+    if words[0] == "settled" { return settled(input)? }
+    let agent = words[0].clone()
+    let commits = input.command.contains("commit")
+    if input.event == "PreToolUse" {
+        if commits { note_event(input, "start", input.command)? }
+        show_behavior(input)?
+    }
+    if input.event == "PostToolUse" || input.event == "PostToolUseFailure" {
+        if commits { note_event(input, "end", "")? }
+        for path in input.changed { note_event(input, "edit", path)? }
+    }
+    if agent == "claude" { return SAME }
+    if input.event == "UserPromptSubmit" || (input.event == "PostToolUse" && agent == "grok") { hand_over_report(input.session)? }
+    if input.event == "Stop" && !input.session.lines("events").is_empty() {
+        let _ = run_in("/", ["sh", "-c", LAUNCH.clone(), input.session.id.clone(), agent], LONGEST_REPLAY_NANOSECONDS)?
+    }
+    SAME
+}

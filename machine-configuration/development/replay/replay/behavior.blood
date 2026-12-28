@@ -234,3 +234,13 @@ pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str
     if action == "drop" { drop_entry(repository, name)?; return SAME }
     fail CannotReplay { reason: "$action is not list, set or drop" }
 }
+
+pub fn entries_touching(repository: str, files: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } {
+    let lines: Vec<str> = []
+    for entry in record_now(repository).entries {
+        for file in files {
+            if touches(entry, file) { lines.push(entry_line(entry)); break }
+        }
+    }
+    lines
+}

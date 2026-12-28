@@ -1,0 +1,66 @@
+namespace replay
+
+@derive(std.Json)
+pub struct Event {
+    pub kind: str
+    pub id: str
+    pub at: i64
+    pub text: str
+    pub directory: str
+    pub background: bool
+    pub waits_ms: u64
+}
+
+@derive(std.Json)
+pub struct FoundCommit {
+    pub tree: str
+    pub parent: str
+    pub repository: str
+    pub commit: str
+}
+
+pub struct Session { pub id: str }
+
+pub fn sessions_directory() -> str needs { std.sys.Env } {
+    "${std.sys.Env.var("XDG_STATE_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.local/state"}/replay/sessions"
+}
+
+pub fn seconds_now() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1000000000 }
+
+pub fn Session.file(session: Session, kind: str) -> str needs { std.sys.Env } {
+    "${sessions_directory()}/${session.id.replace("/", "_")}.$kind"
+}
+
+pub fn Session.add(session: Session, kind: str, line: str) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(sessions_directory())?
+    let file = std.sys.Fs.open(session.file(kind), .Append)?
+    defer std.sys.Fs.close_quiet(move file)
+    std.sys.Fs.write_all(file, "$line\n")?
+}
+
+pub fn Session.lines(session: Session, kind: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs } {
+    let lines: Vec<str> = []
+    for line in (std.sys.Fs.read_text(session.file(kind)) ?? "").lines() { lines.push(line.clone()) }
+    lines
+}
+
+pub fn Session.forget(session: Session, kind: str) needs { std.sys.Env, std.sys.Fs } {
+    try { std.sys.Fs.remove(session.file(kind))? } catch { std.sys.IoError { .. } => {} }
+}
+
+pub fn Session.events(session: Session) -> Vec<Event> needs { std.sys.Env, std.sys.Fs } {
+    let events: Vec<Event> = []
+    for line in session.lines("events") {
+        let event = std.json.decode<Event>(line.clone()) catch { _ => continue }
+        events.push(event)
+    }
+    events
+}
+
+pub fn known_sessions() -> Vec<Session> needs { std.sys.Env, std.sys.Fs } {
+    let sessions: Vec<Session> = []
+    for item in std.sys.Fs.list(sessions_directory()) ?? [] {
+        if item.name.ends_with(".transcript") { sessions.push(Session { id: item.name[..(item.name.len() - ".transcript".len())].clone() }) }
+    }
+    sessions
+}
