@@ -2,6 +2,7 @@
 #define CHOOSE_PROGRAM_H
 
 #include <fnmatch.h>
+#include <locale.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,12 +14,24 @@ static int is_switched_off(void) {
   return off && strcmp(off, "1") == 0;
 }
 
-static int needs_original(const char *argument) {
-  static const char *const patterns[] = {ARGUMENTS_FOR_ORIGINAL NULL};
-  for (const char *const *pattern = patterns; *pattern; pattern++)
-    if (fnmatch(*pattern, argument, 0) == 0)
+static int matches_any(const char *const *patterns, const char *argument) {
+  for (; *patterns; patterns++)
+    if (fnmatch(*patterns, argument, 0) == 0)
       return 1;
   return 0;
+}
+
+static int uses_decimal_comma(void) {
+  setlocale(LC_NUMERIC, "");
+  return strcmp(localeconv()->decimal_point, ".") != 0;
+}
+
+static int needs_original(const char *argument) {
+  static const char *const always[] = {ARGUMENTS_FOR_ORIGINAL NULL};
+  static const char *const under_decimal_comma[] = {
+      ARGUMENTS_FOR_ORIGINAL_UNDER_DECIMAL_COMMA NULL};
+  return matches_any(always, argument) ||
+         (matches_any(under_decimal_comma, argument) && uses_decimal_comma());
 }
 
 static const char *const listed_options[] = {ONLY_WITH_OPTIONS NULL};

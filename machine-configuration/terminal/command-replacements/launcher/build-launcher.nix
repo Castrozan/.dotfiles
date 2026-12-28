@@ -5,6 +5,7 @@ commandName:
   replacement,
   onlyWithOptions ? [ ],
   argumentsForOriginal ? [ ],
+  argumentsForOriginalUnderDecimalComma ? [ ],
   overlappingPathsForOriginal ? false,
   rejectionMessages ? [ ],
 }:
@@ -19,6 +20,7 @@ let
     #define REPLACEMENT_PATH ${toCString replacement}
     #define ONLY_WITH_OPTIONS ${toCStringItems onlyWithOptions}
     #define ARGUMENTS_FOR_ORIGINAL ${toCStringItems argumentsForOriginal}
+    #define ARGUMENTS_FOR_ORIGINAL_UNDER_DECIMAL_COMMA ${toCStringItems argumentsForOriginalUnderDecimalComma}
     #define OVERLAPPING_PATHS_FOR_ORIGINAL ${if overlappingPathsForOriginal then "1" else "0"}
     #define REJECTION_MESSAGES ${toCStringItems rejectionMessages}
   '';

@@ -54,6 +54,10 @@ in
       "-ms"
     ];
     argumentsForOriginal = [ "*/" ];
+    argumentsForOriginalUnderDecimalComma = [
+      "-sh"
+      "-hs"
+    ];
     overlappingPathsForOriginal = true;
     rejectionMessages = [ "error: " ];
   };
