@@ -11,8 +11,10 @@ from contextlib import closing
 from execution_usage import add_launches_command
 from existing_measurements import latest_rebuild, latest_sampler_measurements
 from feature_events import observe, read_feature_events, validate_feature_name
+from job_runs import job_runs, summarize_jobs
 from native_logs import follow_native_logs, read_native_logs
-from report_output import print_report
+from report_output import print_job_runs, print_jobs, print_report
+from reported_problems import reported_problems
 
 OTLP_GRPC_PORT, OTLP_HTTP_PORT = 14317, 14318
 
@@ -46,6 +48,8 @@ def report_features(events):
 def report_command(args):
     report = {
         "window_minutes": args.minutes,
+        "problems": reported_problems(),
+        "jobs": summarize_jobs(args.minutes),
         "coverage": "feature instrumentation only; use launches for native execution history",
         "features": report_features(read_feature_events(args.minutes)),
         "rebuild": latest_rebuild(),
@@ -58,6 +62,27 @@ def report_command(args):
     else:
         print_report(report)
     return 0
+
+
+def jobs_command(args):
+    if args.job:
+        rows = [run for run in job_runs(args.minutes) if run["job"] == args.job]
+        printer = print_job_runs
+    else:
+        rows = summarize_jobs(args.minutes)
+        printer = print_jobs
+    if args.json:
+        print(json.dumps(rows))
+    else:
+        printer(rows)
+    return 0
+
+
+def health_command(arguments):
+    program = os.environ.get("DOTFILES_OBSERVE_HEALTH")
+    if not program:
+        raise RuntimeError("Health requires the packaged dotfiles-observe command")
+    os.execv(program, [program, *arguments])
 
 
 def events_command(args):
@@ -132,6 +157,16 @@ def argument_parser():
     report.set_defaults(handler=report_command)
     report.add_argument("--minutes", type=interval, default=1440)
     report.add_argument("--json", action="store_true")
+    jobs = commands.add_parser(
+        "jobs", help="list scheduled jobs, or every run of one job"
+    )
+    jobs.set_defaults(handler=jobs_command)
+    jobs.add_argument("job", nargs="?")
+    jobs.add_argument("--minutes", type=interval, default=1440)
+    jobs.add_argument("--json", action="store_true")
+    commands.add_parser(
+        "health", help="check services, agents, secrets, jobs and disk", add_help=False
+    )
     events = commands.add_parser(
         "events", help="emit recorded feature events as JSON Lines"
     )
@@ -167,8 +202,10 @@ def argument_parser():
 
 
 def main():
-    args = argument_parser().parse_args()
     try:
+        if sys.argv[1:2] == ["health"]:
+            return health_command(sys.argv[2:])
+        args = argument_parser().parse_args()
         return args.handler(args)
     except KeyboardInterrupt:
         return 130
