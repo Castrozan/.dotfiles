@@ -37,6 +37,7 @@ in
     ../../development/local-language-models/llama-cpp-home-manager.nix
 
     ../../terminal/shell/bash/bash-home-manager.nix
+    ../../terminal/standin/standin-home-manager.nix
     ../../terminal/multiplexer/rex/rex-home-manager.nix
     ../../terminal/workspace-manager/herdr/herdr-home-manager.nix
     (import ../../terminal/workspace-manager/herdrex/herdrex-home-manager.nix {

@@ -23,6 +23,22 @@
       ]
     },
     {
+      "name": "standin",
+      "paths": [
+        "machine-configuration/terminal/standin/config",
+        "machine-configuration/terminal/standin/standin-home-manager.nix"
+      ],
+      "inputs": [
+        "standin",
+        "past-commands"
+      ],
+      "runner": [
+        "standin",
+        "compare",
+        "machine-configuration/terminal/standin/config"
+      ]
+    },
+    {
       "name": "dotfiles",
       "kind": "unrequested-changes",
       "paths": [

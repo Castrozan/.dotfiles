@@ -1,0 +1,40 @@
+[du]
+program = bdu
+only-with-option = -sh
+only-with-option = -hs
+only-with-option = -sk
+only-with-option = -ks
+only-with-option = -sm
+only-with-option = -ms
+original-for = */
+original-for-under-decimal-comma = -sh
+original-for-under-decimal-comma = -hs
+rejection = error:
+original-for-overlapping-paths = yes
+
+[fd]
+program = bfd
+original-for = -h
+original-for = --help
+original-for = -V
+original-for = --version
+original-for = --exec*
+original-for = -[xX]*
+original-for = -[!-]*[xX]*
+original-for = *{[0-9,]*
+rejection = error:
+rejection = bfd: regex:
+
+[rg]
+program = bgrep
+original-for = -h
+original-for = --help
+original-for = -V
+original-for = --version
+original-for = --pre*
+original-for = *{[0-9,]*
+original-for = \*.jsonl
+original-for = *.claude/projects*
+rejection = bgrep: unrecognized
+rejection = bgrep: error parsing
+rejection = bgrep: regex:

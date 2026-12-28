@@ -3,6 +3,7 @@
 shopt -s expand_aliases
 
 [[ -d /run/wrappers/bin ]] && [[ ":$PATH:" != *":/run/wrappers/bin:"* ]] && export PATH="/run/wrappers/bin:$PATH"
+[[ ":$PATH:" != *":$HOME/.local/share/standin/bin:"* ]] && export PATH="$HOME/.local/share/standin/bin:$PATH"
 
 # shellcheck source=/dev/null
 . "$HOME/.dotfiles/machine-configuration/terminal/shell/bash/agent-tool-shell/command_duration.sh"

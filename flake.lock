@@ -385,6 +385,7 @@
         "quickshell-workspace-tools": "quickshell-workspace-tools",
         "rex": "rex",
         "sap": "sap",
+        "standin": "standin",
         "stylix": "stylix",
         "usage-reporting": "usage-reporting",
         "workspace-window-switcher": "workspace-window-switcher"
@@ -1898,6 +1899,28 @@
         "owner": "Castrozan",
         "repo": "sap",
         "rev": "1776857af78d2e162b51f81c7a0723f3dfec6c97",
+        "type": "github"
+      }
+    },
+    "standin": {
+      "inputs": {
+        "nixpkgs": [
+          "dependencies",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798484355,
+        "narHash": "sha256-9dvITKl/WDxnY2XdroaHaK0Dq5vMy9EpWC0CRugcNCY=",
+        "owner": "Castrozan",
+        "repo": "standin",
+        "rev": "7c96e7c76247e016e7eaf1571d3abda6fff05ee0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "standin",
+        "rev": "7c96e7c76247e016e7eaf1571d3abda6fff05ee0",
         "type": "github"
       }
     },
