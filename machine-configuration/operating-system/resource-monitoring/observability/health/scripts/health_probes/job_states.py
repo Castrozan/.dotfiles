@@ -96,7 +96,9 @@ def _systemd_problem(unit: dict[str, str]) -> str:
         return f"failed on {_moment_ended(unit)} (status {unit['ExecMainStatus']})"
     if unit["Id"].endswith(".timer"):
         stopped = unit["ActiveState"] == "inactive"
-        return "timer is stopped" if stopped and unit["UnitFileState"] == "enabled" else ""
+        return (
+            "timer is stopped" if stopped and unit["UnitFileState"] == "enabled" else ""
+        )
     if int(unit.get("NRestarts") or 0) >= CRASH_LOOP_RESTARTS and (
         unit["SubState"].startswith("auto-restart")
         or _seconds_since(unit["ActiveEnterTimestamp"]) < SETTLED_SECONDS

@@ -7,7 +7,8 @@
 }:
 let
   privateReportPath =
-    ../../../private-configuration + "/operating-system/health-check/health-report-home-manager.nix";
+    ../../../../../private-configuration
+    + "/operating-system/resource-monitoring/observability/health-report-home-manager.nix";
   notificationCommand = config.healthCheck.report.notificationCommand;
   checkIntervalSeconds = 600;
   searchPath = lib.concatStringsSep ":" [
@@ -18,9 +19,15 @@ let
     "/usr/sbin"
     "/sbin"
   ];
+  reportSources = pkgs.runCommand "health-report-python-sources" { } ''
+    mkdir -p "$out"
+    cp ${./scripts/health_report.py} "$out/health_report.py"
+    cp ${../scripts/job_runs.py} "$out/job_runs.py"
+  '';
   reportArguments = [
     "${pkgs.python312}/bin/python3"
-    "${./scripts/health_report.py}"
+    "${reportSources}/health_report.py"
+    config.healthCheck.command
     hostname
   ]
   ++ notificationCommand;
@@ -31,7 +38,7 @@ in
   options.healthCheck.report.notificationCommand = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
-    description = "Command that receives a message about new health-check failures as its last argument. The scheduled report stays off while this is empty.";
+    description = "Command that receives a message about new health failures as its last argument. The scheduled report stays off while this is empty.";
   };
 
   config = lib.mkIf (notificationCommand != [ ]) (
@@ -47,7 +54,7 @@ in
       }
       (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         systemd.user.services.health-report = {
-          Unit.Description = "Report new health-check failures";
+          Unit.Description = "Report new health failures";
           Service = {
             Type = "oneshot";
             Nice = 10;
@@ -57,7 +64,7 @@ in
           };
         };
         systemd.user.timers.health-report = {
-          Unit.Description = "Check for new health-check failures";
+          Unit.Description = "Check for new health failures";
           Timer = {
             OnStartupSec = "5min";
             OnUnitInactiveSec = "${toString checkIntervalSeconds}s";

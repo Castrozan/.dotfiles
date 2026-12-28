@@ -5,7 +5,7 @@
   ...
 }:
 let
-  healthCheckLib = import ./health-check-probe-library.nix { inherit lib; };
+  healthCheckLib = import ./health-probe-library.nix { inherit lib; };
 
   probeSubmodule = lib.types.submodule {
     options = {
@@ -40,7 +40,7 @@ let
     };
   };
 
-  healthCheckScript = import ./health-check-script.nix {
+  healthCheckScript = import ./health-script.nix {
     inherit pkgs lib;
     inherit (config.healthCheck) probes;
   };
@@ -48,14 +48,21 @@ in
 {
   imports = [ ./health-report-home-manager.nix ];
 
-  options.healthCheck.probes = lib.mkOption {
-    type = lib.types.listOf probeSubmodule;
-    default = [ ];
-    description = "Liveness probes. Each module appends its own via healthCheckLib helpers.";
+  options.healthCheck = {
+    probes = lib.mkOption {
+      type = lib.types.listOf probeSubmodule;
+      default = [ ];
+      description = "Liveness probes. Each module appends its own via healthCheckLib helpers.";
+    };
+    command = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      description = "Program behind `dotfiles-observe health`, built into the store so it works while the checkout is broken.";
+    };
   };
 
   config = {
     _module.args.healthCheckLib = healthCheckLib;
-    home.packages = [ healthCheckScript ];
+    healthCheck.command = "${healthCheckScript}/bin/health-check";
   };
 }

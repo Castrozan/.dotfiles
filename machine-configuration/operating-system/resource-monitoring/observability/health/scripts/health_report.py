@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import job_runs
+
 CHECKS_BEFORE_REPORT = 2
 CHECKS_BEFORE_RECOVERY = 2
 LISTED_PROBLEMS = 8
@@ -13,11 +15,11 @@ LISTED_PROBLEMS = 8
 
 def state_path() -> Path:
     state_home = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
-    return Path(state_home) / "health-report" / "problems.json"
+    return Path(state_home) / "dotfiles" / "observability" / "health-problems.json"
 
 
-def read_outcomes() -> list[dict]:
-    check = subprocess.run(["health-check", "--json"], capture_output=True, text=True)
+def read_outcomes(health_command: str) -> list[dict]:
+    check = subprocess.run([health_command, "--json"], capture_output=True, text=True)
     try:
         return json.loads(check.stdout)
     except json.JSONDecodeError:
@@ -25,7 +27,7 @@ def read_outcomes() -> list[dict]:
         return [
             {
                 "category": "report",
-                "name": "health-check",
+                "name": "health",
                 "status": "fail",
                 "reason": "gave no readable result",
             }
@@ -85,15 +87,15 @@ def message(machine: str, new: list[str], problems: dict[str, dict]) -> str:
     if older:
         names = ", ".join(key.split(": ", 1)[1] for key in older[:LISTED_PROBLEMS])
         lines.append(f"Already reported and not fixed: {names}")
-    lines.append(f"See everything: `health-check` on {machine}")
+    lines.append(f"See everything: `dotfiles-observe health` on {machine}")
     return "\n".join(lines)
 
 
 def main() -> None:
-    machine, *notification_command = sys.argv[1:]
+    health_command, machine, *notification_command = sys.argv[1:]
     path = state_path()
     problems = json.loads(path.read_text()) if path.exists() else {}
-    problems = advance(problems, read_outcomes())
+    problems = advance(problems, read_outcomes(health_command))
     new = [
         key
         for key, problem in problems.items()
@@ -108,6 +110,7 @@ def main() -> None:
     pending = path.with_suffix(".pending")
     pending.write_text(json.dumps(problems, indent=2))
     pending.replace(path)
+    job_runs.record_finished_runs()
 
 
 if __name__ == "__main__":
