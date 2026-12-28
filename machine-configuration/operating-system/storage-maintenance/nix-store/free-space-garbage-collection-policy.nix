@@ -1,8 +1,8 @@
 { pkgs }:
 let
   gibibyte = 1024 * 1024 * 1024;
-  minimumFreeBytes = 187 * gibibyte;
-  targetFreeBytes = minimumFreeBytes + 47 * gibibyte;
+  minimumFreeBytes = 50 * gibibyte;
+  targetFreeBytes = minimumFreeBytes + 20 * gibibyte;
   keptGenerations = 5;
 in
 {

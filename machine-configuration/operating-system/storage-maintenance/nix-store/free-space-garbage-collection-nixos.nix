@@ -12,6 +12,7 @@ in
   nix = {
     gc.automatic = false;
     settings = {
+      keep-outputs = true;
       min-free = policy.daemonEmergencyMinimumFreeBytes;
       max-free = policy.daemonEmergencyTargetFreeBytes;
     };
