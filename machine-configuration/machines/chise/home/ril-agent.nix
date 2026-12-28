@@ -10,7 +10,6 @@
     "research"
     "obsidian"
     "orchestrate"
-    "wellput"
   ];
 
   programs.ril.agent.notificationCommand = "agent-notify";

@@ -161,17 +161,38 @@ def switch_to(edition):
     choose("blood")
 
 
+def show_history(query):
+    print("Blood Hex", flush=True)
+    subprocess.run(
+        [BLOOD_HEX, "--history", *([query] if query else []), "--db", str(BLOOD_DATABASE)],
+        check=True,
+    )
+    print("\nHex 3.9.1", flush=True)
+    subprocess.run(
+        [CLASSIC_HEX, "history", *(["--search", query] if query else [])],
+        check=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="hex-edition",
-        description="Choose which Hex takes dictation: Blood Hex or classic 3.9.1.",
+        description="Choose which Hex takes dictation, Blood Hex or classic 3.9.1, and read what both kept.",
     )
-    parser.add_argument(
-        "edition",
-        choices=[*EXECUTABLES, "start", "status"],
-        help="blood or classic switches and is remembered; start opens the remembered one",
+    commands = parser.add_subparsers(dest="requested", required=True)
+    for edition in EXECUTABLES:
+        commands.add_parser(edition, help=f"switch to {edition} Hex and remember it")
+    commands.add_parser("start", help="open the remembered edition")
+    commands.add_parser("status", help="show the chosen and the running edition")
+    history = commands.add_parser(
+        "history", help="read the dictations both editions kept, whichever one runs"
     )
-    requested = parser.parse_args().edition
+    history.add_argument("query", nargs="?", help="words to search for")
+    arguments = parser.parse_args()
+    requested = arguments.requested
+    if requested == "history":
+        show_history(arguments.query)
+        return
     if requested == "status":
         running = [
             name for name, executable in EXECUTABLES.items() if is_running(executable)
