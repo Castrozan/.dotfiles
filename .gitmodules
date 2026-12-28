@@ -38,3 +38,7 @@
 	path = tools/shorts-automation
 	url = https://github.com/Castrozan/shorts-automation.git
 	update = merge
+[submodule "tools/wellkept"]
+	path = tools/wellkept
+	url = git@github.com:Castrozan/wellkept.git
+	update = merge
