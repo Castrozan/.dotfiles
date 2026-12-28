@@ -45,7 +45,6 @@ in
     ../../terminal/emulators/wezterm/wezterm-home-manager.nix
     ../../terminal/file-manager/yazi/yazi-home-manager.nix
     ../../terminal/terminal-command-packages-home-manager.nix
-    ../../terminal/blood-search-tools/blood-search-tools-home-manager.nix
 
     ../../editors/neovim-home-manager.nix
 

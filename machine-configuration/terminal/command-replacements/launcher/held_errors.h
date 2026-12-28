@@ -5,7 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "tool.h"
+#include "replacement.h"
 
 enum { HELD_ERROR_LIMIT = 4096 };
 
@@ -32,10 +32,9 @@ static int starts_with(const char *text, const char *prefix) {
 }
 
 static int rejects_command_line(const char *message) {
-  static const char *const rejections[] = {REJECTION_PREFIXES};
-  for (size_t index = 0; index < sizeof rejections / sizeof *rejections;
-       index++)
-    if (starts_with(message, rejections[index]))
+  static const char *const rejections[] = {REJECTION_MESSAGES NULL};
+  for (const char *const *rejection = rejections; *rejection; rejection++)
+    if (starts_with(message, *rejection))
       return 1;
   return 0;
 }
