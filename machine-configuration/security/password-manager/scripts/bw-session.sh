@@ -1,4 +1,33 @@
-accountName="${1:-personal}"
+usage() {
+	cat <<'HELP'
+usage: bw-session [ACCOUNT]               unlock the account and print its session key
+       bw-session [ACCOUNT] -- BW-ARGS    unlock the account and run bw with BW-ARGS in it
+
+ACCOUNT defaults to personal. A search can find several items: list them, then get one by id.
+  bw-session -- list items --search TERM
+  bw-session -- get password ID
+Store with get template item, jq, encode and create item. Repeat the call when bw says it is locked.
+HELP
+}
+
+accountName="personal"
+if [ "$#" -gt 0 ] && [ "$1" != "--" ]; then
+	case "$1" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	esac
+	accountName="$1"
+	shift
+fi
+if [ "$#" -gt 0 ]; then
+	shift
+	if [ "$#" -eq 0 ]; then
+		usage >&2
+		exit 2
+	fi
+fi
 registryPath="${BITWARDEN_ACCOUNTS_REGISTRY:-$HOME/.config/bitwarden-cli/accounts.json}"
 secretsDirectory="$HOME/.secrets"
 
@@ -37,4 +66,11 @@ fi
 
 BW_PASSWORD="$(cat "$secretsDirectory/$masterPasswordSecret")"
 export BW_PASSWORD
-bw unlock --passwordenv BW_PASSWORD --raw
+sessionKey="$(bw unlock --passwordenv BW_PASSWORD --raw)"
+unset BW_PASSWORD
+
+if [ "$#" -eq 0 ]; then
+	printf '%s\n' "$sessionKey"
+else
+	BW_SESSION="$sessionKey" exec bw "$@"
+fi
