@@ -152,7 +152,8 @@ def argument_parser():
     commands = parser.add_subparsers(dest="command_name", required=True)
     add_launches_command(commands, interval)
     report = commands.add_parser(
-        "report", help="summarize usage, rebuild timings, and host samples"
+        "report",
+        help="summarize problems, jobs, usage, rebuild timings, and host samples",
     )
     report.set_defaults(handler=report_command)
     report.add_argument("--minutes", type=interval, default=1440)
