@@ -18,6 +18,8 @@ in
 {
   imports = [ inputs.avatar.homeManagerModules.default ];
 
+  home.extraDependencies = config.services.avatar.rustPackage.rebuildInputs;
+
   services.avatar = {
     enable = true;
     rustPackage = import ./avatar-package.nix { inherit pkgs inputs; };
