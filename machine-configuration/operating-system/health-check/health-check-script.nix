@@ -21,6 +21,7 @@ let
     mkdir -p "$out/health_probes"
     cp ${./scripts/health_check.py} "$out/health_check.py"
     cp ${./scripts/health_probes/probe_execution.py} "$out/health_probes/probe_execution.py"
+    cp ${./scripts/health_probes/job_states.py} "$out/health_probes/job_states.py"
   '';
 in
 pkgs.writeShellApplication {

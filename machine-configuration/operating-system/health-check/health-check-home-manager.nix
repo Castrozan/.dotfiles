@@ -18,7 +18,9 @@ let
           "secret"
           "auth"
           "nix"
-          "misc"
+          "job"
+        "disk"
+        "misc"
         ];
         description = "Probe category for --category filtering.";
       };
@@ -44,6 +46,8 @@ let
   };
 in
 {
+  imports = [ ./health-report-home-manager.nix ];
+
   options.healthCheck.probes = lib.mkOption {
     type = lib.types.listOf probeSubmodule;
     default = [ ];
