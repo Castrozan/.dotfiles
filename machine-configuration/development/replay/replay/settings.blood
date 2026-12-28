@@ -33,6 +33,8 @@ priv fn all_settings() -> Vec<Setting> {
         count("round-minutes", "60", 1, 100000, "how long a report counts as in a row"),
         count("behaviors-shown", "10", 1, 1000, "how many recorded behaviors an agent sees when it touches their code"),
         count("inputs", "2000", 1, 100000000, "how many past inputs a comparison runs, one of each kind first"),
+        count("compare-seconds", "60", 1, 36000, "how long a comparison keeps starting inputs; the rest are left out and counted in the report"),
+        count("workers", "6", 1, 64, "how many inputs of each version run at once"),
         count("run-minutes", "15", 1, 1200, "how long collecting or running those inputs may take"),
         count("groups", "8", 1, 1000, "how many groups of differences a report lists"),
         count("examples", "3", 1, 1000, "how many inputs it quotes from each group"),

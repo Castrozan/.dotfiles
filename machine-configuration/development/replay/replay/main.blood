@@ -11,6 +11,7 @@ difference. A repository declares its programs, called surfaces, in replay.json.
   replay behavior set NAME --does TEXT --paths A,B       record one behavior he asked for, with its reason in TEXT
   replay behavior drop NAME                              remove one he no longer wants
   replay config [NAME [VALUE]]                             print every limit and choice, or one, or change it
+  replay usage                                             print how long runs took and what they cost here
   replay transcripts [--tools Bash,Write]                print past tool calls of Claude Code, Codex and OpenCode
 
 --commits is for a surface of the kind unrequested-changes: a model reads the program before and after the commits. It
@@ -126,6 +127,7 @@ let filter = ToolFilter { names: given.tools.clone() }
         if given.part.is_empty() { write_transcripts(filter)? } else { write_part(filter, given.part)? }
         return SAME
     }
+    if given.words.len() == 1 && given.words[0] == "usage" { return show_usage()? }
     if !given.words.is_empty() && given.words[0] == "config" {
         let words: Vec<str> = []
         for index in 1..given.words.len() { words.push(given.words[index].clone()) }

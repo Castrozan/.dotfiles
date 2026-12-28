@@ -16,6 +16,7 @@ pub struct Replay {
     pub kinds: u64
     pub groups: Vec<Group>
     pub noisy: u64
+    pub left_out: u64
     pub seconds: u64
 }
 
@@ -52,6 +53,7 @@ priv struct Workshop {
     directory: str
     surface: Surface
     timeout: u64
+    workers: u64
 }
 
 priv const BEFORE: str = "before"
@@ -72,9 +74,11 @@ priv fn Workshop.failures_preparing(workshop: Workshop) -> Vec<str> needs { std.
     failures
 }
 
-priv const SHARES: u64 = 3
+priv const SECOND_NANOSECONDS: u64 = 1000000000
+priv const FIRST_BATCH_PER_WORKER: u64 = 4
+priv const LARGEST_BATCH_GROWTH: u64 = 8
 
-priv fn share_start(share: u64, inputs: u64) -> u64 { inputs * share / SHARES }
+priv fn share_start(share: u64, inputs: u64, shares: u64) -> u64 { inputs * share / shares }
 
 priv fn Workshop.inputs_path(workshop: Workshop, share: u64) -> str { "${workshop.directory}/inputs.$share" }
 
@@ -107,28 +111,64 @@ priv fn write_lines(path: str, lines: Vec<str>) needs { std.sys.Fs } fails { std
 }
 
 priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -> Vec<RunnerOutput> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } ensures { read => read.len() == versions.len() } {
-    for share in 0..SHARES {
+    for share in 0..workshop.workers {
         let lines: Vec<str> = []
-        for index in share_start(share, inputs.len())..share_start(share + 1, inputs.len()) { lines.push(inputs[index].clone()) }
+        for index in share_start(share, inputs.len(), workshop.workers)..share_start(share + 1, inputs.len(), workshop.workers) { lines.push(inputs[index].clone()) }
         write_lines(workshop.inputs_path(share), lines)?
     }
     let commands: Vec<std.sys.Command> = []
     for version in versions {
-        for share in 0..SHARES { commands.push(workshop.runner_command(version, share)) }
+        for share in 0..workshop.workers { commands.push(workshop.runner_command(version, share)) }
     }
     let outputs = std.sys.run_batch(commands, commands.len())?
     let read: Vec<RunnerOutput> = []
     for index in 0..versions.len() {
         let whole = RunnerOutput { lines: [], failure: "" }
-        for share in 0..SHARES {
-            let expected = share_start(share + 1, inputs.len()) - share_start(share, inputs.len())
-            let part = workshop.share_output(versions[index], share, outputs[index * SHARES + share], expected)
+        for share in 0..workshop.workers {
+            let expected = share_start(share + 1, inputs.len(), workshop.workers) - share_start(share, inputs.len(), workshop.workers)
+            let part = workshop.share_output(versions[index], share, outputs[index * workshop.workers + share], expected)
             for line in part.lines { whole.lines.push(line.clone()) }
             if whole.failure.is_empty() { whole.failure = part.failure.clone() }
         }
         read.push(whole)
     }
     read
+}
+
+priv struct Compared {
+    inputs: Vec<str>
+    before: RunnerOutput
+    after: RunnerOutput
+}
+
+priv fn joined(whole: RunnerOutput, part: RunnerOutput) -> RunnerOutput {
+    let lines = whole.lines.clone()
+    for line in part.lines { lines.push(line.clone()) }
+    RunnerOutput { lines, failure: if whole.failure.is_empty() { part.failure.clone() } else { whole.failure.clone() } }
+}
+
+priv fn next_batch(done: u64, last: u64, elapsed: u64, budget: u64) -> u64 {
+    if elapsed >= budget { return 0 }
+    let fitting = done * (budget - elapsed) / std.num.max(elapsed, 1)
+    std.num.min(fitting, last * LARGEST_BATCH_GROWTH)
+}
+
+priv fn Workshop.run_for(workshop: Workshop, inputs: Vec<str>, budget: u64) -> Compared needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let started = std.sys.Clock.now()
+    let compared = Compared { inputs: [], before: RunnerOutput { lines: [], failure: "" }, after: RunnerOutput { lines: [], failure: "" } }
+    let batch = workshop.workers * FIRST_BATCH_PER_WORKER
+    while batch > 0 && compared.inputs.len() < inputs.len() {
+        let start = compared.inputs.len()
+        let end = std.num.min(start + batch, inputs.len())
+        let part: Vec<str> = []
+        for index in start..end { part.push(inputs[index].clone()) }
+        let outputs = workshop.run([BEFORE.clone(), AFTER.clone()], part)?
+        compared.before = joined(compared.before, outputs[0])
+        compared.after = joined(compared.after, outputs[1])
+        for input in part { compared.inputs.push(input.clone()) }
+        batch = next_batch(end, batch, std.sys.Clock.now() - started, budget)
+    }
+    compared
 }
 
 priv struct Settled {
@@ -157,7 +197,7 @@ priv fn Workshop.without_noise(workshop: Workshop, differences: Vec<Difference>,
 priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
     let started = std.sys.Clock.now()
     let timeout = setting_number("run-minutes")? * MINUTE_NANOSECONDS
-    let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone(), timeout }
+    let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone(), timeout, workers: setting_number("workers")? }
     let every_input = "$scratch/every-input"
     collect_inputs(request, every_input, timeout)?
     let limit = if request.every_input { std.u64.MAX } else { setting_number("inputs")? }
@@ -167,13 +207,14 @@ priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env,
     unpack(request.repository, request.surface.paths, request.versions.before, "$scratch/$BEFORE")?
     unpack(request.repository, request.surface.paths, request.versions.after, "$scratch/$AFTER")?
     let failures = workshop.failures_preparing()?
-    let outputs = workshop.run([BEFORE.clone(), AFTER.clone()], selection.lines)?
-    let before = with_preparation(outputs[0], failures[0])
-    let after = with_preparation(outputs[1], failures[1])
-    let differences = all_differences(before, after, selection.lines.len())
-    let settled = if differences.is_empty() { Settled { differences: [], noisy: 0 } } else { workshop.without_noise(differences, selection.lines, before)? }
+    let compared = workshop.run_for(selection.lines, setting_number("compare-seconds")? * SECOND_NANOSECONDS)?
+    let before = with_preparation(compared.before, failures[0])
+    let after = with_preparation(compared.after, failures[1])
+    let differences = all_differences(before, after, compared.inputs.len())
+    let settled = if differences.is_empty() { Settled { differences: [], noisy: 0 } } else { workshop.without_noise(differences, compared.inputs, before)? }
     Replay {
-        inputs: selection.lines,
+        left_out: selection.lines.len() - compared.inputs.len(),
+        inputs: compared.inputs,
         distinct: selection.distinct,
         kinds: selection.kinds,
         groups: grouped(settled.differences),
@@ -191,12 +232,16 @@ pub fn replay(request: Request) -> Replay needs { std.sys.Env, std.sys.Fs, std.s
     std.sys.Fs.make_dir_all(cache)?
     let home = owned_directory("$cache/replay")?
     let name = request.surface.name
+    let asked = std.sys.Clock.now()
     std.sys.Fs.with_lock("$home/$name.lock", .Exclusive, || {
+        let waited = (std.sys.Clock.now() - asked) / SECOND_NANOSECONDS
         let scratch = owned_directory("$home/$name")?
         let _ = owned_directory("$scratch/$KEPT_BETWEEN_REPLAYS")?
         clear(scratch)?
         defer { try { clear(scratch)? } catch { std.sys.IoError { .. } => {} } }
-        replay_in(request, scratch)?
+        let result = replay_in(request, scratch)?
+        note_run(Run { at: std.time.wall_ns() / 1000000000, surface: name.clone(), kind: "compare", waited, seconds: result.seconds, inputs: result.inputs.len(), tokens: 0, cached_tokens: 0 })?
+        result
     })?
 }
 

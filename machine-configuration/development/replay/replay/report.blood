@@ -43,7 +43,8 @@ priv fn inputs_counted(count: u64) -> str { if count == 1 { "1 input" } else { "
 
 priv fn measured(result: Replay) -> str {
     let noise = if result.noisy == 0 { "" } else { ", ${inputs_counted(result.noisy)} ignored as noise because the old version disagreed with itself" }
-    "${result.inputs.len()} of ${result.distinct} past inputs, ${result.kinds} kinds, ${result.seconds} s$noise"
+    let left_out = if result.left_out == 0 { "" } else { ", ${inputs_counted(result.left_out)} left out because compare-seconds ran out" }
+    "${result.inputs.len()} of ${result.distinct} past inputs, ${result.kinds} kinds, ${result.seconds} s$noise$left_out"
 }
 
 pub fn identical_report(surface: Surface, versions: Versions, result: Replay) -> str {

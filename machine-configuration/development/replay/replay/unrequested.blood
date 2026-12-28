@@ -190,6 +190,7 @@ priv struct ReadRequest {
     scratch: str
     readings_path: str
     transcript: str
+    waited: u64
 }
 
 priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
@@ -254,6 +255,7 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     reading.cached_tokens = read.cached_tokens
     reading.seconds = read.seconds
     remember(request.readings_path, reading)?
+    note_run(Run { at: now, surface: request.surface.name.clone(), kind: "read", waited: request.waited, seconds: reading.seconds, inputs: 0, tokens: reading.tokens, cached_tokens: reading.cached_tokens })?
     if reading.outcome == CLEAN {
         std.sys.Stdio.write_out("${request.surface.name}: nothing changed that was not asked for.\n")?
         return SAME
@@ -283,10 +285,12 @@ pub fn read_for_unrequested_changes(repository: str, surface: Surface, given: Ve
     let readings_directory = "${git(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?}/replay"
     std.sys.Fs.make_dir_all(readings_directory)?
     let names: Vec<str> = if given.is_empty() { ["HEAD"] } else { given.clone() }
+    let asked = std.sys.Clock.now()
     std.sys.Fs.with_lock("$home/${surface.name}.lock", .Exclusive, || {
+        let waited = (std.sys.Clock.now() - asked) / 1000000000
         let scratch = owned_directory("$home/${surface.name}")?
         defer { try { clear(scratch)? } catch { std.sys.IoError { .. } => {} } }
-        let request = ReadRequest { repository: repository.clone(), surface: surface.clone(), scratch: scratch.clone(), readings_path: "$readings_directory/${surface.name}.jsonl", transcript: transcript.clone() }
+        let request = ReadRequest { repository: repository.clone(), surface: surface.clone(), scratch: scratch.clone(), readings_path: "$readings_directory/${surface.name}.jsonl", transcript: transcript.clone(), waited }
         let readings = past_readings(request.readings_path)?
         let outcome = SAME
         for run in runs_of(repository, unread_commits(repository, names, readings)?) { outcome = std.num.max(outcome, request.unread_or_told(run, readings)?) }

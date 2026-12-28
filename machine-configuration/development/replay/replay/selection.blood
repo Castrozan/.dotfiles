@@ -55,19 +55,17 @@ pub fn select_inputs(path: str, seed: str, limit: u64) -> Selection needs { std.
         position = end + 1
     }
     let chosen: Set<u64> = Set.new()
+    let lines: Vec<str> = []
     kinds.sort_by({ left, right => right.seen.cmp(left.seen) })
     for kind in kinds {
         if chosen.len() == limit { break }
-        chosen.insert(candidates[kind.lowest].rank)
+        let common = candidates[kind.lowest]
+        if chosen.insert(common.rank) { lines.push(std.text.from_utf8_lossy(contents[common.start..common.end])) }
     }
     candidates.sort_by({ left, right => left.rank.cmp(right.rank) })
     for candidate in candidates {
         if chosen.len() == limit { break }
-        chosen.insert(candidate.rank)
-    }
-    let lines: Vec<str> = []
-    for candidate in candidates {
-        if chosen.contains(candidate.rank) { lines.push(std.text.from_utf8_lossy(contents[candidate.start..candidate.end])) }
+        if chosen.insert(candidate.rank) { lines.push(std.text.from_utf8_lossy(contents[candidate.start..candidate.end])) }
     }
     Selection { lines, distinct: candidates.len(), kinds: kinds.len() }
 }

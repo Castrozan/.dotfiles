@@ -1,0 +1,87 @@
+namespace replay
+
+priv const WEEK_SECONDS: i64 = 604800
+priv const LISTED_RUNS: u64 = 15
+
+@derive(std.Json)
+pub struct Run {
+    pub at: i64
+    pub surface: str
+    pub kind: str
+    pub waited: u64
+    pub seconds: u64
+    pub inputs: u64
+    pub tokens: u64
+    pub cached_tokens: u64
+}
+
+priv struct Total {
+    name: str
+    runs: u64
+    seconds: u64
+    longest: u64
+    tokens: u64
+    cached_tokens: u64
+}
+
+priv fn usage_directory() -> str needs { std.sys.Env } {
+    "${std.sys.Env.var("XDG_STATE_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.local/state"}/replay"
+}
+
+priv fn past_runs(path: str) -> Vec<Run> needs { std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    let runs: Vec<Run> = []
+    if !(std.sys.Fs.exists(path)?) { return runs }
+    let text = std.sys.Fs.read_text(path) catch { _ => fail CannotReplay { reason: "$path is not readable text" } }
+    for line in text.lines() {
+        runs.push(std.json.decode<Run>(line.clone()) catch { _ => fail CannotReplay { reason: "$path has a line that is not a run" } })
+    }
+    runs
+}
+
+pub fn note_run(run: Run) needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
+    let directory = usage_directory()
+    std.sys.Fs.make_dir_all(directory)?
+    let path = "$directory/usage.jsonl"
+    std.sys.Fs.with_lock("$directory/usage.lock", .Exclusive, || {
+        let kept = ""
+        for past in past_runs(path)? {
+            if run.at - past.at < WEEK_SECONDS { kept.push("${std.json.encode(past)}\n") }
+        }
+        std.sys.Fs.write_atomic(path, "$kept${std.json.encode(run)}\n")?
+    })?
+}
+
+priv fn run_line(run: Run, now: i64) -> str {
+    let work = if run.kind == "compare" { "${run.inputs} inputs" } else { "${run.tokens} new tokens, ${run.cached_tokens} cached" }
+    let wait = if run.waited == 0 { "" } else { ", after waiting ${run.waited} s for another replay" }
+    "${(now - run.at) / 60} min ago  ${run.surface} ${run.kind}: ${run.seconds} s, $work$wait\n"
+}
+
+pub fn show_usage() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let runs = past_runs("${usage_directory()}/usage.jsonl")?
+    if runs.is_empty() {
+        std.sys.Stdio.write_out("No run is recorded on this machine yet.\n")?
+        return SAME
+    }
+    let now = std.time.wall_ns() / 1000000000
+    let totals: Vec<Total> = []
+    for run in runs {
+        let name = "${run.surface} ${run.kind}"
+        let place = totals.find_index({ total => total.name == name }) ?? totals.len()
+        if place == totals.len() { totals.push(Total { name, runs: 0, seconds: 0, longest: 0, tokens: 0, cached_tokens: 0 }) }
+        totals[place].runs += 1
+        totals[place].seconds += run.seconds
+        totals[place].longest = std.num.max(totals[place].longest, run.seconds)
+        totals[place].tokens += run.tokens
+        totals[place].cached_tokens += run.cached_tokens
+    }
+    totals.sort_by({ left, right => right.seconds.cmp(left.seconds) })
+    std.sys.Stdio.write_out("Last seven days on this machine, slowest first:\n")?
+    for total in totals {
+        std.sys.Stdio.write_out("  ${total.name}: ${total.runs} runs, ${total.seconds / total.runs} s each, ${total.longest} s at most, ${total.tokens} new tokens, ${total.cached_tokens} cached\n")?
+    }
+    std.sys.Stdio.write_out("Latest runs:\n")?
+    let first = if runs.len() > LISTED_RUNS { runs.len() - LISTED_RUNS } else { 0 }
+    for index in first..runs.len() { std.sys.Stdio.write_out("  ${run_line(runs[index], now)}")? }
+    SAME
+}
