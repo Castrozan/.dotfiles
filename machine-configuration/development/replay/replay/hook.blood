@@ -50,7 +50,7 @@ priv fn input_in(row: std.json.Cursor) -> HookInput fails { std.json.Bad } {
 priv fn note_event(input: HookInput, kind: str, text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let transcript = input.session.file("transcript")
     if !(std.sys.Fs.exists(transcript)?) {
-        std.sys.Fs.make_dir_all(sessions_directory())?
+        keep_sessions_private()?
         std.sys.write_text(transcript, input.transcript)?
     }
     let event = Event { kind: kind.clone(), id: input.id.clone(), at: seconds_now(), text: text.clone(), directory: input.directory.clone(), background: input.background, waits_ms: input.waits_ms }

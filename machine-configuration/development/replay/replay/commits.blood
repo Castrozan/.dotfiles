@@ -144,7 +144,7 @@ priv fn trees_reached(event: Event) -> Vec<str> needs { std.sys.Env, std.sys.Fs,
 
 pub fn Session.find_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
     let found: Vec<FoundCommit> = []
-    std.sys.Fs.make_dir_all(sessions_directory())?
+    keep_sessions_private()?
     std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
         let now = seconds_now()
         let events = session.events()

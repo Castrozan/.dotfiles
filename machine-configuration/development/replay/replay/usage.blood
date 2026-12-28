@@ -57,7 +57,23 @@ priv fn run_line(run: Run, now: i64) -> str {
     "${(now - run.at) / 60} min ago  ${run.surface} ${run.kind}: ${run.seconds} s, $work$wait\n"
 }
 
-pub fn show_usage() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+priv fn show_running() needs { std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    let shown = false
+    for line in run_in("/", ["ps", "-axo", "etime,args"], 10000000000)?.stdout.lines() {
+        let words = line.split_whitespace()
+        if words.len() < 3 || !words[1].ends_with("/bin/replay") || words[2] == "transcripts" || words[2] == "usage" || words[2] == "hook" || words[2] == "config" { continue }
+        if !shown { std.sys.Stdio.write_out("Running or waiting now:\n")? }
+        shown = true
+        let asked = ""
+        for index in 2..words.len() {
+            asked.push(if words[index].len() > 60 { " ..." } else { " ${words[index]}" })
+        }
+        std.sys.Stdio.write_out("  ${words[0]} $asked\n")?
+    }
+}
+
+pub fn show_usage() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+    show_running()?
     let runs = past_runs("${usage_directory()}/usage.jsonl")?
     if runs.is_empty() {
         std.sys.Stdio.write_out("No run is recorded on this machine yet.\n")?

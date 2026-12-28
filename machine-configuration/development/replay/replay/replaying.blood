@@ -17,6 +17,7 @@ pub struct Replay {
     pub groups: Vec<Group>
     pub noisy: u64
     pub left_out: u64
+    pub collected_all: bool
     pub seconds: u64
 }
 
@@ -38,14 +39,24 @@ pub fn account_of(output: std.sys.Output) -> str {
     "it ended with ${output.status}: ${message[start..]}"
 }
 
-priv fn collect_inputs(request: Request, path: str, timeout: u64) needs { std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+priv fn collect_inputs(request: Request, path: str, timeout: u64) -> bool needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
     let words: Vec<str> = ["sh", "-c", r#"exec "$@" >"$0""#, path.clone()]
     for index in 0..request.surface.inputs.len() {
         let word = request.surface.inputs[index]
         words.push(if index == 0 && word == "replay" { std.sys.Process.self_path()? } else { word.clone() })
     }
-    let output = run_in(request.repository, words, timeout)?
+    let command = command_from(words, request.repository)
+    std.sys.timeout(mut command, timeout)
+    let outputs = std.sys.run_batch([command], 1)?
+    let output = outputs[0]
+    if output.timed_out {
+        let kept = std.sys.Fs.read_text(path) ?? ""
+        let end = std.text.rfind(kept, "\n") catch { NotFound => fail CannotReplay { reason: "no input of ${request.surface.name} arrived within collect-seconds" } }
+        std.sys.Fs.write_atomic(path, kept[..(end + 1)])?
+        return false
+    }
     if !ended_well(output) { fail CannotReplay { reason: "the inputs of ${request.surface.name} were not collected: ${account_of(output)}" } }
+    true
 }
 
 priv struct Workshop {
@@ -199,7 +210,7 @@ priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env,
     let timeout = setting_number("run-minutes")? * MINUTE_NANOSECONDS
     let workshop = Workshop { sandbox: proven_sandbox(scratch)?, directory: scratch.clone(), surface: request.surface.clone(), timeout, workers: setting_number("workers")? }
     let every_input = "$scratch/every-input"
-    collect_inputs(request, every_input, timeout)?
+    let collected_all = collect_inputs(request, every_input, setting_number("collect-seconds")? * SECOND_NANOSECONDS)?
     let limit = if request.every_input { std.u64.MAX } else { setting_number("inputs")? }
     let selection = select_inputs(every_input, request.versions.before, limit)?
     std.sys.Fs.remove(every_input)?
@@ -213,6 +224,7 @@ priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env,
     let differences = all_differences(before, after, compared.inputs.len())
     let settled = if differences.is_empty() { Settled { differences: [], noisy: 0 } } else { workshop.without_noise(differences, compared.inputs, before)? }
     Replay {
+        collected_all,
         left_out: selection.lines.len() - compared.inputs.len(),
         inputs: compared.inputs,
         distinct: selection.distinct,

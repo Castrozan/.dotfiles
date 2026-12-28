@@ -25,6 +25,13 @@ pub fn sessions_directory() -> str needs { std.sys.Env } {
     "${std.sys.Env.var("XDG_STATE_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.local/state"}/replay/sessions"
 }
 
+pub fn keep_sessions_private() needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let directory = sessions_directory()
+    if std.sys.Fs.exists(directory)? { return }
+    std.sys.Fs.make_dir_all(std.text.strip_suffix(directory, "/sessions") ?? directory)?
+    std.sys.Fs.create_dir_mode(directory, 0o700) catch { _ => std.sys.Fs.make_dir_all(directory)? }
+}
+
 pub fn seconds_now() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1000000000 }
 
 pub fn Session.file(session: Session, kind: str) -> str needs { std.sys.Env } {
@@ -32,7 +39,7 @@ pub fn Session.file(session: Session, kind: str) -> str needs { std.sys.Env } {
 }
 
 pub fn Session.add(session: Session, kind: str, line: str) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.make_dir_all(sessions_directory())?
+    keep_sessions_private()?
     let file = std.sys.Fs.open(session.file(kind), .Append)?
     defer std.sys.Fs.close_quiet(move file)
     std.sys.Fs.write_all(file, "$line\n")?
