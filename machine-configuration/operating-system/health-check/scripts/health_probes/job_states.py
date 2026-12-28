@@ -51,6 +51,7 @@ def _systemd_outcomes(manager: str) -> list[ProbeOutcome]:
             manager,
             "show",
             *SYSTEMD_UNIT_PATTERNS,
+            "--all",
             "--timestamp=unix",
             f"--property={','.join(SYSTEMD_PROPERTIES)}",
         ]
