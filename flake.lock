@@ -116,31 +116,31 @@
         ]
       },
       "locked": {
-        "lastModified": 1798415400,
-        "narHash": "sha256-9egCeEWoOn2D6/tFFolwUWbqq7WHi7YQFHvOfkIY/6Q=",
+        "lastModified": 1798416558,
+        "narHash": "sha256-YP5CfGS5y4oavzfp/I3Tx5MHRxMPZAe41mTlAwwVOMk=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "c641edf523d0a2c6e54e7df2ca7cc40248c35a25",
+        "rev": "833e920577d6bd9d0586dd289a5a48868681a543",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "c641edf523d0a2c6e54e7df2ca7cc40248c35a25",
+        "rev": "833e920577d6bd9d0586dd289a5a48868681a543",
         "type": "github"
       }
     },
     "avatar-release-x86_64-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1798415504,
-        "narHash": "sha256-z535uTHhfyqQeQwi6CXCZdIssx/z9U6kAKwWQz4+Ouk=",
+        "lastModified": 1798416669,
+        "narHash": "sha256-nOnW6pNQEmVbxmNZiTWUn1A8DvHTU6AK6s/2VC+O3n8=",
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c641edf523d0a2c6e54e7df2ca7cc40248c35a25/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-833e920577d6bd9d0586dd289a5a48868681a543/avatar-x86_64-unknown-linux-gnu.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/Castrozan/avatar/releases/download/build-c641edf523d0a2c6e54e7df2ca7cc40248c35a25/avatar-x86_64-unknown-linux-gnu.tar.gz"
+        "url": "https://github.com/Castrozan/avatar/releases/download/build-833e920577d6bd9d0586dd289a5a48868681a543/avatar-x86_64-unknown-linux-gnu.tar.gz"
       }
     },
     "base16": {
