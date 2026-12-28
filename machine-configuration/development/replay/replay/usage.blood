@@ -1,6 +1,6 @@
 namespace replay
 
-priv const WEEK_SECONDS: i64 = 604800
+pub const WEEK_SECONDS: i64 = 604800
 priv const LISTED_RUNS: u64 = 15
 
 @derive(std.Json)

@@ -3,7 +3,7 @@ namespace replay
 priv const PAUSE_SECONDS: i64 = 15
 priv const LONGEST_REPLAY_NANOSECONDS: u64 = 7200000000000
 priv const TRANSCRIPT_TAIL: str = "262144"
-priv const LAUNCH: str = r#"nohup replay hook later "$0" "$1" >/dev/null 2>&1 </dev/null &"#
+priv const LAUNCH: str = r#"nohup replay hook later "$0" "$1" "$2" >/dev/null 2>&1 </dev/null &"#
 
 priv struct HookInput {
     event: str
@@ -18,6 +18,7 @@ priv struct HookInput {
     waits_ms: u64
     background: bool
     changed: Vec<str>
+    prompt: str
 }
 
 priv fn hook_input() -> HookInput needs { std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
@@ -31,7 +32,7 @@ priv fn input_in(row: std.json.Cursor) -> HookInput fails { std.json.Bad } {
     let input = HookInput {
         event: row.str_or("hook_event_name", "")?, session: Session { id: if session.is_empty() { "unknown-session" } else { session.clone() } },
         reader: "$session${row.str_or("agent_id", "")?}", directory: row.str_or("cwd", "")?, transcript: row.str_or("transcript_path", "")?,
-        tool: row.str_or("tool_name", "")?, id: row.str_or("tool_use_id", "")?, command: "", path: "", waits_ms: 0, background: false, changed: [],
+        tool: row.str_or("tool_name", "")?, id: row.str_or("tool_use_id", "")?, command: "", path: "", waits_ms: 0, background: false, changed: [], prompt: row.str_or("prompt", "")?,
     }
     if row.opt_field("tool_input")? is .Some(given) {
         if given.kind()? == .Object {
@@ -47,12 +48,25 @@ priv fn input_in(row: std.json.Cursor) -> HookInput fails { std.json.Bad } {
     input
 }
 
-priv fn note_event(input: HookInput, kind: str, text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+priv fn note_transcript(input: HookInput) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let transcript = input.session.file("transcript")
-    if !(std.sys.Fs.exists(transcript)?) {
-        keep_sessions_private()?
-        std.sys.write_text(transcript, input.transcript)?
-    }
+    if std.sys.Fs.exists(transcript)? { return }
+    keep_sessions_private()?
+    std.sys.write_text(transcript, input.transcript)?
+}
+
+priv fn note_prompt(input: HookInput) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+    if input.prompt.trim().is_empty() { return }
+    note_transcript(input)?
+    let at = run_in("/", ["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], LONGEST_REPLAY_NANOSECONDS)?.stdout.trim().clone()
+    let origin = r#""origin":{"kind":"human"}"#
+    let start = r#"{"type":"user","timestamp":""#
+    let content = r#""message":{"content":"#
+    input.session.add("asked", "$start$at\",$origin,$content${std.json.encode(input.prompt)}}}")?
+}
+
+priv fn note_event(input: HookInput, kind: str, text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    note_transcript(input)?
     let event = Event { kind: kind.clone(), id: input.id.clone(), at: seconds_now(), text: text.clone(), directory: input.directory.clone(), background: input.background, waits_ms: input.waits_ms }
     input.session.add("events", std.json.encode(event))?
 }
@@ -154,16 +168,31 @@ priv fn stayed_quiet(transcript: str, stopped: i64, seconds: u64) -> bool needs 
     !has_resumed(transcript, stopped)
 }
 
-priv fn abandoned_reports(own: Session, silent_seconds: u64) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+priv fn last_change(session: Session, transcript: str) -> i64 needs { std.sys.Env, std.sys.Fs } {
+    let newest: i64 = 0
+    for path in [transcript.clone(), session.file("asked"), session.file("events"), session.file("latest-stop")] {
+        let stat = std.sys.Fs.stat(path) catch { _ => continue }
+        newest = std.num.max(newest, stat.modified.ns)
+    }
+    newest
+}
+
+priv fn abandoned_reports(own: Session, agent: str, silent_seconds: u64) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
     let report = ""
     for session in known_sessions() {
         if session.id == own.id { continue }
         let transcript = std.text.join(session.lines("transcript"), "")
-        let stat = std.sys.Fs.stat(transcript) catch { _ => continue }
-        if (std.time.wall_ns() - stat.modified.ns) / 1000000000 < silent_seconds.to_i64() { continue }
+        let changed = last_change(session, transcript)
+        let silent = (std.time.wall_ns() - changed) / 1000000000
+        if changed == 0 || silent < silent_seconds.to_i64() { continue }
         let _ = session.find_commits()?
-        report.push(reading_reports(session.take_commits()?, "claude", transcript)?)
-        for kind in ["events", "seen", "shown", "transcript"] { session.forget(kind) }
+        let commits = session.take_commits()?
+        report.push(reading_reports(commits, agent, transcript)?)
+        for kind in ["events", "seen", "shown", "latest-stop"] { session.forget(kind) }
+        if transcript != session.file("asked") || silent > WEEK_SECONDS {
+            session.forget("asked")
+            session.forget("transcript")
+        }
     }
     report
 }
@@ -184,13 +213,32 @@ priv fn settled(input: HookInput) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys
     if !stayed_quiet(input.transcript, stopped, quiet * 60) { return SAME }
     let late = comparison_reports(input.session.find_commits()?, "claude")?
     let read = reading_reports(input.session.take_commits()?, "claude", input.transcript)?
-    woken_with("$late$read${abandoned_reports(input.session, silent * 60)?}")
+    woken_with("$late$read${abandoned_reports(input.session, "claude", silent * 60)?}")
 }
 
-priv fn replay_later(session: Session, agent: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+priv fn no_turn_since(session: Session, stop: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    std.text.join(session.lines("latest-stop"), "") == stop
+}
+
+priv fn no_turn_for(session: Session, stop: str, seconds: u64) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let started = std.sys.Clock.now()
+    while (std.sys.Clock.now() - started) / 1000000000 < seconds {
+        if !no_turn_since(session, stop) { return false }
+        std.sys.Clock.sleep(std.time.seconds(PAUSE_SECONDS))
+    }
+    no_turn_since(session, stop)
+}
+
+priv fn replay_later(session: Session, agent: str, stop: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
     let compared = comparison_reports(session.find_commits()?, agent)?
-    let report = "$compared${reading_reports(session.take_commits()?, agent, "")?}"
-    if !report.trim().is_empty() { session.add("report", report.trim())? }
+    if !compared.trim().is_empty() { session.add("report", compared.trim())? }
+    if session.lines("commits").is_empty() { return SAME }
+    let silent = setting_number("abandoned-minutes") catch { _ => 60 }
+    let quiet = setting_number("quiet-minutes") catch { _ => 0 }
+    if !no_turn_for(session, stop, quiet * 60) { return SAME }
+    let own = reading_reports(session.take_commits()?, agent, session.file("asked"))?
+    let read = "$own${abandoned_reports(session, agent, silent * 60)?}"
+    if !read.trim().is_empty() { session.add("report", read.trim())? }
     SAME
 }
 
@@ -201,25 +249,34 @@ priv fn hand_over_report(session: Session) needs { std.sys.Env, std.sys.Fs, std.
     std.sys.Stdio.write_out("${std.text.join(report, "\n")}\n")?
 }
 
+priv fn event_that_carries_notices(agent: str) -> str {
+    if agent == "opencode" || agent == "pi" { "PostToolUse" } else { "PreToolUse" }
+}
+
 pub fn answer_hook(words: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
-    if words.len() == 3 && words[0] == "later" { return replay_later(Session { id: words[1].clone() }, words[2])? }
+    if words.len() == 4 && words[0] == "later" { return replay_later(Session { id: words[1].clone() }, words[2], words[3])? }
     if words.len() != 1 { fail CannotReplay { reason: "replay hook is followed by settled or the agent that sends the event" } }
     let input = hook_input()?
     if words[0] == "settled" { return settled(input)? }
     let agent = words[0].clone()
+    if agent != "claude" { input.transcript = input.session.file("asked") }
     let commits = input.command.contains("commit")
     if input.event == "PreToolUse" {
         if commits { note_event(input, "start", input.command)? }
-        show_behavior(input)?
     }
+    if input.event == event_that_carries_notices(agent) { show_behavior(input)? }
     if input.event == "PostToolUse" || input.event == "PostToolUseFailure" {
         if commits { note_event(input, "end", "")? }
         for path in input.changed { note_event(input, "edit", path)? }
     }
     if agent == "claude" { return SAME }
-    if input.event == "UserPromptSubmit" || (input.event == "PostToolUse" && agent == "grok") { hand_over_report(input.session)? }
-    if input.event == "Stop" && !input.session.lines("events").is_empty() {
-        let _ = run_in("/", ["sh", "-c", LAUNCH.clone(), input.session.id.clone(), agent], LONGEST_REPLAY_NANOSECONDS)?
+    if input.event == "PreToolUse" || input.event == "UserPromptSubmit" { input.session.forget("latest-stop") }
+    if input.event == "UserPromptSubmit" { note_prompt(input)? }
+    if (input.event == "UserPromptSubmit" && agent != "grok") || (input.event == "PostToolUse" && agent == "grok") { hand_over_report(input.session)? }
+    if input.event == "Stop" && !(input.session.lines("events").is_empty() && input.session.lines("commits").is_empty()) {
+        let stop = "${std.time.wall_ns()}"
+        std.sys.Fs.write_atomic(input.session.file("latest-stop"), stop)?
+        let _ = run_in("/", ["sh", "-c", LAUNCH.clone(), input.session.id.clone(), agent, stop], LONGEST_REPLAY_NANOSECONDS)?
     }
     SAME
 }

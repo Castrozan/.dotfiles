@@ -17,7 +17,7 @@ difference. A repository declares its programs, called surfaces, in replay.json.
 
 --commits is for a surface of the kind unrequested-changes: a model reads the program before and after the commits. It
 needs only a name, that kind and its paths in replay.json, reads HEAD when no commit is given, and never reads a commit
-twice. --transcript is the Claude Code session that made them, read for what Lucas asked.
+twice. --transcript is the session that made them, read for what Lucas asked.
 
 A recorded behavior is one file, behavior/NAME.json, in the repository whose code does it. The list joins this checkout
 with the last fetched origin/HEAD, and an entry has authority once it is there.
