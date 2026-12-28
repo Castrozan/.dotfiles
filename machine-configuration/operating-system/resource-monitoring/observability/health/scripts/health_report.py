@@ -49,14 +49,11 @@ def advance(problems: dict[str, dict], outcomes: list[dict]) -> dict[str, dict]:
             "reason": entry.get("reason", ""),
         }
     for key, previous in problems.items():
-        if key in advanced:
+        if key in advanced or not previous["reported"]:
             continue
         if by_key.get(key, {}).get("status") == "skip":
             advanced[key] = {**previous, "failing_now": False}
-        elif (
-            previous["reported"]
-            and previous["healthy_checks"] + 1 < CHECKS_BEFORE_RECOVERY
-        ):
+        elif previous["healthy_checks"] + 1 < CHECKS_BEFORE_RECOVERY:
             advanced[key] = {
                 **previous,
                 "failing_now": False,
