@@ -11,6 +11,7 @@ let
     + "/operating-system/resource-monitoring/observability/health-report-home-manager.nix";
   notificationCommand = config.healthCheck.report.notificationCommand;
   checkIntervalSeconds = 600;
+  probeTimeoutSeconds = 60;
   searchPath = lib.concatStringsSep ":" [
     "/etc/profiles/per-user/${config.home.username}/bin"
     "/run/current-system/sw/bin"
@@ -59,7 +60,10 @@ in
             Type = "oneshot";
             Nice = 10;
             TimeoutStartSec = "10min";
-            Environment = "PATH=${searchPath}";
+            Environment = [
+              "PATH=${searchPath}"
+              "HEALTH_CHECK_PROBE_TIMEOUT_SECONDS=${toString probeTimeoutSeconds}"
+            ];
             ExecStart = lib.escapeShellArgs reportArguments;
           };
         };
@@ -78,7 +82,10 @@ in
           config = {
             Label = "com.dotfiles.health-report";
             ProgramArguments = reportArguments;
-            EnvironmentVariables.PATH = searchPath;
+            EnvironmentVariables = {
+              PATH = searchPath;
+              HEALTH_CHECK_PROBE_TIMEOUT_SECONDS = toString probeTimeoutSeconds;
+            };
             StartInterval = checkIntervalSeconds;
             ProcessType = "Background";
             StandardOutPath = "/tmp/health-report.log";
