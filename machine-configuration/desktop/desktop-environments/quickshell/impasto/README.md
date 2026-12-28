@@ -14,7 +14,8 @@ The previous bar and mako were removed; git history holds them.
 
 The module starts its unit from `~/.config/hypr-shell/autostart.conf` and binds its keys in
 `~/.config/hypr-shell/bindings.conf`, both sourced by `hyprland.conf`. Impasto owns notifications, so no other
-notification daemon runs. The overview and window switcher are separate services.
+notification daemon runs. The overview and window switcher are separate services. `qs -c overview ipc --any-display show`
+lists the overview's calls and `call overview toggle` in its place opens it; without `--any-display` they fail.
 
 ## State and first run
 
