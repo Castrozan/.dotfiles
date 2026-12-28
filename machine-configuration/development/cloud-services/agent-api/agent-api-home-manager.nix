@@ -12,6 +12,13 @@ let
     import machineRegistryPath
   );
 
+  toolboxPath = ../../../../private-configuration/cloud-services/agent-api/toolbox.nix;
+  toolboxFile =
+    if builtins.pathExists toolboxPath then
+      pkgs.writeText "agent-api-toolbox.json" (builtins.toJSON (import toolboxPath))
+    else
+      null;
+
   optionalField =
     entry: registryName: inventoryName:
     lib.optionalAttrs (entry ? ${registryName}) { ${inventoryName} = entry.${registryName}; };
@@ -40,7 +47,7 @@ let
 in
 {
   home.packages = [
-    (packages.agent-api.override { inherit computeInventoryFile; })
+    (packages.agent-api.override { inherit computeInventoryFile toolboxFile; })
     packages.agent-api-job
   ];
 }
