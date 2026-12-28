@@ -37,6 +37,7 @@ original-for = --pre*
 original-for = *{[0-9,]*
 original-for = \*.jsonl
 original-for = *.claude/projects*
+original-for = *[! -~]*
 rejection = bgrep: unrecognized
 rejection = bgrep: error parsing
 rejection = bgrep: regex:
