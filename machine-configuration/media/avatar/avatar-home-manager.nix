@@ -23,7 +23,6 @@ in
     rustPackage = import ./avatar-package.nix { inherit pkgs inputs; };
     hostName = hostname;
     topology = {
-      host = "chise";
       machines = import ../../machines/fleet-machines.nix;
     };
     servantRoster = agentHarness + "/servants/roster.txt";
