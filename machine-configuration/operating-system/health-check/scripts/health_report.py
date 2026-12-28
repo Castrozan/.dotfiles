@@ -40,6 +40,7 @@ def advance(problems: dict[str, dict], outcomes: list[dict]) -> dict[str, dict]:
             continue
         previous = problems.get(key, {"failed_checks": 0, "reported": False})
         advanced[key] = {
+            "failing_now": True,
             "failed_checks": previous["failed_checks"] + 1,
             "healthy_checks": 0,
             "reported": previous["reported"],
@@ -49,13 +50,14 @@ def advance(problems: dict[str, dict], outcomes: list[dict]) -> dict[str, dict]:
         if key in advanced:
             continue
         if by_key.get(key, {}).get("status") == "skip":
-            advanced[key] = previous
+            advanced[key] = {**previous, "failing_now": False}
         elif (
             previous["reported"]
             and previous["healthy_checks"] + 1 < CHECKS_BEFORE_RECOVERY
         ):
             advanced[key] = {
                 **previous,
+                "failing_now": False,
                 "healthy_checks": previous["healthy_checks"] + 1,
             }
     return advanced
@@ -78,7 +80,7 @@ def message(machine: str, new: list[str], problems: dict[str, dict]) -> str:
     older = [
         key
         for key, problem in problems.items()
-        if problem["reported"] and not problem["healthy_checks"]
+        if problem["reported"] and problem["failing_now"]
     ]
     if older:
         names = ", ".join(key.split(": ", 1)[1] for key in older[:LISTED_PROBLEMS])
