@@ -55,11 +55,11 @@
     home-assistant.url = "github:Castrozan/home-assistant/7368715aef50255ef93bbabe6e79b8621e6f597c";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 
-    clawde.url = "github:Castrozan/clawde/48329965f1b9cf2b0fb28b072f33891825091af2";
+    clawde.url = "github:Castrozan/clawde/aae0ddb19a0d29b1b0206f7dd7e58c6ff0371ed5";
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
-      url = "github:Castrozan/avatar/fa2c9dc2eca10922a495f423d47a5ca6e5004e6a";
+      url = "github:Castrozan/avatar/12cdafbf7788382d5dfaade88e365f277f3dff5e";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
