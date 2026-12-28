@@ -57,7 +57,7 @@ in
     command = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      description = "Program behind `dotfiles-observe health`, built into the store so it works while the checkout is broken.";
+      description = "Program behind `machine-status health`, built into the store so it works while the checkout is broken.";
     };
   };
 

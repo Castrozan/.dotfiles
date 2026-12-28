@@ -27,7 +27,7 @@ class Invocation:
 
 def usage_text(probe_timeout_seconds: str) -> str:
     return (
-        "Usage: dotfiles-observe health [--json|--summary] [--category=<cat[,cat...]>]\n"
+        "Usage: machine-status health [--json|--summary] [--category=<cat[,cat...]>]\n"
         "\n"
         "Categories: bin, app, config, daemon, secret, auth, nix, job, disk, misc\n"
         "Statuses: pass, fail, skip. A probe skips when its applicability command\n"

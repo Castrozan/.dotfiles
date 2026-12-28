@@ -35,7 +35,7 @@ in
       q_depth = 8192
       overflow_action = syslog
     '';
-    "audit/plugins.d/dotfiles-observe.conf".text = ''
+    "audit/plugins.d/machine-status.conf".text = ''
       active = yes
       direction = out
       path = ${collector}

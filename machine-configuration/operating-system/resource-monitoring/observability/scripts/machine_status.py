@@ -79,9 +79,9 @@ def jobs_command(args):
 
 
 def health_command(arguments):
-    program = os.environ.get("DOTFILES_OBSERVE_HEALTH")
+    program = os.environ.get("MACHINE_STATUS_HEALTH")
     if not program:
-        raise RuntimeError("Health requires the packaged dotfiles-observe command")
+        raise RuntimeError("Health requires the packaged machine-status command")
     os.execv(program, [program, *arguments])
 
 
@@ -130,9 +130,9 @@ def run_command(args):
 
 
 def capture_command(_args):
-    viewer = os.environ.get("DOTFILES_OBSERVE_OTEL_TUI")
+    viewer = os.environ.get("MACHINE_STATUS_OTEL_TUI")
     if not viewer:
-        raise RuntimeError("Capture requires the packaged dotfiles-observe command")
+        raise RuntimeError("Capture requires the packaged machine-status command")
     command = [
         viewer,
         "--host",
@@ -148,7 +148,13 @@ def capture_command(_args):
 
 
 def argument_parser():
-    parser = argparse.ArgumentParser(description="Inspect local activity on demand.")
+    parser = argparse.ArgumentParser(
+        prog="machine-status",
+        description=(
+            "Show what is wrong on this machine, how its scheduled jobs ran, and "
+            "its logs. Without a command it prints the report."
+        ),
+    )
     commands = parser.add_subparsers(dest="command_name", required=True)
     add_launches_command(commands, interval)
     report = commands.add_parser(
@@ -206,14 +212,14 @@ def main():
     try:
         if sys.argv[1:2] == ["health"]:
             return health_command(sys.argv[2:])
-        args = argument_parser().parse_args()
+        args = argument_parser().parse_args(sys.argv[1:] or ["report"])
         return args.handler(args)
     except KeyboardInterrupt:
         return 130
     except BrokenPipeError:
         return 0
     except (OSError, RuntimeError, ValueError) as error:
-        print(f"dotfiles-observe: {error}", file=sys.stderr)
+        print(f"machine-status: {error}", file=sys.stderr)
         return 1
 
 

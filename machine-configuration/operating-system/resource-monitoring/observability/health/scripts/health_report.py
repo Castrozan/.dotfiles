@@ -84,7 +84,7 @@ def message(machine: str, new: list[str], problems: dict[str, dict]) -> str:
     if older:
         names = ", ".join(key.split(": ", 1)[1] for key in older[:LISTED_PROBLEMS])
         lines.append(f"Already reported and not fixed: {names}")
-    lines.append(f"See everything: `dotfiles-observe health` on {machine}")
+    lines.append(f"See everything: `machine-status health` on {machine}")
     return "\n".join(lines)
 
 

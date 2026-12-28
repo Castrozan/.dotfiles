@@ -10,8 +10,8 @@ FILE_FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK
 
 def history_directory() -> Path:
     if sys.platform == "darwin":
-        return Path("/var/db/dotfiles-observe")
-    return Path("/var/lib/dotfiles-observe")
+        return Path("/var/db/machine-status")
+    return Path("/var/lib/machine-status")
 
 
 def _directory_path(directory: Path) -> Path:

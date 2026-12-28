@@ -5,11 +5,11 @@
   ...
 }:
 let
-  historyDirectory = "/private/var/db/dotfiles-observe";
+  historyDirectory = "/private/var/db/machine-status";
   sourceDirectory = "${historyDirectory}/source";
   sourceSocket = "${sourceDirectory}/exec.sock";
   ownerOnlySocketMode = 384;
-  diagnostics = "/var/log/dotfiles-observe-exec.log";
+  diagnostics = "/var/log/machine-status-exec.log";
 in
 {
   system.activationScripts.preActivation.text = ''
@@ -18,7 +18,7 @@ in
   '';
 
   launchd.daemons = {
-    dotfiles-observe-exec = {
+    machine-status-exec = {
       command = lib.escapeShellArgs [
         "${pkgs.python312}/bin/python3"
         "${./scripts}/execution_collector.py"
@@ -34,7 +34,7 @@ in
         StandardErrorPath = diagnostics;
       };
     };
-    dotfiles-observe-native-source.serviceConfig = {
+    machine-status-native-source.serviceConfig = {
       ProgramArguments = [
         "/usr/bin/eslogger"
         "exec"
