@@ -92,7 +92,8 @@ pub fn setting(name: str) -> str needs { std.sys.Env, std.sys.Fs } fails { Canno
 }
 
 pub fn setting_number(name: str) -> u64 needs { std.sys.Env, std.sys.Fs } fails { CannotReplay, std.sys.IoError } {
-    std.num.parse_u64(setting(name)?) catch { _ => fail CannotReplay { reason: "$name is not a number" } }
+    let value = setting(name)?
+    std.num.parse_u64(value) catch { _ => fail CannotReplay { reason: "$name is not a number" } }
 }
 
 pub fn keep_settings(words: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
