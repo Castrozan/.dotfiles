@@ -71,11 +71,11 @@ priv fn unread_commits(repository: str, names: Vec<str>, readings: Vec<PastReadi
     unread
 }
 
-priv fn runs_of(commits: Vec<Commit>) -> Vec<Vec<Commit>> {
+priv fn runs_of(repository: str, commits: Vec<Commit>) -> Vec<Vec<Commit>> needs { std.sys.Process } {
     let runs: Vec<Vec<Commit>> = []
     let run: Vec<Commit> = []
     for commit in commits {
-        if !run.is_empty() && run[run.len() - 1].name != commit.parent {
+        if !run.is_empty() && !is_ancestor(repository, run[run.len() - 1].name, commit.name) {
             runs.push(run)
             run = []
         }
@@ -94,13 +94,70 @@ priv fn is_test(path: str) -> bool {
     false
 }
 
-priv fn changes_product_code(repository: str, surface: Surface, before: str, after: str) -> bool needs { std.sys.Process } fails { CannotReplay } {
-    let words: Vec<str> = ["-c", "core.quotePath=false", "diff", "--name-only", before.clone(), after.clone(), "--"]
-    for path in surface.paths { words.push(path.clone()) }
-    for path in git(repository, words)?.lines() {
-        if !is_test(path) && !path.ends_with(".md") { return true }
+priv fn names_of(run: Vec<Commit>) -> Vec<str> {
+    let names: Vec<str> = []
+    for commit in run { names.push(commit.name.clone()) }
+    names
+}
+
+priv fn files_changed_by(repository: str, surface: Surface, run: Vec<Commit>) -> Vec<str> needs { std.sys.Process } fails { CannotReplay } {
+    let files: Vec<str> = []
+    for commit in run {
+        let words: Vec<str> = ["-c", "core.quotePath=false", "diff-tree", "-r", "--no-renames", "--ignore-submodules=all", "--name-only", commit.parent.clone(), commit.name.clone(), "--"]
+        for path in surface.paths { words.push(path.clone()) }
+        words.push(BEHAVIOR_FOLDER.clone())
+        for path in git(repository, words)?.lines() {
+            if !is_test(path) && !files.contains(path) { files.push(path.clone()) }
+        }
+    }
+    files
+}
+
+priv fn changes_product_code(files: Vec<str>) -> bool {
+    for path in files {
+        if !path.ends_with(".md") && !path.starts_with("$BEHAVIOR_FOLDER/") { return true }
     }
     false
+}
+
+priv fn files_others_changed(repository: str, run: Vec<Commit>, files: Vec<str>) -> Vec<str> needs { std.sys.Process } fails { CannotReplay } {
+    let own = names_of(run)
+    let words: Vec<str> = ["--literal-pathspecs", "-c", "core.quotePath=false", "show", "--format=", "--no-renames", "--name-only"]
+    let others: u64 = 0
+    for name in git(repository, ["rev-list", "${run[0].parent}..${run[run.len() - 1].name}"])?.lines() {
+        if !own.contains(name) { words.push(name.clone()); others += 1 }
+    }
+    if others == 0 { return [] }
+    words.push("--")
+    for path in files { words.push(path.clone()) }
+    let shared: Vec<str> = []
+    for path in git(repository, words)?.lines() {
+        if !path.is_empty() && !shared.contains(path) { shared.push(path.clone()) }
+    }
+    shared
+}
+
+priv fn own_diff(repository: str, run: Vec<Commit>, files: Vec<str>) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let shared = files_others_changed(repository, run, files)?
+    let words: Vec<str> = ["--literal-pathspecs", "diff", "-M", "-U8", run[0].parent.clone(), run[run.len() - 1].name.clone(), "--"]
+    let alone: u64 = 0
+    for path in files {
+        if !shared.contains(path) { words.push(path.clone()); alone += 1 }
+    }
+    let diff = if alone == 0 { "" } else { git(repository, words)? }
+    if shared.is_empty() { return diff }
+    for commit in run {
+        let one: Vec<str> = ["--literal-pathspecs", "show", "--format=", "-U8", commit.name.clone(), "--"]
+        for path in shared { one.push(path.clone()) }
+        diff = "$diff\n${git(repository, one)?}"
+    }
+    diff
+}
+
+priv fn commit_texts(repository: str, run: Vec<Commit>, format: str) -> str needs { std.sys.Process } fails { CannotReplay } {
+    let words: Vec<str> = ["log", "--no-walk=unsorted", "--format=$format"]
+    for name in names_of(run) { words.push(name.clone()) }
+    git(repository, words)?
 }
 
 priv fn unpack_without_tests(repository: str, commit: str, directory: str) needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
@@ -118,14 +175,6 @@ priv fn round_after(readings: Vec<PastReading>, patch: str, now: i64) -> u64 {
         round = if continues { reading.round + 1 } else { 1 }
     }
     round
-}
-
-priv fn commits_listed(repository: str, before: str, after: str) -> str needs { std.sys.Process } fails { CannotReplay } {
-    git(repository, ["log", "--reverse", "--format=  %h %s", "$before..$after"])?
-}
-
-priv fn changed_files(repository: str, before: str, after: str) -> Vec<str> needs { std.sys.Process } fails { CannotReplay } {
-    git(repository, ["-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", before.clone(), after.clone()])?.lines()
 }
 
 priv fn only_records_proposals(files: Vec<str>, edits: Vec<EntryChange>, readings: Vec<PastReading>) -> bool {
@@ -149,13 +198,19 @@ priv struct ReadRequest {
 priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings: Vec<PastReading>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let before = run[0].parent
     let after = run[run.len() - 1].name
-    let edits = entry_changes(request.repository, before, after)
-    let files = changed_files(request.repository, before, after)?
-    if edits.is_empty() && !changes_product_code(request.repository, request.surface, before, after)? { return SAME }
+    let files = files_changed_by(request.repository, request.surface, run)?
+    let edits: Vec<EntryChange> = []
+    for edit in entry_changes(request.repository, before, after) {
+        if files.contains(file_of_entry(edit.name)) { edits.push(edit.clone()) }
+    }
+    if edits.is_empty() && !changes_product_code(files) { return SAME }
     if !edits.is_empty() && only_records_proposals(files, edits, readings) { return SAME }
     let record = record_before(request.repository, before)
     let after_files = git(request.repository, ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", after.clone()])?.lines()
     let before_files = git(request.repository, ["-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", before.clone()])?.lines()
+    for path in before_files {
+        if !files.contains(path) && !after_files.contains(path) { after_files.push(path.clone()) }
+    }
     let plain = "${edits_listed(edits)}${lost_entries(record, before_files, after_files)}"
     let now = std.time.wall_ns() / 1000000000
     let round = round_after(readings, patch_of(request.repository, before)?, now)
@@ -163,14 +218,14 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     let patches: Vec<str> = []
     for commit in run { names.push(commit.name.clone()); patches.push(commit.patch.clone()) }
     let reading = PastReading { at: now, outcome: "", round, commits: names, patches, changes: [], entries: [], record: [], tokens: 0, cached_tokens: 0, seconds: 0 }
-    let listed = commits_listed(request.repository, before, after)?
+    let listed = commit_texts(request.repository, run, "  %h %s")?
     if round > MOST_ROUNDS {
         reading.outcome = TOO_MANY_ROUNDS.clone()
         remember(request.readings_path, reading)?
         std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $MOST_ROUNDS changes before it were each reported within the hour. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n$plain")?
         return NOT_REPLAYED
     }
-    let diff = git(request.repository, ["diff", "-M", "-U8", before.clone(), after.clone()])?
+    let diff = own_diff(request.repository, run, files)?
     if diff.len() > LONGEST_DIFF {
         reading.outcome = TOO_LARGE.clone()
         remember(request.readings_path, reading)?
@@ -182,7 +237,7 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
     std.sys.Fs.make_dir_all(folder)?
     unpack_without_tests(request.repository, before, "$folder/before")?
     unpack_without_tests(request.repository, after, "$folder/after")?
-    let requested = git(request.repository, ["log", "--reverse", "--format=%B", "$before..$after"])?
+    let requested = commit_texts(request.repository, run, "%B")?
     let asked = words_asked(request.transcript)?
     let words = if asked.known { asked.text.clone() } else { "unavailable" }
     let read = read_both_versions(folder, "<lucas>\n$words\n</lucas>\n\n<behavior>\n${record_for_reader(record, files)}</behavior>\n\n<commit_messages>\n$requested\n</commit_messages>\n\n<diff>\n$diff\n</diff>")?
@@ -234,7 +289,7 @@ pub fn read_for_unrequested_changes(repository: str, surface: Surface, given: Ve
         let request = ReadRequest { repository: repository.clone(), surface: surface.clone(), scratch: scratch.clone(), readings_path: "$readings_directory/${surface.name}.jsonl", transcript: transcript.clone() }
         let readings = past_readings(request.readings_path)?
         let outcome = SAME
-        for run in runs_of(unread_commits(repository, names, readings)?) { outcome = std.num.max(outcome, request.unread_or_told(run, readings)?) }
+        for run in runs_of(repository, unread_commits(repository, names, readings)?) { outcome = std.num.max(outcome, request.unread_or_told(run, readings)?) }
         outcome
     })?
 }

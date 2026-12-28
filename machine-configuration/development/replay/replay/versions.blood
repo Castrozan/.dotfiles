@@ -16,7 +16,7 @@ pub fn accepted_version(repository: str, surface: Surface) -> Option<str> needs 
     git_answers(repository, ["rev-parse", "--verify", "--quiet", reference(surface)])
 }
 
-priv fn is_ancestor(repository: str, older: str, newer: str) -> bool needs { std.sys.Process } {
+pub fn is_ancestor(repository: str, older: str, newer: str) -> bool needs { std.sys.Process } {
     git_answers(repository, ["merge-base", "--is-ancestor", older.clone(), newer.clone()]).is_some()
 }
 
