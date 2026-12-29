@@ -163,7 +163,6 @@ pub fn inputs_run_moves(run: Invocation, superproject: str) -> Vec<MovedInput> n
 
 pub struct PushedMoves {
     pub moved: Vec<MovedInput>
-    pub patch: str
     pub messages: str
 }
 
@@ -177,10 +176,9 @@ pub fn pushed_moves(run: Invocation) -> Option<PushedMoves> needs { std.sys.Proc
         let tip = git(directory, ["rev-parse", "HEAD"])?
         if fork == tip { return .None }
         let messages = git(directory, ["log", "--format=%B", "$fork..$tip"])?
-        let patch = git(directory, ["diff", "-U0", "-M", fork.clone(), tip.clone()])?
         let before = git(directory, ["show", "$fork:$LOCK_FILE"]) ?? ""
         let after = git(directory, ["show", "$tip:$LOCK_FILE"]) ?? ""
-        .Some(PushedMoves { moved: inputs_moved_between(before, after), patch, messages })
+        .Some(PushedMoves { moved: inputs_moved_between(before, after), messages })
     } catch { CannotJudge { .. } => .None }
 }
 

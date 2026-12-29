@@ -60,8 +60,6 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
             if guarded.is_empty() { continue }
             if refusal_under(law, corrections_on_file(config), moves_evidence(guarded)) is .Some(refusal) { return .Some((refusal, said.clone())) }
         }
-        let refused_lines = lines_refused(config, pushed.patch, pushed.messages)?
-        if refused_lines.get_cloned(0) is .Some(refusal) { return .Some((refusal, said.clone())) }
     }
     .None
 }
