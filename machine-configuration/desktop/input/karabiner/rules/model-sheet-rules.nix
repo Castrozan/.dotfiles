@@ -1,6 +1,7 @@
 { userBinPath }:
 let
-  activatedTerminalWindowCommand = "/usr/bin/open -n -a WezTerm --args start --always-new-process --";
+  rex = "${userBinPath}/rex";
+  modelSheetInRex = "session=$(${rex} new 'Model sheet' -- ${userBinPath}/model-sheet --chart) && ${rex} -C \"$(/usr/sbin/scutil --get LocalHostName)\" do session.select session_id=\"$session\" && /usr/bin/open -a Rex";
 in
 [
   {
@@ -17,7 +18,7 @@ in
         };
         to = [
           {
-            shell_command = "${activatedTerminalWindowCommand} ${userBinPath}/model-sheet --chart";
+            shell_command = modelSheetInRex;
           }
         ];
       }
