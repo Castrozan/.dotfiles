@@ -25,7 +25,7 @@ Fresh desktop captures and animated architecture, with English narration and an 
 
 <p>
   <a href="repository/showcase/linux.png"><img src="repository/showcase/linux.png" alt="NixOS capture: Hyprland sidebar, WezTerm, Herdr, Neovim and Yazi browsing the flake's host declarations" width="49%" /></a>
-  <a href="repository/showcase/macos.png"><img src="repository/showcase/macos.png" alt="macOS capture: WezTerm and Herdr with Neovim and Yazi browsing the same host declarations" width="49%" /></a>
+  <a href="repository/showcase/macos.png"><img src="repository/showcase/macos.png" alt="macOS capture: Neovim and Yazi browsing the same host declarations" width="49%" /></a>
 </p>
 
 <p align="center"><sub>NixOS on the left, macOS on the right. Open either image for the full capture.</sub></p>

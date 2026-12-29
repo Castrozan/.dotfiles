@@ -4,7 +4,6 @@
 }:
 let
   terminalBundleIdentifiers = [
-    "^com\\.github\\.wez\\.wezterm$"
     "^net\\.kovidgoyal\\.kitty$"
     "^com\\.apple\\.Terminal$"
     "^com\\.googlecode\\.iterm2$"
