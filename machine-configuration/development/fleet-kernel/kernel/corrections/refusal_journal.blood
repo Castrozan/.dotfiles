@@ -44,7 +44,7 @@ priv fn overrides_of(config: KernelConfig, law: CorrectionLaw) -> u64 needs { st
     overrides
 }
 
-pub fn answer_by_correction(config: KernelConfig, runs: Vec<Invocation>) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, CannotJudge } {
+pub fn answer_by_correction(config: KernelConfig, runs: Vec<Invocation>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, CannotJudge } {
     let .Some((refusal, said)) = commands_refused(config, runs)? else { return 0 }
     record_answer(config, refusal, said) catch { std.sys.IoError { .. } => {} }
     if !said.is_empty() { return 0 }

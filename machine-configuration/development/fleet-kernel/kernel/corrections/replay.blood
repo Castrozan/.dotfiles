@@ -67,7 +67,7 @@ pub fn replay_commands(law: CorrectionLaw, transcripts: str) -> Replay needs { s
                 if part.name != "Bash" || seen.contains(part.id) { continue }
                 seen.insert(part.id.clone())
                 for run in commands_run_by(part.input.command, row.cwd) {
-                    if law.is_broken_by(run) {
+                    if law.is_broken_by(run) || moves_refused_input(law, run) {
                         refused.push(Replayed { at: row.timestamp.clone(), shown: run.shown() })
                         break
                     }
@@ -95,6 +95,34 @@ pub fn replay_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs 
                 }
             }
         }
+    }
+    Replay { judged, refused }
+}
+
+priv fn moves_refused_input(law: CorrectionLaw, run: Invocation) -> bool needs { std.sys.Fs } {
+    if !law.judges_inputs() { return false }
+    for input in inputs_run_moves(run) {
+        if law.refuses_moving(input.described()) { return true }
+    }
+    false
+}
+
+pub fn replay_lock_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs { std.sys.Process } fails { CannotJudge } {
+    let judged: u64 = 0
+    let refused: Vec<Replayed> = []
+    let request: Vec<str> = ["log", HISTORY_WINDOW, "--no-merges", "--date=short", "--format=%H%x09%ad%x09%s", "refs/remotes/origin/${config.branch}", "--", LOCK_FILE]
+    for commit in git(config.superproject, request)?.lines() {
+        let fields = commit.split("\t")
+        if fields.len() < 3 { continue }
+        judged += 1
+        if said_in_a_commit(git(config.superproject, ["log", "-1", "--format=%B", fields[0].clone()]) ?? "") { continue }
+        let before = git(config.superproject, ["show", "${fields[0]}^:$LOCK_FILE"]) ?? ""
+        let after = git(config.superproject, ["show", "${fields[0]}:$LOCK_FILE"]) ?? ""
+        let moved: Vec<str> = []
+        for input in inputs_moved_between(before, after) {
+            if law.refuses_moving(input.described()) { moved.push(input.path.clone()) }
+        }
+        if !moved.is_empty() { refused.push(Replayed { at: fields[1].clone(), shown: "${fields[2]}\n    moved ${std.text.join(moved, ", ")}" }) }
     }
     Replay { judged, refused }
 }

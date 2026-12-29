@@ -28,7 +28,7 @@ priv fn print_log(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fail
     }
 }
 
-priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
+priv fn answer_command(directory: str, may_destroy: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, CannotJudge } {
     let command = std.sys.Stdio.read_all_bytes(LARGEST_REQUEST_BYTES)?.to_str()?
     let runs = commands_run_by(command, directory)
     if judge_runs(runs, may_destroy) is .Some(refusal) {
@@ -49,7 +49,7 @@ priv fn print_laws(config: KernelConfig) needs { std.sys.Fs, std.sys.Stdio } fai
             if answer.refused { refused += 1 } else { allowed += 1 }
         }
         let standing = if is_in_force(law, corrections) { "in force" } else { "off: its correction is no longer active" }
-        let effect = if law.judges_pushes() { "refuses a push" } else { "refused here: $refused, let through on Lucas's words: $allowed; refuses" }
+        let effect = if law.judges_pushes() && !law.judges_inputs() { "refuses a push" } else { "refused here: $refused, let through on Lucas's words: $allowed; refuses" }
         std.sys.Stdio.write_out("${law.correction}  $standing  $effect ${law.refuses}\n")?
     }
 }
@@ -89,7 +89,9 @@ priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 need
     if !problems.is_empty() { return 1 }
     let .Some(correction) = correction_named(corrections, draft.correction) else { return 1 }
     std.sys.Stdio.write_out("${correction.id} would refuse ${draft.refuses}.\nLucas's words: ${correction.source}\n")?
-    let report = if draft.judges_pushes() {
+    let report = if draft.judges_inputs() {
+        "${replay_report(replay_lock_history(draft, config)?, "flake.lock commits", correction)}${replay_report(replay_commands(draft, config.transcripts)?, "commands", correction)}"
+    } else if draft.judges_pushes() {
         replay_report(replay_history(draft, config)?, "commits", correction)
     } else {
         replay_report(replay_commands(draft, config.transcripts)?, "commands", correction)
