@@ -26,20 +26,21 @@
         "nixpkgs": [
           "dependencies",
           "nixpkgs"
-        ]
+        ],
+        "nixpkgs-image-engine": "nixpkgs-image-engine"
       },
       "locked": {
-        "lastModified": 1798563509,
-        "narHash": "sha256-/iQ0ABP+6lTW8H6XsQmY77cTlyAwZVmkayKfHwqt9UE=",
+        "lastModified": 1798570256,
+        "narHash": "sha256-IKNjW322vT7NiQvsoC/3sdSSe5zejU5QhHrw9lHsJ1s=",
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "00ef8325c786311bdf229916643672a0b7dcbf33",
+        "rev": "d7dde9494b82d0b994bf33d91c7e00c2b02ea172",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "00ef8325c786311bdf229916643672a0b7dcbf33",
+        "rev": "d7dde9494b82d0b994bf33d91c7e00c2b02ea172",
         "type": "github"
       }
     },
@@ -1446,6 +1447,22 @@
         "owner": "NixOS",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs-image-engine": {
+      "locked": {
+        "lastModified": 1798263493,
+        "narHash": "sha256-Xzd94Vb2UCVgPn2bCJ3LAsga+oRiIb8/d8sUdNqcZNY=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
         "type": "github"
       }
     },
