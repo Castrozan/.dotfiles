@@ -1,7 +1,11 @@
 let
-  nixCertificateBundle = [ "emSign ECC Root CA - G3" ];
+  nixCertificateBundle = [ ];
+  appleCertificateBundle = [
+    "emSign ECC Root CA - G3"
+    "AAA Certificate Services"
+  ];
 in
 {
   inherit nixCertificateBundle;
-  appleCertificateBundle = nixCertificateBundle ++ [ "AAA Certificate Services" ];
+  inherit appleCertificateBundle;
 }
