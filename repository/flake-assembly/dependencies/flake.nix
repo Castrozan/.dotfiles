@@ -59,7 +59,7 @@
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
-      url = "github:Castrozan/avatar/ca1b8da00a8739ea542ef12b6e72cd19e31a853c";
+      url = "github:Castrozan/avatar/9c5a79d687668c77561a36050651488d8912bbd5";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
