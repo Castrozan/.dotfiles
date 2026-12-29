@@ -10,6 +10,8 @@ export HOME=~root
 export NIX_REMOTE="${NIX_REMOTE:-daemon}"
 export GC_INITIAL_HEAP_SIZE="${GC_INITIAL_HEAP_SIZE:-3500000000}"
 readonly PARALLEL_SMALL_DERIVATION_BUILDS=8
+readonly PARALLEL_LARGE_REBUILD_BUILDS=3
+readonly LARGE_REBUILD_DERIVATIONS=100
 
 echo "building the system configuration..." >&2
 read -ra run_at_interactive_priority <<<"$RUN_AT_INTERACTIVE_PRIORITY"
@@ -24,11 +26,20 @@ cache_query_options=()
 if [ "$cache_verdict" = "nothing-to-download" ]; then
 	cache_query_options=(--option substitute false)
 fi
-activatable_system="$("${run_at_interactive_priority[@]}" "$REBUILD_MEMORY_REPORTER" run realization \
+build_priority=()
+parallel_builds="$PARALLEL_SMALL_DERIVATION_BUILDS"
+planned_builds="$(nix-store --realise --dry-run "${cache_query_options[@]}" "$system_derivation" 2>&1 | grep -c '\.drv$' || true)"
+if [ "$planned_builds" -ge "$LARGE_REBUILD_DERIVATIONS" ]; then
+	echo "building $planned_builds derivations at utility priority, so the Mac stays responsive" >&2
+	build_priority=(/usr/bin/env NIX_REMOTE=local /usr/sbin/taskpolicy -c utility)
+	parallel_builds="$PARALLEL_LARGE_REBUILD_BUILDS"
+fi
+activatable_system="$("${run_at_interactive_priority[@]}" "${build_priority[@]}" \
+	"$REBUILD_MEMORY_REPORTER" run realization \
 	"$REFUSE_KNOWN_BUILD_FAILURES" "$system_derivation" \
 	nix --extra-experimental-features "nix-command flakes" build \
-	--max-jobs "$PARALLEL_SMALL_DERIVATION_BUILDS" --no-link --print-out-paths \
-		"${cache_query_options[@]}" "$@" -- "${system_derivation}^*")"
+	--max-jobs "$parallel_builds" --no-link --print-out-paths \
+	"${cache_query_options[@]}" "$@" -- "${system_derivation}^*")"
 
 exec "$REBUILD_MEMORY_REPORTER" run activation \
 	"$ROLLBACK_ACTIVATION" switch "$SYSTEM_PROFILE" "$activatable_system"
