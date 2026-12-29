@@ -1350,16 +1350,16 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798557625,
-        "narHash": "sha256-4OeMf+9Sr0/04Q444jUUXEnsGBXUFElXaIoWOi5ZCno=",
+        "lastModified": 1798575572,
+        "narHash": "sha256-53D9swgcthaUHAdOUGs6aH5LG4nhrIyNLiU97eVhKW8=",
         "ref": "refs/heads/main",
-        "rev": "68cdc904e8dca97d02aaa0f62f7d20eeb5a23359",
-        "revCount": 28,
+        "rev": "35e17b1e3f63a0686bae41b2db2c5e10ca24f17c",
+        "revCount": 29,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "68cdc904e8dca97d02aaa0f62f7d20eeb5a23359",
+        "rev": "35e17b1e3f63a0686bae41b2db2c5e10ca24f17c",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       }
