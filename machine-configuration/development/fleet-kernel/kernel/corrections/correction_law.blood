@@ -9,6 +9,8 @@ pub struct CorrectionLaw {
     @std.Json(default: true, omit_empty: true) pub about: Vec<str>
     @std.Json(default: true, omit_empty: true) pub files: Vec<str>
     @std.Json(default: true, omit_empty: true) pub adds: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub inputs: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub spares: Vec<str>
     pub breaks: Vec<str>
     pub respects: Vec<str>
 }
@@ -18,7 +20,13 @@ pub struct AddedLine {
     pub text: str
 }
 
-pub fn CorrectionLaw.judges_pushes(law: CorrectionLaw) -> bool { !law.adds.is_empty() }
+pub fn CorrectionLaw.judges_pushes(law: CorrectionLaw) -> bool { !law.adds.is_empty() || law.judges_inputs() }
+
+pub fn CorrectionLaw.judges_inputs(law: CorrectionLaw) -> bool { !law.inputs.is_empty() }
+
+pub fn CorrectionLaw.refuses_moving(law: CorrectionLaw, input: str) -> bool {
+    matches_any(law.inputs, input) && !matches_any(law.spares, input)
+}
 
 pub fn CorrectionLaw.is_broken_by(law: CorrectionLaw, run: Invocation) -> bool {
     if asks_for_help(run) || !is_about(run, law.about) { return false }

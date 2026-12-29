@@ -32,6 +32,7 @@ pub fn requested_moves(run: Invocation) -> Option<RequestedMoves> {
     if run.program_name() != "nix" || asks_for_help(run) { return .None }
     let operands: Vec<str> = []
     let named: Vec<str> = []
+    let overridden: Vec<str> = []
     let every_input = false
     let flake = ""
     let index: u64 = 0
@@ -39,8 +40,10 @@ pub fn requested_moves(run: Invocation) -> Option<RequestedMoves> {
         let argument = run.arguments[index].clone()
         if argument == "--recreate-lock-file" {
             every_input = true
-        } else if argument == "--update-input" || argument == "--override-input" {
+        } else if argument == "--update-input" {
             named.push(run.argument(index + 1))
+        } else if argument == "--override-input" {
+            overridden.push(run.argument(index + 1))
         } else if argument == "--flake" {
             flake = run.argument(index + 1)
         } else if !argument.starts_with("-") {
@@ -55,8 +58,10 @@ pub fn requested_moves(run: Invocation) -> Option<RequestedMoves> {
         if inputs.is_empty() && named.is_empty() { every_input = true }
         for input in inputs { named.push(input) }
     }
+    if locks {
+        for input in overridden { named.push(input) }
+    }
     if !every_input && named.is_empty() { return .None }
-    if !locks && !every_input && !run.arguments.contains("--update-input") && !run.arguments.contains("--override-input") { return .None }
     .Some(RequestedMoves { every_input, named, flake })
 }
 
