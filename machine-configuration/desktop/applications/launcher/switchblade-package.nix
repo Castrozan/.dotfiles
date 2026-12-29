@@ -6,7 +6,7 @@ pkgs.runCommand "switchblade-${version}"
   {
     src = pkgs.fetchurl {
       url = "https://github.com/Castrozan/switchblade/releases/download/${version}/Switchblade.app.tar.gz";
-      sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
+      sha256 = "552e6f856d9b54a2da295d88ad465bc1faf586db6abf89560d64ff5f14d48c37";
     };
   }
   ''
