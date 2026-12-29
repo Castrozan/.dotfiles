@@ -55,7 +55,7 @@
     home-assistant.url = "github:Castrozan/home-assistant/7368715aef50255ef93bbabe6e79b8621e6f597c";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 
-    clawde.url = "github:Castrozan/clawde/cd7f73876466b659d09d4a8f8a5c24628b78f4b1";
+    clawde.url = "github:Castrozan/clawde/6dbabe24cea604ce9e2eccbbd48e96abc96af901";
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
