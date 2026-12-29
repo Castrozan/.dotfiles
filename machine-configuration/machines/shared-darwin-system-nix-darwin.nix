@@ -145,7 +145,6 @@
       "docker-desktop"
       "hammerspoon"
       "itsycal"
-      "maccy"
       "obsidian"
       "visual-studio-code"
     ];

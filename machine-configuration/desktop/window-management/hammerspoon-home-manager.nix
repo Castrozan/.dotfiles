@@ -33,7 +33,6 @@ let
       Hex = false;
       Itsycal = true;
       Karabiner-Console-User-Server = false;
-      Maccy = false;
       OBS = false;
       Rex = false;
       "Rex Server" = false;

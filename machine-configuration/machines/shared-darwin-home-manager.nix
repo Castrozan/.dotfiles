@@ -37,7 +37,6 @@
     ../desktop/appearance/fonts/fonts-home-manager.nix
     ../desktop/input/karabiner/karabiner-home-manager.nix
     ../desktop/input/keyboard-layout/keyboard-layout-home-manager.nix
-    ../desktop/clipboard-history/maccy-home-manager.nix
     ../voice/hex-darwin-home-manager.nix
     inputs.home-assistant.homeManagerModules.remote
 

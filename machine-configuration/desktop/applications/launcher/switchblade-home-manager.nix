@@ -55,6 +55,17 @@ let
           "W"
           "1"
         ]
+        [
+          "IS"
+          "0"
+        ]
+        [
+          "H"
+          "cmd:clipboard"
+          "3"
+          "9"
+          "⌘⇧V"
+        ]
       ]
       ++ lib.mapAttrsToList (_: command: [
         "X"
@@ -141,6 +152,7 @@ in
         package = switchbladePackage;
         executableName = "switchblade";
         restartWhenPackageChanges = true;
+        applicationHoldsItsOwnPermissions = true;
         programArguments = [
           "--background"
           "--root"

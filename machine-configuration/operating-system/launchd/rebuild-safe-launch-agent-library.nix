@@ -35,6 +35,7 @@ in
       programArguments ? [ ],
       serviceConfig,
       restartWhenPackageChanges ? false,
+      applicationHoldsItsOwnPermissions ? false,
     }:
     assert lib.assertMsg (
       !(serviceConfig ? Label) && !(serviceConfig ? Program) && !(serviceConfig ? ProgramArguments)
@@ -43,22 +44,37 @@ in
       launcherName = "${name}-rebuild-safe-launcher";
       packageStoreDirectoryName = builtins.baseNameOf (toString package);
       runtimeRootDirectory = "${config.xdg.stateHome}/rebuild-safe-launch-agents/${name}";
-      launcher = pkgs.writeShellApplication {
-        name = launcherName;
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.findutils
-          pkgs.nix
-        ];
-        text = ''
-          runtime_root_directory=${lib.escapeShellArg runtimeRootDirectory}
-          runtime_root_path="$runtime_root_directory/${packageStoreDirectoryName}"
-          mkdir -p "$runtime_root_directory"
-          nix-store --realise ${lib.escapeShellArg (toString package)} --add-root "$runtime_root_path" --indirect >/dev/null
-          find "$runtime_root_directory" -type l ! -name ${lib.escapeShellArg packageStoreDirectoryName} -delete
-          exec ${lib.escapeShellArgs ([ "${package}/bin/${executableName}" ] ++ programArguments)} "$@"
-        '';
-      };
+      launcherInputs = [
+        pkgs.coreutils
+        pkgs.findutils
+        pkgs.nix
+      ];
+      launcherText = ''
+        runtime_root_directory=${lib.escapeShellArg runtimeRootDirectory}
+        runtime_root_path="$runtime_root_directory/${packageStoreDirectoryName}"
+        mkdir -p "$runtime_root_directory"
+        nix-store --realise ${lib.escapeShellArg (toString package)} --add-root "$runtime_root_path" --indirect >/dev/null
+        find "$runtime_root_directory" -type l ! -name ${lib.escapeShellArg packageStoreDirectoryName} -delete
+        exec ${lib.escapeShellArgs ([ "${package}/bin/${executableName}" ] ++ programArguments)} "$@"
+      '';
+      launcher =
+        if applicationHoldsItsOwnPermissions then
+          pkgs.writeTextFile {
+            name = launcherName;
+            executable = true;
+            destination = "/bin/${launcherName}";
+            text = ''
+              #!/bin/bash
+              set -euo pipefail
+              export PATH="${lib.makeBinPath launcherInputs}:$PATH"
+              ${launcherText}'';
+          }
+        else
+          pkgs.writeShellApplication {
+            name = launcherName;
+            runtimeInputs = launcherInputs;
+            text = launcherText;
+          };
       stableLauncherPath = "${config.home.profileDirectory}/bin/${launcherName}";
     in
     {
