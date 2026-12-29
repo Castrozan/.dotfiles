@@ -19,6 +19,9 @@ let
     else
       null;
 
+  providersPath = ../../../../private-configuration/cloud-services/agent-api/providers.json;
+  providersFile =
+    if builtins.pathExists providersPath then pkgs.liveCheckoutPath providersPath else null;
   optionalField =
     entry: registryName: inventoryName:
     lib.optionalAttrs (entry ? ${registryName}) { ${inventoryName} = entry.${registryName}; };
@@ -47,7 +50,7 @@ let
 in
 {
   home.packages = [
-    (packages.agent-api.override { inherit computeInventoryFile toolboxFile; })
+    (packages.agent-api.override { inherit computeInventoryFile toolboxFile providersFile; })
     packages.agent-api-job
   ];
 }
