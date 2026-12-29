@@ -33,17 +33,17 @@
         "nixpkgs-image-engine": "nixpkgs-image-engine"
       },
       "locked": {
-        "lastModified": 1798586171,
-        "narHash": "sha256-Kct51PZuMNl9Tf+AsVW6LuDNKYrtR3t9hYUZXnBomQo=",
+        "lastModified": 1798586248,
+        "narHash": "sha256-lzWynSmy81wVJaMKDmFa9SsO8qFUjNjVhIz0/McnNsw=",
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "736a28885a79c5f7db900e3ffb2e8ecc84f83168",
+        "rev": "f40f8001c06e5fbc8c95f3b12f836359987a56c2",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "736a28885a79c5f7db900e3ffb2e8ecc84f83168",
+        "rev": "f40f8001c06e5fbc8c95f3b12f836359987a56c2",
         "type": "github"
       }
     },
@@ -117,17 +117,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798584715,
-        "narHash": "sha256-Bw/hzWfYv/F+Q4Oh+Jfdo5ZCwubIo7X5dX4w0MeRSRw=",
+        "lastModified": 1798586247,
+        "narHash": "sha256-X0hgVeJ+IVtVQE/m3iLhL0foDHX85Cm4RBtkz/km860=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "347cb1452e0c3e8f56bd1159db94ac73de6fc2cf",
+        "rev": "ca1b8da00a8739ea542ef12b6e72cd19e31a853c",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "347cb1452e0c3e8f56bd1159db94ac73de6fc2cf",
+        "rev": "ca1b8da00a8739ea542ef12b6e72cd19e31a853c",
         "type": "github"
       }
     },

@@ -26,7 +26,7 @@
     };
 
     agent-api = {
-      url = "github:Castrozan/agent-api/736a28885a79c5f7db900e3ffb2e8ecc84f83168";
+      url = "github:Castrozan/agent-api/f40f8001c06e5fbc8c95f3b12f836359987a56c2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -59,7 +59,7 @@
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
-      url = "github:Castrozan/avatar/347cb1452e0c3e8f56bd1159db94ac73de6fc2cf";
+      url = "github:Castrozan/avatar/ca1b8da00a8739ea542ef12b6e72cd19e31a853c";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
