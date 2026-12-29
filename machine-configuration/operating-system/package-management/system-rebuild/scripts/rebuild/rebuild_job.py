@@ -29,6 +29,7 @@ from rebuild_preemption import (
 from rebuild_source import is_already_live, is_being_built
 from rebuild_supervisor import launch_supervisor
 from rebuild_wait import UNRECORDED_EXIT_STATUS, wait_for_request
+from set_aside import revision_set_aside
 
 LOG_TAIL_LINE_COUNT = 40
 CANCELLED_EXIT_STATUS = 130
@@ -65,7 +66,11 @@ def request_rebuild(
             print("nothing new to rebuild.")
             return None
         elif job.exit_status == 0 and is_already_live(arguments):
-            print("your change is already live.")
+            print(
+                "your change is already live."
+                if revision_set_aside() is None
+                else "your change is live, or builds in the background and follows."
+            )
             package_build.launch(rebuild_executable)
             return None
         else:

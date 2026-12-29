@@ -120,6 +120,13 @@ class RebuildJob:
             superseded_builds=self.superseded_builds + 1,
         )
 
+    def set_aside(self) -> RebuildJob:
+        return replace(
+            self.covering_every_request(),
+            arguments=self.newer_arguments,
+            oldest_unserved_request_at=self.newer_request_at,
+        )
+
     def with_finished_build(self, exit_status: int) -> RebuildJob:
         finished = FinishedBuild(self.covered_request, exit_status)
         job = replace(

@@ -28,6 +28,7 @@ REBUILD_FORWARD_ARGUMENTS=()
 REBUILD_MEMORY_ACTION="switch"
 export REBUILD_HELD_LOCK=""
 export REBUILD_PACKAGES_ROOT=""
+export REBUILD_SOURCE_REVISION="${REBUILD_SOURCE_REVISION:-}"
 
 LOW_PRIORITY_COMMAND_PREFIX=(nice -n 19)
 if command -v ionice >/dev/null 2>&1; then
@@ -139,7 +140,8 @@ print_usage() {
 
 		Push, run rebuild once, and end your turn. Your change goes live by itself, joining any
 		rebuild already running, and you are messaged only if it fails.
-		Changed packages build in the background and never hold a change back.
+		Slow builds, such as new or changed packages, move to the background and go live when
+		built, so they never hold a later change back.
 		  --tell-me     message you when it is live too
 		  --foreground  for people: block and exit with its status
 		  cancel        stop the rebuild and the package build
@@ -159,6 +161,11 @@ build_packages_without_switching() {
 	ensure_nix_is_on_the_path
 	source_backend_for_this_platform
 	backend_prepare_environment
+	if [ -n "$REBUILD_SOURCE_REVISION" ]; then
+		keep_packages_that_are_already_built
+	else
+		REBUILD_SOURCE_REVISION="$(git -C "$DOTFILES_DIRECTORY" rev-parse HEAD)"
+	fi
 	backend_switch
 }
 

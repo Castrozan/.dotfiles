@@ -3,16 +3,19 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from rebuild_job_record import state_directory
+from set_aside import revision_set_aside
 
 DOTFILES_CHECKOUT = Path.home() / ".dotfiles"
 MOVING_SOURCE_TYPES = ("github", "tarball")
 READY_LOCK_NAME = "ready-packages.lock"
 HELD_LOCK_NAME = "held-packages.lock"
+SET_ASIDE_HELD_LOCK_NAME = "held-packages-set-aside.lock"
 ATTEMPTED_LOCK_NAME = "attempted-packages.lock"
 BUILT_PACKAGES_ROOT_NAME = "built-packages"
 PACKAGE_BUILD_RECORD_NAME = "package-build.json"
@@ -33,10 +36,10 @@ def write_lock(name: str, lock: dict) -> Path:
     return path
 
 
-def committed_lock() -> dict:
+def committed_lock(revision: str = "HEAD") -> dict:
     return json.loads(
         subprocess.run(
-            ["git", "-C", str(DOTFILES_CHECKOUT), "show", "HEAD:flake.lock"],
+            ["git", "-C", str(DOTFILES_CHECKOUT), "show", f"{revision}:flake.lock"],
             capture_output=True,
             check=True,
         ).stdout
@@ -128,25 +131,38 @@ def pending_update() -> dict | None:
     return wanted if held_inputs(wanted, read_lock(READY_LOCK_NAME)) else None
 
 
+def wanted_lock() -> dict:
+    revision = os.environ.get("REBUILD_SOURCE_REVISION")
+    if revision:
+        return committed_lock(revision)
+    return json.loads((DOTFILES_CHECKOUT / "flake.lock").read_text())
+
+
 def hold() -> None:
-    (state_directory() / ATTEMPTED_LOCK_NAME).unlink(missing_ok=True)
-    wanted = json.loads((DOTFILES_CHECKOUT / "flake.lock").read_text())
+    is_background_build = bool(os.environ.get("REBUILD_PACKAGES_ROOT"))
+    if not is_background_build:
+        (state_directory() / ATTEMPTED_LOCK_NAME).unlink(missing_ok=True)
+    wanted = wanted_lock()
     ready = read_lock(READY_LOCK_NAME)
     held = held_inputs(wanted, ready)
     if not held:
-        write_lock(ATTEMPTED_LOCK_NAME, wanted)
+        if not is_background_build:
+            write_lock(ATTEMPTED_LOCK_NAME, wanted)
         return
     print(
         f":: Changed packages are not built yet, so this keeps: {', '.join(held)}",
         file=sys.stderr,
     )
-    print(write_lock(HELD_LOCK_NAME, lock_with_held_packages(wanted, ready, held)))
+    held_lock_name = SET_ASIDE_HELD_LOCK_NAME if is_background_build else HELD_LOCK_NAME
+    print(write_lock(held_lock_name, lock_with_held_packages(wanted, ready, held)))
 
 
 def record_ready() -> None:
     attempted = state_directory() / ATTEMPTED_LOCK_NAME
     if attempted.exists():
         attempted.replace(state_directory() / READY_LOCK_NAME)
+        if revision_set_aside() is not None:
+            return
         (state_directory() / BUILT_PACKAGES_ROOT_NAME).unlink(missing_ok=True)
         (state_directory() / PACKAGE_BUILD_RECORD_NAME).unlink(missing_ok=True)
 

@@ -2,16 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
 from pathlib import Path
 
 from package_update import held_package_names
 from rebuild_job_record import state_directory
+from set_aside import live_system, revision_set_aside
 
 BUILT_SOURCE_NAME = "built-source.json"
 UNATTENDED_FAILURE_NAME = "unattended-failure.json"
-CURRENT_SYSTEM = Path("/run/current-system")
 SOURCE_CHECKOUTS = (Path.home() / ".dotfiles", Path.home() / "zanoni-system")
 
 
@@ -40,13 +39,10 @@ def source_fingerprint(arguments: list[str]) -> str | None:
             if (checkout / ".git").exists():
                 digest.update(checkout_content(checkout))
         digest.update(json.dumps(sorted(held_package_names())).encode())
+        digest.update((revision_set_aside() or "").encode())
     except (OSError, subprocess.CalledProcessError):
         return None
     return digest.hexdigest()
-
-
-def live_system() -> str:
-    return os.path.realpath(CURRENT_SYSTEM)
 
 
 def record_built_source(fingerprint: str | None, system: str | None) -> None:

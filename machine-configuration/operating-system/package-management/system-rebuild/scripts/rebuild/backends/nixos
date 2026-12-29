@@ -72,10 +72,10 @@ run_nixos_rebuild() (
 	[ -x "$NIXOS_REBUILD_PREFETCH" ] || fail "NixOS rebuild prefetch infrastructure is missing"
 	[ -x "$NIXOS_STAGED_REBUILD" ] || fail "NixOS staged rebuild infrastructure is missing"
 	local source_roots_directory="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-source-roots"
-	if [ -n "$REBUILD_PACKAGES_ROOT" ]; then
-		source_roots_directory="${source_roots_directory}-packages"
+	[ -z "$REBUILD_PACKAGES_ROOT" ] || source_roots_directory="${source_roots_directory}-packages"
+	if [ -n "$REBUILD_SOURCE_REVISION" ]; then
 		set -- "$@" --override-input dotfiles \
-			"git+file://${DOTFILES_DIRECTORY}?submodules=1&rev=$(git -C "$DOTFILES_DIRECTORY" rev-parse HEAD)"
+			"git+file://${DOTFILES_DIRECTORY}?submodules=1&rev=${REBUILD_SOURCE_REVISION}"
 	else
 		set_stale_uncommitted_work_aside_in "$DOTFILES_DIRECTORY"
 	fi

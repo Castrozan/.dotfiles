@@ -32,6 +32,7 @@ pkgs.runCommand "rebuild" { } ''
   install -m 0644 ${./rebuild_notice.py} $out/libexec/rebuild/rebuild_notice.py
   install -m 0644 ${./package_update.py} $out/libexec/rebuild/package_update.py
   install -m 0644 ${./package_build.py} $out/libexec/rebuild/package_build.py
+    install -m 0644 ${./set_aside.py} $out/libexec/rebuild/set_aside.py
   install -m 0644 ${./rebuild_source.py} $out/libexec/rebuild/rebuild_source.py
   install -m 0644 ${./stale_checkout_changes.py} $out/libexec/rebuild/stale_checkout_changes.py
   install -m 0644 ${./backends/nixos} $out/libexec/rebuild/backends/nixos
