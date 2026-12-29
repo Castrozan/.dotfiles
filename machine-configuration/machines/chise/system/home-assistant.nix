@@ -1,4 +1,9 @@
-{ inputs, username, ... }:
+{
+  inputs,
+  lib,
+  username,
+  ...
+}:
 {
   imports = [ inputs.home-assistant.nixosModules.default ];
 
@@ -6,4 +11,6 @@
     configDirectory = "/home/${username}/.homeassistant";
     pipDependenciesDirectory = "/home/${username}/.homeassistant-pip-deps";
   };
+
+  systemd.services.docker-homeassistant.wantedBy = lib.mkForce [ ];
 }
