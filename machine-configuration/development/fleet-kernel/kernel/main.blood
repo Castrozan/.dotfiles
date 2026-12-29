@@ -90,11 +90,11 @@ priv fn enact(config: KernelConfig, draft_path: str, goes_live: bool) -> u8 need
     let .Some(correction) = correction_named(corrections, draft.correction) else { return 1 }
     std.sys.Stdio.write_out("${correction.id} would refuse ${draft.refuses}.\nLucas's words: ${correction.source}\n")?
     let report = if draft.judges_inputs() {
-        "${replay_report(replay_lock_history(draft, config)?, "flake.lock commits", correction)}${replay_report(replay_commands(draft, config.transcripts)?, "commands", correction)}"
+        "${replay_report(replay_lock_history(draft, config)?, "flake.lock commits", correction)}${replay_report(replay_commands(draft, config.transcripts, config.superproject)?, "commands", correction)}"
     } else if draft.judges_pushes() {
         replay_report(replay_history(draft, config)?, "commits", correction)
     } else {
-        replay_report(replay_commands(draft, config.transcripts)?, "commands", correction)
+        replay_report(replay_commands(draft, config.transcripts, config.superproject)?, "commands", correction)
     }
     std.sys.Stdio.write_out(report)?
     if goes_live {

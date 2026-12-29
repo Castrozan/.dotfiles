@@ -40,7 +40,7 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
     let laws = read_laws(config)?
     for law in laws {
         for run in runs {
-            for evidence in evidence_against(law, run) {
+            for evidence in evidence_against(law, run, config.superproject) {
                 if refusal_under(law, corrections_on_file(config), evidence) is .Some(refusal) {
                     return .Some((refusal, run.setting(SAID_BY_LUCAS).trim()))
                 }
@@ -65,11 +65,11 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
     .None
 }
 
-priv fn evidence_against(law: CorrectionLaw, run: Invocation) -> Vec<str> needs { std.sys.Fs } {
+priv fn evidence_against(law: CorrectionLaw, run: Invocation, superproject: str) -> Vec<str> needs { std.sys.Fs } {
     if law.is_broken_by(run) { return [run.shown()] }
     let found: Vec<str> = []
     if !law.judges_inputs() { return found }
-    for input in inputs_run_moves(run) {
+    for input in inputs_run_moves(run, superproject) {
         if law.refuses_moving(input.described()) { found.push(input.evidence()) }
     }
     found

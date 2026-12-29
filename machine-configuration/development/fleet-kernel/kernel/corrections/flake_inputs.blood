@@ -155,9 +155,11 @@ pub fn lock_beside(run: Invocation, moves: RequestedMoves) -> str needs { std.sy
     }
 }
 
-pub fn inputs_run_moves(run: Invocation) -> Vec<MovedInput> needs { std.sys.Fs } {
+pub fn inputs_run_moves(run: Invocation, superproject: str) -> Vec<MovedInput> needs { std.sys.Fs } {
     let .Some(moves) = requested_moves(run) else { return [] }
-    inputs_requested(moves, lock_beside(run, moves))
+    let beside = lock_beside(run, moves)
+    let lock = if beside.is_empty() { std.sys.Fs.read_text("$superproject/$LOCK_FILE") ?? "" } else { beside }
+    inputs_requested(moves, lock)
 }
 
 pub struct PushedMoves {

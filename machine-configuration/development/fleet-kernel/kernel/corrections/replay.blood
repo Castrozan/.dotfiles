@@ -55,7 +55,7 @@ priv fn transcripts_under(directory: str) -> Vec<str> needs { std.sys.Fs } fails
     found
 }
 
-pub fn replay_commands(law: CorrectionLaw, transcripts: str) -> Replay needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn replay_commands(law: CorrectionLaw, transcripts: str, superproject: str) -> Replay needs { std.sys.Fs } fails { std.sys.IoError } {
     let seen: Set<str> = Set.new()
     let refused: Vec<Replayed> = []
     for path in transcripts_under(transcripts)? {
@@ -67,7 +67,7 @@ pub fn replay_commands(law: CorrectionLaw, transcripts: str) -> Replay needs { s
                 if part.name != "Bash" || seen.contains(part.id) { continue }
                 seen.insert(part.id.clone())
                 for run in commands_run_by(part.input.command, row.cwd) {
-                    if law.is_broken_by(run) || moves_refused_input(law, run) {
+                    if law.is_broken_by(run) || moves_refused_input(law, run, superproject) {
                         refused.push(Replayed { at: row.timestamp.clone(), shown: run.shown() })
                         break
                     }
@@ -99,9 +99,9 @@ pub fn replay_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs 
     Replay { judged, refused }
 }
 
-priv fn moves_refused_input(law: CorrectionLaw, run: Invocation) -> bool needs { std.sys.Fs } {
+priv fn moves_refused_input(law: CorrectionLaw, run: Invocation, superproject: str) -> bool needs { std.sys.Fs } {
     if !law.judges_inputs() { return false }
-    for input in inputs_run_moves(run) {
+    for input in inputs_run_moves(run, superproject) {
         if law.refuses_moving(input.described()) { return true }
     }
     false
