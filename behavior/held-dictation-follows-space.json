@@ -1,0 +1,1 @@
+{"does":"Holding Cmd+Option+Space starts Hex at once even when the Mac is busy, records until Space itself is released however long the hold, and stops then. No program is launched on the press, because launched helpers waited seconds on a loaded Mac.","paths":["machine-configuration/desktop/input/karabiner/rules/hex-dictation-rules.nix","tools/hammerspoon"]}

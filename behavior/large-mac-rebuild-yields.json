@@ -1,0 +1,1 @@
+{"does":"A Mac rebuild with many packages to compile runs at utility priority with few jobs, so the Mac stays responsive while it builds. Small rebuilds keep full speed.","paths":["machine-configuration/operating-system/package-management/system-rebuild/scripts/darwin-rollback-switch"]}
