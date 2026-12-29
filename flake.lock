@@ -117,17 +117,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798572042,
-        "narHash": "sha256-FvYcV4DCb4N5go2gXzNht7tbTseVsdot6JIomyzlKsU=",
+        "lastModified": 1798574886,
+        "narHash": "sha256-BEjsR/GI9bZIS72hjEt7JF9xdKtJiT05eQwQkWJ9qE4=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "8738f192f798f3e4f84ddab375786469b99edc71",
+        "rev": "e5ff476c8e6fa633e887b66c8c1a472204ade156",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "8738f192f798f3e4f84ddab375786469b99edc71",
+        "rev": "e5ff476c8e6fa633e887b66c8c1a472204ade156",
         "type": "github"
       }
     },
@@ -285,17 +285,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798574414,
-        "narHash": "sha256-2Kb7upDDTHA3r/7U5pvpV7V9L6Hu80K5VTWPKo20Q2Y=",
+        "lastModified": 1798575466,
+        "narHash": "sha256-vDph95QUVnms1XvtDnXZzLt1TJWn6dWENuMoU/+98I4=",
         "owner": "Castrozan",
         "repo": "clawde",
-        "rev": "c05e40c9c10166ddd1e5641488bd40a36e49dbd6",
+        "rev": "30a88557a9a131d8639e48844228e1e56a7ff4fd",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "clawde",
-        "rev": "c05e40c9c10166ddd1e5641488bd40a36e49dbd6",
+        "rev": "30a88557a9a131d8639e48844228e1e56a7ff4fd",
         "type": "github"
       }
     },
