@@ -18,10 +18,12 @@ pub struct MovedInput {
     pub source: str
 }
 
-pub fn MovedInput.evidence(input: MovedInput) -> str {
-    if input.source.is_empty() { return "$LOCK_EVIDENCE${input.path}" }
-    "$LOCK_EVIDENCE${input.path} ${input.source}"
+pub fn MovedInput.described(input: MovedInput) -> str {
+    if input.source.is_empty() { return input.path.clone() }
+    "${input.path} ${input.source}"
 }
+
+pub fn MovedInput.evidence(input: MovedInput) -> str { "$LOCK_EVIDENCE${input.described()}" }
 
 pub fn moved_input_in(evidence: str) -> Option<str> {
     if !evidence.starts_with(LOCK_EVIDENCE) { return .None }

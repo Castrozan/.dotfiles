@@ -36,16 +36,49 @@ pub fn refusal_under(law: CorrectionLaw, corrections: Option<Vec<Correction>>, e
     .Some(LawRefusal { law: law.clone(), correction, evidence: evidence.clone() })
 }
 
-pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(LawRefusal, str)> needs { std.sys.Fs } fails { CannotJudge } {
-    for law in read_laws(config)? {
+pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(LawRefusal, str)> needs { std.sys.Fs, std.sys.Process } fails { CannotJudge } {
+    let laws = read_laws(config)?
+    for law in laws {
         for run in runs {
-            if !law.is_broken_by(run) { continue }
-            if refusal_under(law, corrections_on_file(config), run.shown()) is .Some(refusal) {
-                return .Some((refusal, run.setting(SAID_BY_LUCAS).trim()))
+            for evidence in evidence_against(law, run) {
+                if refusal_under(law, corrections_on_file(config), evidence) is .Some(refusal) {
+                    return .Some((refusal, run.setting(SAID_BY_LUCAS).trim()))
+                }
             }
         }
     }
+    for run in runs {
+        if !pushes(run) { continue }
+        let .Some(pushed) = pushed_moves(run) else { continue }
+        if said_in_a_commit(pushed.messages) { continue }
+        let said = run.setting(SAID_BY_LUCAS).trim()
+        for law in laws {
+            if !law.judges_inputs() { continue }
+            for input in pushed.moved {
+                if !law.refuses_moving(input.described()) { continue }
+                if refusal_under(law, corrections_on_file(config), input.evidence()) is .Some(refusal) { return .Some((refusal, said)) }
+            }
+        }
+        for refusal in lines_refused(config, pushed.patch, pushed.messages)? { return .Some((refusal, said)) }
+    }
     .None
+}
+
+priv fn evidence_against(law: CorrectionLaw, run: Invocation) -> Vec<str> needs { std.sys.Fs } {
+    if law.is_broken_by(run) { return [run.shown()] }
+    let found: Vec<str> = []
+    if !law.judges_inputs() { return found }
+    for input in inputs_run_moves(run) {
+        if law.refuses_moving(input.described()) { found.push(input.evidence()) }
+    }
+    found
+}
+
+pub fn said_in_a_commit(messages: str) -> bool {
+    for message_line in messages.lines() {
+        if message_line.starts_with(SAID_IN_A_COMMIT) { return true }
+    }
+    false
 }
 
 pub fn LawRefusal.reason(refusal: LawRefusal) -> str {
@@ -58,11 +91,10 @@ pub fn LawRefusal.reason(refusal: LawRefusal) -> str {
 
 pub fn lines_refused(config: KernelConfig, patch: str, messages: str) -> Vec<LawRefusal> needs { std.sys.Fs } fails { CannotJudge } {
     let refusals: Vec<LawRefusal> = []
-    for message_line in messages.lines() {
-        if message_line.starts_with(SAID_IN_A_COMMIT) { return [] }
-    }
+    if said_in_a_commit(messages) { return [] }
     let lines = added_lines(patch)
     for law in read_laws(config)? {
+        if law.judges_inputs() { continue }
         for line in lines {
             if !law.is_broken_by_line(line) { continue }
             let evidence = "${line.path}: ${line.text.trim()}"
