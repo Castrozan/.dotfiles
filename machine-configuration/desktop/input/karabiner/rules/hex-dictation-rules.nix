@@ -1,7 +1,3 @@
-{ userBinPath }:
-let
-  hexDictationCommand = "${userBinPath}/hex-dictation";
-in
 [
   {
     description = "Holding Cmd+Option+Space dictates through Hex until Space is physically released";
@@ -15,13 +11,7 @@ in
             "option"
           ];
         };
-        to = [
-          {
-            shell_command = "${hexDictationCommand} start";
-            repeat = false;
-          }
-        ];
-        to_after_key_up = [ { shell_command = "${hexDictationCommand} stop"; } ];
+        to = [ { key_code = "f19"; } ];
       }
     ];
   }

@@ -6,7 +6,7 @@ Rules are generated from Nix and copied to `~/.config/karabiner/karabiner.json`;
 
 The existing restart-on-wake daemon remains the recovery fallback for failed IPC probes and missing processes. Karabiner's own Quit and uninstall paths unregister the vendor agents, which persists across reboots and leaves launchd nothing to restart, so a probe that finds the console-user-server missing and the agents unregistered re-registers them through the vendor registrar. Its periodic safety check leaves healthy services running. `karabiner-status` reports the current probe snapshot. This recovery mechanism cannot prove that application-specific remapping works; verify those shortcuts in the target application.
 
-The workspace switcher's Cmd+Tab rule uses [`to.send_user_command`][send-user-command] to reach its existing UNIX datagram socket without launching a shell on each keypress. Other rules use `shell_command` for application-launch and Hammerspoon operations.
+The workspace switcher's Cmd+Tab rule uses [`to.send_user_command`][send-user-command] to reach its existing UNIX datagram socket without launching a shell on each keypress. The dictation rule holds F19 for as long as Space is down, and Hammerspoon answers F19 by telling Hex to start and stop; Karabiner starts its shell commands at utility priority, which a busy Mac delays by seconds. Other rules use `shell_command` for application-launch and Hammerspoon operations.
 
 [shared-secret-fix]: https://github.com/pqrs-org/Karabiner-Elements/issues/4470#issuecomment-4970021974
 [config-file-path]: https://karabiner-elements.pqrs.org/docs/manual/misc/configuration-file-path/
