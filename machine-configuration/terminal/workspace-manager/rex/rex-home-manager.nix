@@ -22,8 +22,11 @@ in
     ./plugins/rex-plugins-home-manager.nix
   ];
 
-  custom.vicinae.applicationLaunchCommands."com.superlogical.rex" =
-    toString rexOpenWindowOnFocusedSession;
+  custom.switchblade.applicationCommands."com.superlogical.rex" = {
+    title = "Rex";
+    bundlePath = "/Applications/Rex.app";
+    command = [ (toString rexOpenWindowOnFocusedSession) ];
+  };
 
   xdg.configFile."rex" = {
     source = ./program-configuration;

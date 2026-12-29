@@ -1,11 +1,11 @@
 _:
 let
   hammerspoonCommandLineBinaryPath = "/opt/homebrew/bin/hs";
-  vicinaeToggleChord = import ../../../applications/launcher/vicinae-toggle-chord.nix;
+  switchbladeToggleChord = import ../../../applications/launcher/switchblade-toggle-chord.nix;
 in
 [
   {
-    description = "Cmd+Q toggles Vicinae through its global shortcut (no fork+exec)";
+    description = "Cmd+Q toggles switchblade through its global shortcut (no fork+exec)";
     manipulators = [
       {
         type = "basic";
@@ -13,7 +13,7 @@ in
           key_code = "q";
           modifiers.mandatory = [ "command" ];
         };
-        to = [ vicinaeToggleChord.karabinerOutput ];
+        to = [ switchbladeToggleChord.karabinerOutput ];
       }
     ];
   }

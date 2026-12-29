@@ -38,7 +38,7 @@ let
       Rex = false;
       "Rex Server" = false;
       SentinelAgent = false;
-      Vicinae = false;
+      Switchblade = false;
       WezTerm = false;
     };
   };

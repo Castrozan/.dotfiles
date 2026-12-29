@@ -32,7 +32,7 @@
 
     ../desktop/appearance/theming/theming-home-manager.nix
     ../desktop/window-management/hammerspoon-home-manager.nix
-    ../desktop/applications/launcher/vicinae-home-manager.nix
+    ../desktop/applications/launcher/switchblade-home-manager.nix
     ../browsers/brave/brave-profile-preferences-home-manager.nix
     ../browsers/chrome/chrome-profile-launchers-home-manager.nix
     ../desktop/appearance/fonts/fonts-home-manager.nix
