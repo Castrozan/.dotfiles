@@ -1,0 +1,1 @@
+{"does":"The agent API takes its providers, each provider's paid flag and the default for each job from the owner's configuration file, not from code. Being free does not make a provider the default: the owner's choice does. A new paid provider still needs the owner's approval.","paths":["machine-configuration/development/cloud-services/agent-api/agent-api-home-manager.nix"]}
