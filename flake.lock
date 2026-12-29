@@ -33,17 +33,17 @@
         "nixpkgs-image-engine": "nixpkgs-image-engine"
       },
       "locked": {
-        "lastModified": 1798575762,
-        "narHash": "sha256-KTeW/98OxzqbQ32iIw/kHj8pMPISvDehXsvFLcjrXk8=",
+        "lastModified": 1798577120,
+        "narHash": "sha256-ETvHJJCK3/kp4+ItzM8Cqq/28YCgSH9D7qvtAvMOwZ8=",
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "51a65de73fac88cfa9b2297f3bb76d14a3955e35",
+        "rev": "506a1b602c23a7d8156b31352f6270f25b1020da",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "agent-api",
-        "rev": "51a65de73fac88cfa9b2297f3bb76d14a3955e35",
+        "rev": "506a1b602c23a7d8156b31352f6270f25b1020da",
         "type": "github"
       }
     },
