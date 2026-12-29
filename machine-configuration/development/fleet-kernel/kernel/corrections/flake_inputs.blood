@@ -58,10 +58,10 @@ pub fn requested_moves(run: Invocation) -> Option<RequestedMoves> {
     if updates {
         let inputs = words_from(operands, 2)
         if inputs.is_empty() && named.is_empty() { every_input = true }
-        for input in inputs { named.push(input) }
+        for input in inputs { named.push(input.clone()) }
     }
     if locks {
-        for input in overridden { named.push(input) }
+        for input in overridden { named.push(input.clone()) }
     }
     if !every_input && named.is_empty() { return .None }
     .Some(RequestedMoves { every_input, named, flake })

@@ -9,8 +9,11 @@ pub const THE_CUT: str = "A law needs three yeses:\n  1. Did Lucas say always or
 pub fn draft_problems(draft: CorrectionLaw, others: Vec<CorrectionLaw>, corrections: Vec<Correction>) -> Vec<str> {
     let problems: Vec<str> = []
     if correction_problem(draft.correction, corrections) is .Some(problem) { problems.push(problem) }
-    let kinds = [!draft.runs.is_empty(), !draft.adds.is_empty(), draft.judges_inputs()].filter { named => named }
-    if kinds.len() != 1 { problems.push("a law names one of the commands it refuses (runs), the lines a push may not add (adds) or the flake inputs nothing may move (inputs)") }
+    let kinds: u64 = 0
+    if !draft.runs.is_empty() { kinds += 1 }
+    if !draft.adds.is_empty() { kinds += 1 }
+    if draft.judges_inputs() { kinds += 1 }
+    if kinds != 1 { problems.push("a law names one of the commands it refuses (runs), the lines a push may not add (adds) or the flake inputs nothing may move (inputs)") }
     if !draft.spares.is_empty() && !draft.judges_inputs() { problems.push("only a law about flake inputs spares some (spares)") }
     if !draft.adds.is_empty() && draft.files.is_empty() { problems.push("a law about added lines names the files it reads (files)") }
     if draft.breaks.is_empty() || draft.respects.is_empty() { problems.push("a law shows at least one example that breaks it and one that respects it") }
