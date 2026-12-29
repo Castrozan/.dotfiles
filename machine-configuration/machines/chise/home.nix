@@ -34,7 +34,6 @@ in
     ../../../agent-harness/harnesses/pi
     ../../../agent-harness/harnesses/grok-build
     ../../../repository/verification/tooling/testing-home-manager.nix
-    ../../development/local-language-models/llama-cpp-home-manager.nix
 
     ../../terminal/shell/bash/bash-home-manager.nix
     ../../terminal/standin/standin-home-manager.nix
