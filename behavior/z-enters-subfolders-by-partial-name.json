@@ -1,0 +1,1 @@
+{"does":"When no visited directory matches, z enters a folder below the current one by part of its name, even if never visited, before recalling a command from history. A first word that is itself a command still goes to history. Lucas asked for partial names on 2026-12-29.","paths":["machine-configuration/terminal/shell/bash/scripts/command-launcher/z-command-launcher.sh"]}
