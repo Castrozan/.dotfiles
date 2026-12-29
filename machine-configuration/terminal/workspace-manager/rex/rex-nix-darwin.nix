@@ -6,6 +6,7 @@
 }:
 let
   privateDiskImagePinPath = ../../../../private-configuration/terminal/workspace-manager/rex/rex-disk-image.nix;
+  rexBundledCommandLine = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
   rexApplicationInstaller = ./scripts/ensure_rex_application.py;
 in
 lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
@@ -62,6 +63,9 @@ lib.mkIf (builtins.pathExists privateDiskImagePinPath) (
 
     system.activationScripts.postActivation.text = ''
       ${pkgs.python312}/bin/python3 ${rexApplicationInstaller} ${diskImagePin.build} ${rexDiskImage} ${config.system.primaryUser} || exit 1
+      sudo --user=${lib.escapeShellArg config.system.primaryUser} --set-home -- "${rexBundledCommandLine}" --autostart=false skill setup \
+        --agent claude --agent codex --agent opencode --agent pi \
+        || echo "warning: Rex could not install its own agent skill and startup hook" >&2
     '';
   }
 )

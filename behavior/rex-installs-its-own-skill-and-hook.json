@@ -1,0 +1,1 @@
+{"does":"Agents get the skill and startup hook exactly as Rex's own setup installs them at each rebuild, never a rewritten or shortened version of ours.","paths":["machine-configuration/terminal/workspace-manager/rex/rex-nix-darwin.nix"]}
