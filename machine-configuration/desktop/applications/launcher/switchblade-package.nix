@@ -1,12 +1,12 @@
 { pkgs }:
 let
-  version = "0.1.9-castrozan.1";
+  version = "0.1.10-castrozan.1";
 in
 pkgs.runCommand "switchblade-${version}"
   {
     src = pkgs.fetchurl {
       url = "https://github.com/Castrozan/switchblade/releases/download/v${version}/Switchblade.app.tar.gz";
-      sha256 = "552e6f856d9b54a2da295d88ad465bc1faf586db6abf89560d64ff5f14d48c37";
+      sha256 = "88f1e41f714df41a0190e8eb16d7432c2d4c14722284760b5f0f1ce727fe8074";
     };
   }
   ''
