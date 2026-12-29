@@ -62,15 +62,15 @@ def describe() -> str | None:
     if running_process_id() is not None:
         elapsed = int(time.time() - record["started_at"])
         return (
-            f"newer packages have been building in the background for {elapsed}s; "
+            f"changed packages have been building in the background for {elapsed}s; "
             "changes go live without them, and they switch on when ready."
         )
     wanted = pending_update()
     if wanted is None:
         return None
     if record.get("failed") == package_set_identity(wanted):
-        return f"newer packages failed to build and stay off. log: {log_path()}"
-    return "newer packages are waiting and build after the next rebuild."
+        return f"changed packages failed to build and stay off. log: {log_path()}"
+    return "changed packages are waiting and build after the next rebuild."
 
 
 def launch(rebuild_executable: str) -> None:
@@ -92,7 +92,7 @@ def report_failure(record: dict, identity: str) -> None:
     write_record({**record, "failed": identity})
     if record.get("failed") != identity:
         tell_lucas(
-            f"The newer packages failed to build on {machine()}, so it keeps the ones "
+            f"The changed packages failed to build on {machine()}, so it keeps the ones "
             "it runs. Other changes still go live. The steward looks at it."
             f"\n{quoted_errors(log_path())}\nWhole log: {log_path()}"
         )

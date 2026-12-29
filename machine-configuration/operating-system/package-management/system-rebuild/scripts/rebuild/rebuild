@@ -139,7 +139,7 @@ print_usage() {
 
 		Push, run rebuild once, and end your turn. Your change goes live by itself, joining any
 		rebuild already running, and you are messaged only if it fails.
-		Newer packages build in the background and never hold a change back.
+		Changed packages build in the background and never hold a change back.
 		  --tell-me     message you when it is live too
 		  --foreground  for people: block and exit with its status
 		  cancel        stop the rebuild and the package build

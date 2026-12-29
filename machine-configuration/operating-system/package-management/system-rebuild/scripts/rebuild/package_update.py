@@ -137,7 +137,7 @@ def hold() -> None:
         write_lock(ATTEMPTED_LOCK_NAME, wanted)
         return
     print(
-        f":: Newer packages are not built yet, so this keeps: {', '.join(held)}",
+        f":: Changed packages are not built yet, so this keeps: {', '.join(held)}",
         file=sys.stderr,
     )
     print(write_lock(HELD_LOCK_NAME, lock_with_held_packages(wanted, ready, held)))

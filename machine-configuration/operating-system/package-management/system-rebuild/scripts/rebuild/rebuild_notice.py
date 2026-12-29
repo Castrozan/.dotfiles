@@ -90,7 +90,7 @@ def tell_of_failure(callers: list[str], log_path: Path) -> bool:
 
 def tell_of_success(callers: list[str], packages_are_pending: bool) -> None:
     later = (
-        " Newer packages are still being built and go live by themselves."
+        " Changed packages are still being built and go live by themselves."
         if packages_are_pending
         else ""
     )
