@@ -1,1 +1,0 @@
-{"does":"Home Assistant does not start by itself on chise: Lucas dropped it on 2026-12-29 while making chise a lean server. Its setup and data stay, so sudo systemctl start docker-homeassistant brings it back.","paths":["machine-configuration/machines/chise/system/home-assistant.nix"]}
