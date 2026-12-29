@@ -145,7 +145,7 @@ pub fn lock_beside(run: Invocation, moves: RequestedMoves) -> str needs { std.sy
     let directory = start.clone()
     loop (step: u64 = 0) {
         if step > DEEPEST_LOCK { break "" }
-        if std.sys.Fs.exists("$directory/flake.nix") ?? false {
+        if std.sys.Fs.exists("$directory/$LOCK_FILE") ?? false {
             break std.sys.Fs.read_text("$directory/$LOCK_FILE") ?? ""
         }
         let cut = std.text.rfind(directory, "/") catch { NotFound => break "" }
