@@ -14,6 +14,7 @@
     ./keyboard-backlight.nix
     ./nix-daemon.nix
     ../../../../operating-system/storage-maintenance/nix-store/free-space-garbage-collection-nixos.nix
+    ../../../../operating-system/storage-maintenance/temporary-directory/temporary-directory-cleanup-nixos.nix
     ./memory-pressure.nix
     ./cpu-thermal.nix
     ../scripts
