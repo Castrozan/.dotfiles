@@ -54,10 +54,11 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
         let said = run.setting(SAID_BY_LUCAS).trim()
         for law in laws {
             if !law.judges_inputs() { continue }
-            for input in pushed.moved {
-                if !law.refuses_moving(input.described()) { continue }
-                if refusal_under(law, corrections_on_file(config), input.evidence()) is .Some(refusal) { return .Some((refusal, said.clone())) }
-            }
+            let described: Vec<str> = []
+            for input in pushed.moved { described.push(input.described()) }
+            let guarded = law.refused_moves(described)
+            if guarded.is_empty() { continue }
+            if refusal_under(law, corrections_on_file(config), moves_evidence(guarded)) is .Some(refusal) { return .Some((refusal, said.clone())) }
         }
         let refused_lines = lines_refused(config, pushed.patch, pushed.messages)?
         if refused_lines.get_cloned(0) is .Some(refusal) { return .Some((refusal, said.clone())) }
@@ -67,12 +68,12 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
 
 priv fn evidence_against(law: CorrectionLaw, run: Invocation, superproject: str) -> Vec<str> needs { std.sys.Fs } {
     if law.is_broken_by(run) { return [run.shown()] }
-    let found: Vec<str> = []
-    if !law.judges_inputs() { return found }
-    for input in inputs_run_moves(run, superproject) {
-        if law.refuses_moving(input.described()) { found.push(input.evidence()) }
-    }
-    found
+    if !law.judges_inputs() { return [] }
+    let described: Vec<str> = []
+    for input in inputs_run_moves(run, superproject) { described.push(input.described()) }
+    let guarded = law.refused_moves(described)
+    if guarded.is_empty() { return [] }
+    [moves_evidence(guarded)]
 }
 
 pub fn said_in_a_commit(messages: str) -> bool {

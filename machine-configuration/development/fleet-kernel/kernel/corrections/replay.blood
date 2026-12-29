@@ -101,10 +101,9 @@ pub fn replay_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs 
 
 priv fn moves_refused_input(law: CorrectionLaw, run: Invocation, superproject: str) -> bool needs { std.sys.Fs } {
     if !law.judges_inputs() { return false }
-    for input in inputs_run_moves(run, superproject) {
-        if law.refuses_moving(input.described()) { return true }
-    }
-    false
+    let described: Vec<str> = []
+    for input in inputs_run_moves(run, superproject) { described.push(input.described()) }
+    !law.refused_moves(described).is_empty()
 }
 
 pub fn replay_lock_history(law: CorrectionLaw, config: KernelConfig) -> Replay needs { std.sys.Process } fails { CannotJudge } {
@@ -118,10 +117,9 @@ pub fn replay_lock_history(law: CorrectionLaw, config: KernelConfig) -> Replay n
         if said_in_a_commit(git(config.superproject, ["log", "-1", "--format=%B", fields[0].clone()]) ?? "") { continue }
         let before = git(config.superproject, ["show", "${fields[0]}^:$LOCK_FILE"]) ?? ""
         let after = git(config.superproject, ["show", "${fields[0]}:$LOCK_FILE"]) ?? ""
-        let moved: Vec<str> = []
-        for input in inputs_moved_between(before, after) {
-            if law.refuses_moving(input.described()) { moved.push(input.path.clone()) }
-        }
+        let described: Vec<str> = []
+        for input in inputs_moved_between(before, after) { described.push(input.described()) }
+        let moved = law.refused_moves(described)
         if !moved.is_empty() { refused.push(Replayed { at: fields[1].clone(), shown: "${fields[2]}\n    moved ${std.text.join(moved, ", ")}" }) }
     }
     Replay { judged, refused }

@@ -11,6 +11,7 @@ pub struct CorrectionLaw {
     @std.Json(default: true, omit_empty: true) pub adds: Vec<str>
     @std.Json(default: true, omit_empty: true) pub inputs: Vec<str>
     @std.Json(default: true, omit_empty: true) pub spares: Vec<str>
+    @std.Json(default: true, omit_empty: true) pub together: u64
     pub breaks: Vec<str>
     pub respects: Vec<str>
 }
@@ -96,4 +97,13 @@ pub fn added_lines(patch: str) -> Vec<AddedLine> {
         if !removed.contains(line.text.trim()) { new_lines.push(line.clone()) }
     }
     new_lines
+}
+
+pub fn CorrectionLaw.refused_moves(law: CorrectionLaw, moved: Vec<str>) -> Vec<str> {
+    let guarded: Vec<str> = []
+    for input in moved {
+        if law.refuses_moving(input) { guarded.push(input.clone()) }
+    }
+    if guarded.len() < std.num.max(law.together, 1) { return [] }
+    guarded
 }

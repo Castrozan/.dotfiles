@@ -202,3 +202,5 @@ priv fn git_directory(run: Invocation) -> str {
     }
     directory
 }
+
+pub fn moves_evidence(described: Vec<str>) -> str { "$LOCK_EVIDENCE${std.text.join(described, ", ")}" }

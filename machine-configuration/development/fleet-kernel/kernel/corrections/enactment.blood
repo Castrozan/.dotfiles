@@ -43,8 +43,8 @@ priv fn correction_problem(id: str, corrections: Vec<Correction>) -> Option<str>
 
 pub fn CorrectionLaw.refuses_example(law: CorrectionLaw, example: str) -> bool {
     if law.judges_inputs() {
-        let .Some(input) = moved_input_in(example) else { return false }
-        return law.refuses_moving(input)
+        let .Some(inputs) = moved_input_in(example) else { return false }
+        return !law.refused_moves(std.text.split(inputs, ", ")).is_empty()
     }
     if law.judges_pushes() {
         let separator = std.text.find(example, ": ") catch { NotFound => return false }
