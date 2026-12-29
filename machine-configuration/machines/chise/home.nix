@@ -9,7 +9,6 @@ in
 {
   imports = [
     ./home/git.nix
-    ../slow-build-check-home-manager.nix
     ./home/hyprland.nix
     ./home/desktop-shell.nix
     ./home/session-vars.nix

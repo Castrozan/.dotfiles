@@ -6,7 +6,6 @@ in
 {
   imports = [
     ../shared-darwin-home-manager.nix
-    ../slow-build-check-home-manager.nix
 
     ../../../machine-configuration/voice/blood-hex-home-manager.nix
 
