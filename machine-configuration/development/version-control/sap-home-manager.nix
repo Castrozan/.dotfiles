@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }:
 let
-  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_23;
+  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_26;
 in
 {
   home.packages = [

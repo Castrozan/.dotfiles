@@ -10,7 +10,7 @@ let
 
   standin = inputs.standin.packages.${system}.default;
 
-  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_25;
+  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_26;
 
   bloodProgram =
     name:

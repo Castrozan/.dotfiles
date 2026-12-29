@@ -30,7 +30,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=dda9a01f9d326e2b6460b102a6c18b60115ec2ff";
+    memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=68cdc904e8dca97d02aaa0f62f7d20eeb5a23359";
 
     cockpit-session-bridge = {
       url = "github:Castrozan/cockpit-session-bridge/52936ce427ede179715f3e5ebcb2283d44672d59";
@@ -59,7 +59,7 @@
     clawde.inputs.nixpkgs.follows = "nixpkgs";
 
     avatar = {
-      url = "github:Castrozan/avatar/bf9c2e55e8fff89938b85f55eece40805559f5ed";
+      url = "github:Castrozan/avatar/83a0ce7581801f65a797dfb927cc28a1530f6869";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
@@ -67,14 +67,14 @@
       };
     };
 
-    blood-nix.url = "github:grisetio/blood-nix/ce933903670d402ed4b2dcd1040fa4c2501c8c09";
+    blood-nix.url = "github:grisetio/blood-nix/0f883ec75c816744bbd7daabe8f598837086df1f";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     standin.url = "github:Castrozan/standin/8d6f2add1d6918aea7db6a5dcff0d39fb566fc20";
     standin.inputs.nixpkgs.follows = "nixpkgs";
 
     sap = {
-      url = "github:Castrozan/sap/1776857af78d2e162b51f81c7a0723f3dfec6c97";
+      url = "github:Castrozan/sap/c73ad40e44e320c0499b1c9b48bf82f7368da418";
       flake = false;
     };
 
