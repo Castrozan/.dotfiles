@@ -56,10 +56,11 @@ pub fn commands_refused(config: KernelConfig, runs: Vec<Invocation>) -> Option<(
             if !law.judges_inputs() { continue }
             for input in pushed.moved {
                 if !law.refuses_moving(input.described()) { continue }
-                if refusal_under(law, corrections_on_file(config), input.evidence()) is .Some(refusal) { return .Some((refusal, said)) }
+                if refusal_under(law, corrections_on_file(config), input.evidence()) is .Some(refusal) { return .Some((refusal, said.clone())) }
             }
         }
-        for refusal in lines_refused(config, pushed.patch, pushed.messages)? { return .Some((refusal, said)) }
+        let refused_lines = lines_refused(config, pushed.patch, pushed.messages)?
+        if refused_lines.get_cloned(0) is .Some(refusal) { return .Some((refusal, said.clone())) }
     }
     .None
 }
