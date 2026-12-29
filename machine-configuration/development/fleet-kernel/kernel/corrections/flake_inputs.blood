@@ -1,0 +1,196 @@
+namespace fleet_kernel
+
+pub const LOCK_FILE: str = "flake.lock"
+priv const LOCK_EVIDENCE: str = "flake.lock: "
+priv const DEEPEST_LOCK: u64 = 8
+priv const NIX_OPTIONS_WITH_ONE_VALUE: str = "--flake --update-input --extra-experimental-features --experimental-features --inputs-from --reference-lock-file --output-lock-file --store --eval-store --log-format --max-jobs -j --cores -I --include --expr --file -f --profile"
+priv const NIX_OPTIONS_WITH_TWO_VALUES: str = "--override-input --option --arg --argstr --override-flake"
+priv const FLAKE_VERBS_THAT_WRITE: str = "update lock"
+
+pub struct RequestedMoves {
+    pub every_input: bool
+    pub named: Vec<str>
+    pub flake: str
+}
+
+pub struct MovedInput {
+    pub path: str
+    pub source: str
+}
+
+pub fn MovedInput.evidence(input: MovedInput) -> str {
+    if input.source.is_empty() { return "$LOCK_EVIDENCE${input.path}" }
+    "$LOCK_EVIDENCE${input.path} ${input.source}"
+}
+
+pub fn moved_input_in(evidence: str) -> Option<str> {
+    if !evidence.starts_with(LOCK_EVIDENCE) { return .None }
+    .Some(evidence[LOCK_EVIDENCE.len()..evidence.len()].clone())
+}
+
+pub fn requested_moves(run: Invocation) -> Option<RequestedMoves> {
+    if run.program_name() != "nix" || asks_for_help(run) { return .None }
+    let operands: Vec<str> = []
+    let named: Vec<str> = []
+    let every_input = false
+    let flake = ""
+    let index: u64 = 0
+    while index < run.arguments.len() {
+        let argument = run.arguments[index].clone()
+        if argument == "--recreate-lock-file" {
+            every_input = true
+        } else if argument == "--update-input" || argument == "--override-input" {
+            named.push(run.argument(index + 1))
+        } else if argument == "--flake" {
+            flake = run.argument(index + 1)
+        } else if !argument.starts_with("-") {
+            operands.push(argument.clone())
+        }
+        index += if is_listed(NIX_OPTIONS_WITH_TWO_VALUES, argument) { 3 } else if is_listed(NIX_OPTIONS_WITH_ONE_VALUE, argument) { 2 } else { 1 }
+    }
+    let updates = (operands.get(0) ?? "") == "flake" && (operands.get(1) ?? "") == "update"
+    let locks = (operands.get(0) ?? "") == "flake" && is_listed(FLAKE_VERBS_THAT_WRITE, operands.get(1) ?? "")
+    if updates {
+        let inputs = words_from(operands, 2)
+        if inputs.is_empty() && named.is_empty() { every_input = true }
+        for input in inputs { named.push(input) }
+    }
+    if !every_input && named.is_empty() { return .None }
+    if !locks && !every_input && !run.arguments.contains("--update-input") && !run.arguments.contains("--override-input") { return .None }
+    .Some(RequestedMoves { every_input, named, flake })
+}
+
+pub fn locked_inputs(lock: str) -> Vec<(MovedInput, str)> {
+    let found: Vec<(MovedInput, str)> = []
+    let document = std.json.Value.parse(lock) catch { _ => return found }
+    let .Some(nodes) = document.get_view("nodes") else { return found }
+    let root = match document.get_view("root") { .Some(name) => name.as_str() ?? "root", .None => "root" }
+    collect_inputs(nodes, root, "", 0, mut found)
+    found
+}
+
+priv fn collect_inputs(nodes: std.json.Value, node: str, prefix: str, depth: u64, mut found: Vec<(MovedInput, str)>) {
+    if depth > DEEPEST_LOCK { return () }
+    let .Some(entry) = nodes.get_view(node) else { return () }
+    let .Some(inputs) = entry.get_view("inputs") else { return () }
+    let .Object { keys, values } = inputs else { return () }
+    for index in 0..keys.len() {
+        let .Some(child) = values[index].as_str() else { continue }
+        let path = if prefix.is_empty() { keys[index].clone() } else { "$prefix/${keys[index]}" }
+        let .Some(child_entry) = nodes.get_view(child) else { continue }
+        if kind_of(child_entry, "original") == "path" {
+            collect_inputs(nodes, child, path, depth + 1, mut found)
+            continue
+        }
+        let locked = match child_entry.get_view("locked") { .Some(value) => value.encode(), .None => "" }
+        found.push((MovedInput { path, source: source_of(child_entry) }, locked))
+    }
+}
+
+priv fn kind_of(entry: std.json.Value, part: str) -> str {
+    let .Some(reference) = entry.get_view(part) else { return "" }
+    text_at(reference, "type")
+}
+
+priv fn text_at(value: std.json.Value, key: str) -> str {
+    let .Some(found) = value.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+priv fn source_of(entry: std.json.Value) -> str {
+    let .Some(original) = entry.get_view("original") else { return "" }
+    let kind = text_at(original, "type")
+    let owner = text_at(original, "owner")
+    let source = if owner.is_empty() { text_at(original, "url") } else { "$kind:$owner/${text_at(original, "repo")}" }
+    std.text.lower(source)
+}
+
+pub fn inputs_moved_between(before: str, after: str) -> Vec<MovedInput> {
+    let earlier = locked_inputs(before)
+    let moved: Vec<MovedInput> = []
+    for (input, locked) in locked_inputs(after) {
+        for (old, old_locked) in earlier {
+            if old.path == input.path && old_locked != locked { moved.push(input.clone()) }
+        }
+    }
+    moved
+}
+
+pub fn inputs_requested(moves: RequestedMoves, lock: str) -> Vec<MovedInput> {
+    let known = locked_inputs(lock)
+    let requested: Vec<MovedInput> = []
+    if moves.every_input {
+        for (input, _) in known { requested.push(input.clone()) }
+        return requested
+    }
+    for name in moves.named {
+        let source = ""
+        for (input, _) in known {
+            if input.path == name { source = input.source.clone() }
+        }
+        requested.push(MovedInput { path: name.clone(), source })
+    }
+    requested
+}
+
+pub fn lock_beside(run: Invocation, moves: RequestedMoves) -> str needs { std.sys.Fs } {
+    let start = if moves.flake.starts_with("/") { moves.flake.clone() } else if moves.flake.starts_with(".") { "${run.directory}/${moves.flake}" } else { run.directory.clone() }
+    let directory = start.clone()
+    loop (step: u64 = 0) {
+        if step > DEEPEST_LOCK { break "" }
+        if std.sys.Fs.exists("$directory/flake.nix") ?? false {
+            break std.sys.Fs.read_text("$directory/$LOCK_FILE") ?? ""
+        }
+        let cut = std.text.rfind(directory, "/") catch { NotFound => break "" }
+        if cut == 0 { break "" }
+        directory = directory[0..cut].clone()
+        continue(step + 1)
+    }
+}
+
+pub fn inputs_run_moves(run: Invocation) -> Vec<MovedInput> needs { std.sys.Fs } {
+    let .Some(moves) = requested_moves(run) else { return [] }
+    inputs_requested(moves, lock_beside(run, moves))
+}
+
+pub struct PushedMoves {
+    pub moved: Vec<MovedInput>
+    pub patch: str
+    pub messages: str
+}
+
+pub fn pushes(run: Invocation) -> bool { (git_words(run).get(0) ?? "") == "push" && !asks_for_help(run) }
+
+pub fn pushed_moves(run: Invocation) -> Option<PushedMoves> needs { std.sys.Process } {
+    let directory = git_directory(run)
+    try {
+        let base = upstream_of(directory)?
+        let fork = git(directory, ["merge-base", base.clone(), "HEAD"])?
+        let tip = git(directory, ["rev-parse", "HEAD"])?
+        if fork == tip { return .None }
+        let messages = git(directory, ["log", "--format=%B", "$fork..$tip"])?
+        let patch = git(directory, ["diff", "-U0", "-M", fork.clone(), tip.clone()])?
+        let before = git(directory, ["show", "$fork:$LOCK_FILE"]) ?? ""
+        let after = git(directory, ["show", "$tip:$LOCK_FILE"]) ?? ""
+        .Some(PushedMoves { moved: inputs_moved_between(before, after), patch, messages })
+    } catch { CannotJudge { .. } => .None }
+}
+
+priv fn upstream_of(directory: str) -> str needs { std.sys.Process } fails { CannotJudge } {
+    git(directory, ["rev-parse", "--verify", "--quiet", "@{upstream}"]) catch {
+        CannotJudge { .. } => git(directory, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD"])?
+    }
+}
+
+priv fn git_directory(run: Invocation) -> str {
+    let index: u64 = 0
+    let directory = run.directory.clone()
+    while index < run.arguments.len() && run.arguments[index].starts_with("-") {
+        if run.arguments[index] == "-C" {
+            let given = run.argument(index + 1)
+            directory = if given.starts_with("/") { given } else { "$directory/$given" }
+        }
+        index += if is_listed("-C -c --git-dir --work-tree --namespace --exec-path", run.arguments[index]) { 2 } else { 1 }
+    }
+    directory
+}
