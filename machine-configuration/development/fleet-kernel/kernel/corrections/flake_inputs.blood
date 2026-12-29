@@ -131,11 +131,9 @@ pub fn inputs_requested(moves: RequestedMoves, lock: str) -> Vec<MovedInput> {
         return requested
     }
     for name in moves.named {
-        let source = ""
         for (input, _) in known {
-            if input.path == name { source = input.source.clone() }
+            if input.path == name || input.path.starts_with("$name/") { requested.push(input.clone()) }
         }
-        requested.push(MovedInput { path: name.clone(), source })
     }
     requested
 }
