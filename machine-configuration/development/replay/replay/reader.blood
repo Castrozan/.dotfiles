@@ -25,7 +25,7 @@ Use at most TOOL_CALLS tool calls. End with only this JSON object, no other text
 "#
 priv const READER_MINUTE_NANOSECONDS: u64 = 60000000000
 priv const UNREADABLE_LENGTH: u64 = 300
-priv const START_READER: str = r#"message=$0 answer=$1; shift; unset EMBEDDED_SEARCH_TOOLS; export CLAUDE_HEADLESS_SANCTIONED=1; exec claude "$@" <"$message" >"$answer""#
+priv const START_READER: str = r#"message=$0 answer=$1; shift; unset EMBEDDED_SEARCH_TOOLS; exec claude "$@" <"$message" >"$answer""#
 
 @derive(std.Json)
 pub struct UnrequestedChange {

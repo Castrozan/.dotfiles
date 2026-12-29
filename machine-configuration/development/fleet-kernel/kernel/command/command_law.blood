@@ -12,11 +12,12 @@ pub enum CommandLaw {
     DirenvIsNotUsed
     LaunchctlSubmitIsForever
     HerdrClosesAreLiteral
-    HeadlessClaudeIsSanctioned
+    ModelsAreChosen
+    DearTestsAreExplained
     DestructionIsForHumans
 }
 
-pub const EVERY_COMMAND_LAW: [CommandLaw; 12] = [
+pub const EVERY_COMMAND_LAW: [CommandLaw; 13] = [
     .CiOwnsTheSuite,
     .CiOwnsTheFlakeCheck,
     .CiOwnsTheTestTiers,
@@ -27,7 +28,8 @@ pub const EVERY_COMMAND_LAW: [CommandLaw; 12] = [
     .DirenvIsNotUsed,
     .LaunchctlSubmitIsForever,
     .HerdrClosesAreLiteral,
-    .HeadlessClaudeIsSanctioned,
+    .ModelsAreChosen,
+    .DearTestsAreExplained,
     .DestructionIsForHumans,
 ]
 
@@ -49,7 +51,8 @@ pub fn CommandLaw.reason(law: CommandLaw) -> str {
         .DirenvIsNotUsed => "Use 'devenv shell' or 'devenv shell -- command' instead of direnv. Read the workspace skill for more information."
         .LaunchctlSubmitIsForever => "launchctl submit creates a KeepAlive job that launchd relaunches every time it exits, forever. Run one-shot work through the harness's background execution facility."
         .HerdrClosesAreLiteral => "A herdr workspace/tab/pane close needs a literal target id like w2F:t3 to avoid blind work drop. Read the herdr skill for more information."
-        .HeadlessClaudeIsSanctioned => "claude -p/--print needs the prefix CLAUDE_HEADLESS_SANCTIONED=1 for a sanctioned one-off; otherwise launch a session through 'agent-session --help'."
+        .ModelsAreChosen => "This starts a model on whatever the default is. State both choices: --model and --effort (codex: -m and -c model_reasoning_effort=LEVEL; opencode: --model). 'agent-api run model.map' lists each model at each effort with its cost per task. Take the cheapest that can do the job; for a test, Haiku or Sonnet at low effort."
+        .DearTestsAreExplained => "A headless run on Opus, Fable, or any Claude model at xhigh or max effort is dear. Use Haiku or Sonnet at low effort, or say why only this model will do by putting MODEL_REASON='your reason in a few words' before the command."
         .DestructionIsForHumans => "This agent may not run destructive system commands. Ask the human to run it."
     }
 }
@@ -67,8 +70,9 @@ pub fn CommandLaw.is_broken_by(law: CommandLaw, run: Invocation) -> bool {
             is_listed("allow hook exec reload status edit deny block prune version", run.argument(0))
         .LaunchctlSubmitIsForever => run.program_name() == "launchctl" && run.argument(0) == "submit"
         .HerdrClosesAreLiteral => closes_an_unnamed_herdr_target(run)
-        .HeadlessClaudeIsSanctioned => run.program_name() == "claude" && runs_headless(run) &&
-            run.setting("CLAUDE_HEADLESS_SANCTIONED") != "1"
+        .ModelsAreChosen => starts_a_model(run) && !states_model_and_effort(run)
+        .DearTestsAreExplained => run.program_name() == "claude" && runs_headless(run) && !asks_for_help(run) &&
+            is_dear(run) && words_of(run.setting("MODEL_REASON")).len() < 3
         .DestructionIsForHumans => run.as_root || is_listed("rm rmdir dd fdisk shutdown reboot halt poweroff", run.program_name()) ||
             run.program_name() == "mkfs" || run.program_name().starts_with("mkfs.")
     }
@@ -255,4 +259,72 @@ priv fn runs_headless(run: Invocation) -> bool {
         if argument == "-p" || argument == "--print" || argument.starts_with("--print=") { return true }
     }
     false
+}
+
+priv const CLAUDE_ERRANDS: str = "accept-program agents attach auth auto-mode doctor gateway import install kill logs mcp plugin plugins project purge remote-control rc remote sync bridge respawn rm setup-token stop ultrareview update upgrade"
+priv const CONTINUES_A_SESSION: str = "-r --resume -c --continue --from-pr --teleport"
+
+priv fn starts_a_model(run: Invocation) -> bool {
+    if asks_for_help(run) || run.argument(0) == "-v" { return false }
+    match run.program_name() {
+        "agent-session" => run.argument(0) == "launch"
+        "claude" => runs_headless(run) ||
+            !(is_listed(CLAUDE_ERRANDS, first_after_debugging(run)) || continues_a_session(run))
+        "codex" => is_listed("exec e review", run.argument(0)) || opens_directly(run)
+        "opencode" => run.argument(0) == "run"
+        _ => false
+    }
+}
+
+priv fn continues_a_session(run: Invocation) -> bool {
+    for argument in run.arguments {
+        let name = argument.split("=").get(0) ?? ""
+        if is_listed(CONTINUES_A_SESSION, name) { return true }
+    }
+    false
+}
+
+priv fn opens_directly(run: Invocation) -> bool {
+    let first = run.argument(0)
+    first == "" || first.contains(" ") || is_listed("-m --model", first)
+}
+
+priv fn states_model_and_effort(run: Invocation) -> bool {
+    let names_model = option_value(run, "--model") != "" || option_value(run, "-m") != ""
+    if !names_model { return false }
+    match run.program_name() {
+        "opencode" => true
+        "codex" => {
+            for argument in run.arguments {
+                if argument.contains("model_reasoning_effort=") { return true }
+            }
+            false
+        }
+        _ => stated_effort(run) != ""
+    }
+}
+
+priv fn stated_effort(run: Invocation) -> str {
+    let effort = option_value(run, "--effort")
+    if effort != "" { effort } else { run.setting("CLAUDE_CODE_EFFORT_LEVEL") }
+}
+
+priv fn is_dear(run: Invocation) -> bool {
+    let model = std.text.lower(option_value(run, "--model"))
+    model.contains("opus") || model.contains("fable") || is_listed("xhigh max", stated_effort(run))
+}
+
+priv fn option_value(run: Invocation, option: str) -> str {
+    for index in 0..run.arguments.len() {
+        let argument = run.arguments[index].clone()
+        if argument == option { return run.argument(index + 1) }
+        if argument.starts_with("$option=") { return argument.strip_prefix("$option=") ?? "" }
+    }
+    ""
+}
+
+priv fn first_after_debugging(run: Invocation) -> str {
+    let index: u64 = 0
+    while is_listed("--debug --verbose", run.argument(index)) { index += 1 }
+    run.argument(index)
 }
