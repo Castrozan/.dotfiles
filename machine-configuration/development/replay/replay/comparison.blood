@@ -17,6 +17,7 @@ pub struct Difference {
 pub struct RunnerOutput {
     pub lines: Vec<str>
     pub failure: str
+    pub unrun: Vec<str>
 }
 
 pub const NO_ANSWER: str = "no-answer"

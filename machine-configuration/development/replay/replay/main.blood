@@ -25,7 +25,9 @@ with the last fetched origin/HEAD, and an entry has authority once it is there.
 Settings are kept in ~/.config/replay/config.json, and VALUE standard returns one to its standard value.
 
 Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
-It exits 0 without differences, 1 with differences and 2 when it could not replay.
+A runner may read REPLAY_CHANGED, a file of changed lines as path, tab and line number, and write to the file REPLAY_UNRUN
+one line naming each piece of changed code its inputs did not run. The report then says so, and nothing waits on it.
+It exits 0 without differences, 1 with differences or changed code that no input ran, and 2 when it could not replay.
 """
 pub const SAME: u8 = 0
 pub const DIFFERENT: u8 = 1
@@ -91,8 +93,8 @@ priv fn compared(repository: str, surface: Surface, every_input: bool, reader: s
         std.sys.Stdio.eprintln("another session accepted ${surface.name} meanwhile, replaying against its version")
         return compared(repository, surface, every_input, reader)?
     }
-    std.sys.Stdio.write_out(identical_report(surface, versions, result))?
-    SAME
+    std.sys.Stdio.write_out(identical_report(surface, versions, result, setting_number("groups")?))?
+    if result.unrun.is_empty() { SAME } else { DIFFERENT }
 }
 
 priv fn accept_first(repository: str, surface: Surface, after: str, reason: str) needs { std.sys.Process } fails { CannotReplay } {

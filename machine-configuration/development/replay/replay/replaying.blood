@@ -15,6 +15,7 @@ pub struct Replay {
     pub distinct: u64
     pub kinds: u64
     pub groups: Vec<Group>
+    pub unrun: Vec<str>
     pub noisy: u64
     pub left_out: u64
     pub collected_all: bool
@@ -95,8 +96,16 @@ priv fn Workshop.inputs_path(workshop: Workshop, share: u64) -> str { "${worksho
 
 priv fn Workshop.answers_path(workshop: Workshop, version: str, share: u64) -> str { "${workshop.directory}/$version.$share.answers" }
 
+priv fn Workshop.changed_path(workshop: Workshop) -> str { "${workshop.directory}/changed-lines" }
+
+priv fn Workshop.unrun_path(workshop: Workshop, share: u64) -> str { "${workshop.directory}/unrun.$share" }
+
 priv fn Workshop.runner_command(workshop: Workshop, version: str, share: u64) -> std.sys.Command {
-    let words: Vec<str> = ["sh", "-c", r#"answers=$0 inputs=$1; shift; exec "$@" <"$inputs" >"$answers""#, workshop.answers_path(version, share), workshop.inputs_path(share)]
+    let words: Vec<str> = []
+    if version == AFTER {
+        for word in ["env", "REPLAY_CHANGED=${workshop.changed_path()}", "REPLAY_UNRUN=${workshop.unrun_path(share)}"] { words.push(word.clone()) }
+    }
+    for word in ["sh", "-c", r#"answers=$0 inputs=$1; shift; exec "$@" <"$inputs" >"$answers""#, workshop.answers_path(version, share), workshop.inputs_path(share)] { words.push(word.clone()) }
     for word in workshop.surface.runner { words.push(word.clone()) }
     words.push("${workshop.directory}/$version")
     let command = command_from(workshop.sandbox.wrap(words), "${workshop.directory}/$AFTER")
@@ -112,13 +121,20 @@ priv fn Workshop.share_output(workshop: Workshop, version: str, share: u64, outp
     if lines.len() > inputs { lines = [] }
     if !failure.is_empty() && lines.len() == inputs { let _ = lines.pop() ?? "" }
     while lines.len() < inputs { lines.push("") }
-    RunnerOutput { lines, failure }
+    let unrun: Vec<str> = if version == AFTER { (std.sys.Fs.read_text(workshop.unrun_path(share)) ?? "").lines() } else { [] }
+    RunnerOutput { lines, failure, unrun }
 }
 
 priv fn write_lines(path: str, lines: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let text = std.text.join(lines, "\n")
     if !lines.is_empty() { text.push("\n") }
     std.sys.write_text(path, text)?
+}
+
+priv fn in_both(left: Vec<str>, right: Vec<str>) -> Vec<str> {
+    let both: Vec<str> = []
+    for name in left { if right.contains(name) { both.push(name.clone()) } }
+    both
 }
 
 priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -> Vec<RunnerOutput> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } ensures { read => read.len() == versions.len() } {
@@ -134,11 +150,12 @@ priv fn Workshop.run(workshop: Workshop, versions: Vec<str>, inputs: Vec<str>) -
     let outputs = std.sys.run_batch(commands, commands.len())?
     let read: Vec<RunnerOutput> = []
     for index in 0..versions.len() {
-        let whole = RunnerOutput { lines: [], failure: "" }
+        let whole = RunnerOutput { lines: [], failure: "", unrun: [] }
         for share in 0..workshop.workers {
             let expected = share_start(share + 1, inputs.len(), workshop.workers) - share_start(share, inputs.len(), workshop.workers)
             let part = workshop.share_output(versions[index], share, outputs[index * workshop.workers + share], expected)
             for line in part.lines { whole.lines.push(line.clone()) }
+            whole.unrun = if share == 0 { part.unrun.clone() } else { in_both(whole.unrun, part.unrun) }
             if whole.failure.is_empty() { whole.failure = part.failure.clone() }
         }
         read.push(whole)
@@ -155,7 +172,11 @@ priv struct Compared {
 priv fn joined(whole: RunnerOutput, part: RunnerOutput) -> RunnerOutput {
     let lines = whole.lines.clone()
     for line in part.lines { lines.push(line.clone()) }
-    RunnerOutput { lines, failure: if whole.failure.is_empty() { part.failure.clone() } else { whole.failure.clone() } }
+    RunnerOutput {
+        lines,
+        failure: if whole.failure.is_empty() { part.failure.clone() } else { whole.failure.clone() },
+        unrun: if whole.lines.is_empty() { part.unrun.clone() } else { in_both(whole.unrun, part.unrun) },
+    }
 }
 
 priv fn next_batch(done: u64, last: u64, elapsed: u64, budget: u64) -> u64 {
@@ -166,7 +187,7 @@ priv fn next_batch(done: u64, last: u64, elapsed: u64, budget: u64) -> u64 {
 
 priv fn Workshop.run_for(workshop: Workshop, inputs: Vec<str>, budget: u64) -> Compared needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
     let started = std.sys.Clock.now()
-    let compared = Compared { inputs: [], before: RunnerOutput { lines: [], failure: "" }, after: RunnerOutput { lines: [], failure: "" } }
+    let compared = Compared { inputs: [], before: RunnerOutput { lines: [], failure: "", unrun: [] }, after: RunnerOutput { lines: [], failure: "", unrun: [] } }
     let batch = workshop.workers * FIRST_BATCH_PER_WORKER
     while batch > 0 && compared.inputs.len() < inputs.len() {
         let start = compared.inputs.len()
@@ -217,6 +238,7 @@ priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env,
     if selection.lines.is_empty() { fail CannotReplay { reason: "no past input was found for ${request.surface.name}" } }
     unpack(request.repository, request.surface.paths, request.versions.before, "$scratch/$BEFORE")?
     unpack(request.repository, request.surface.paths, request.versions.after, "$scratch/$AFTER")?
+    std.sys.write_text(workshop.changed_path(), changed_lines(request.repository, request.surface, request.versions)?)?
     let failures = workshop.failures_preparing()?
     let compared = workshop.run_for(selection.lines, setting_number("compare-seconds")? * SECOND_NANOSECONDS)?
     let before = with_preparation(compared.before, failures[0])
@@ -230,13 +252,14 @@ priv fn replay_in(request: Request, scratch: str) -> Replay needs { std.sys.Env,
         distinct: selection.distinct,
         kinds: selection.kinds,
         groups: grouped(settled.differences),
+        unrun: after.unrun.clone(),
         noisy: settled.noisy,
         seconds: (std.sys.Clock.now() - started) / 1000000000,
     }
 }
 
 priv fn with_preparation(output: RunnerOutput, failure: str) -> RunnerOutput {
-    if failure.is_empty() { output.clone() } else { RunnerOutput { lines: [], failure: failure.clone() } }
+    if failure.is_empty() { output.clone() } else { RunnerOutput { lines: [], failure: failure.clone(), unrun: [] } }
 }
 
 pub fn replay(request: Request) -> Replay needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {

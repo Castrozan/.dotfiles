@@ -48,8 +48,17 @@ priv fn measured(result: Replay) -> str {
     "${result.inputs.len()} of ${result.distinct} past inputs, ${result.kinds} kinds, ${result.seconds} s$noise$left_out$cut_short"
 }
 
-pub fn identical_report(surface: Surface, versions: Versions, result: Replay) -> str {
-    "${surface.name}: no difference between ${short(versions.before)} and ${short(versions.after)} (${measured(result)}).\n"
+priv fn unrun_shown(result: Replay, most: u64) -> str {
+    if result.unrun.is_empty() { return "" }
+    let shown = "\nNo input ran this changed code, so replay cannot tell whether it works:\n"
+    for index in 0..std.num.min(most, result.unrun.len()) { shown.push("   ${result.unrun[index]}\n") }
+    if result.unrun.len() > most { shown.push("   and ${result.unrun.len() - most} more\n") }
+    shown.push("If you have not seen it work, run it once by hand. Write no test for it.\n")
+    shown
+}
+
+pub fn identical_report(surface: Surface, versions: Versions, result: Replay, most: u64) -> str {
+    "${surface.name}: no difference between ${short(versions.before)} and ${short(versions.after)} (${measured(result)}).\n${unrun_shown(result, most)}"
 }
 
 pub fn difference_report(surface: Surface, versions: Versions, result: Replay, commits: str, reader: str, most_groups: u64, most_examples: u64) -> str requires !result.groups.is_empty() {
@@ -66,6 +75,7 @@ pub fn difference_report(surface: Surface, versions: Versions, result: Replay, c
         if quotable.is_empty() { report.push("   not quoted: none came from the agent named with --reader\n") }
     }
     if result.groups.len() > most_groups { report.push("\nand ${result.groups.len() - most_groups} more groups\n") }
+    report.push(unrun_shown(result, most_groups))
     report.push("\nCommits between the two versions:\n")
     for commit in commits.lines() { report.push("   $commit\n") }
     report.push("\nFix what you did not mean to change; the next turn end replays again. If every difference is meant, run\n")
@@ -83,6 +93,7 @@ pub fn account_for_note(result: Replay, reason: str) -> str requires result.grou
     for group in result.groups {
         account.push("${label(group.part)}: ${label(group.before)} -> ${label(group.after)}, ${inputs_counted(group.inputs.len())}\n")
     }
+    if !result.unrun.is_empty() { account.push("changed code no input ran: ${result.unrun.len()}\n") }
     if !reason.is_empty() { account.push("because: $reason\n") }
     account
 }
