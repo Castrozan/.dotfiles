@@ -7,6 +7,16 @@ in
 {
   home.packages = [ hexEdition ];
 
+  custom.switchblade.applicationCommands."anomaly.hex" = {
+    title = "Blood Hex";
+    bundlePath = "/Applications/Hex.app";
+    command = [
+      "/usr/bin/open"
+      "-n"
+      "/Applications/Blood Hex.app"
+    ];
+  };
+
   launchd.agents.hex-edition = {
     enable = true;
     config = {
