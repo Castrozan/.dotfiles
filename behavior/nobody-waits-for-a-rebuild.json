@@ -1,0 +1,1 @@
+{"does":"An agent pushes, runs rebuild once at most and ends. Its change joins any running rebuild and goes live by itself; the asking session is messaged only if it fails, else the owner on Discord. Cancel stops all it started, root parts too, and frees the lock.","paths":["machine-configuration/operating-system/package-management/system-rebuild/scripts/rebuild"]}

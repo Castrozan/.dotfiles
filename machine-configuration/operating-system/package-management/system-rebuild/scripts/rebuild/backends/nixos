@@ -71,7 +71,14 @@ run_nixos_rebuild() (
 	shift
 	[ -x "$NIXOS_REBUILD_PREFETCH" ] || fail "NixOS rebuild prefetch infrastructure is missing"
 	[ -x "$NIXOS_STAGED_REBUILD" ] || fail "NixOS staged rebuild infrastructure is missing"
-	set_stale_uncommitted_work_aside_in "$DOTFILES_DIRECTORY"
+	local source_roots_directory="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-source-roots"
+	if [ -n "$REBUILD_PACKAGES_ROOT" ]; then
+		source_roots_directory="${source_roots_directory}-packages"
+		set -- "$@" --override-input dotfiles \
+			"git+file://${DOTFILES_DIRECTORY}?submodules=1&rev=$(git -C "$DOTFILES_DIRECTORY" rev-parse HEAD)"
+	else
+		set_stale_uncommitted_work_aside_in "$DOTFILES_DIRECTORY"
+	fi
 
 	local flake_reference
 	flake_reference="$(resolve_flake_reference "$MACHINE_ALIAS")"
@@ -87,14 +94,15 @@ run_nixos_rebuild() (
 	# shellcheck disable=SC2064
 	trap "rm -rf -- '${preparation_directory}'" EXIT
 	allow_newer_requests_to_supersede_this_build
-	REBUILD_SOURCE_ROOTS_DIRECTORY="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-source-roots" \
+	REBUILD_SOURCE_ROOTS_DIRECTORY="$source_roots_directory" \
 		"$NIXOS_REBUILD_PREFETCH" "${preparation_directory}/request.json" "$DOTFILES_DIRECTORY" \
 		"$rebuild_action" --flake "$flake_reference" "${lock_flags[@]}" "$@"
 	run_privileged env \
 		"PATH=${SETUID_WRAPPERS_DIRECTORY}:${PATH}" \
-		"DOTFILES_EXCLUSIVE_RUN_OWNER=${DOTFILES_EXCLUSIVE_RUN_OWNER}" \
+		"DOTFILES_EXCLUSIVE_RUN_OWNER=${DOTFILES_EXCLUSIVE_RUN_OWNER:-}" \
+		"REBUILD_PACKAGES_ROOT=${REBUILD_PACKAGES_ROOT}" \
 		"REBUILD_MEMORY_RECORDS=${REBUILD_MEMORY_RECORDS:-}" \
-		"REBUILD_PHASE_FILE=${REBUILD_PHASE_FILE}" \
+		"REBUILD_PHASE_FILE=${REBUILD_PHASE_FILE:-}" \
 		"REBUILD_MEASURE_MEMORY=${REBUILD_MEASURE_MEMORY:-0}" \
 		"REBUILD_MEMORY_SYSTEM=${REBUILD_MEMORY_SYSTEM:-}" \
 		NIXPKGS_ALLOW_UNFREE=1 \

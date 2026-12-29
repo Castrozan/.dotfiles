@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import argparse
-import os
-import signal
 import sys
 import time
 
+import package_build
 from rebuild_job_record import (
     LIVENESS_POLL_SECONDS,
     RebuildJob,
@@ -15,50 +14,88 @@ from rebuild_job_record import (
     read_job,
     write_job,
 )
+from rebuild_notice import (
+    EVERY_OUTCOME_PREFIX,
+    WATCHING_PREFIX,
+    caller,
+    tell_of_cancellation,
+)
+from rebuild_preemption import (
+    activation_held_off,
+    descendants,
+    stop_processes,
+    system_lock_holders,
+)
 from rebuild_source import is_already_live, is_being_built
 from rebuild_supervisor import launch_supervisor
-from rebuild_wait import UNRECORDED_EXIT_STATUS, caller, wait_for_own_request
+from rebuild_wait import UNRECORDED_EXIT_STATUS, wait_for_request
 
 LOG_TAIL_LINE_COUNT = 40
 CANCELLED_EXIT_STATUS = 130
 NO_JOB_EXIT_STATUS = 3
-CANCEL_GRACE_SECONDS = 10.0
+STILL_SWITCHING_EXIT_STATUS = 4
 
 
-def start(rebuild_executable: str, arguments: list[str]) -> int:
+def requester(options: argparse.Namespace) -> str | None:
+    if options.watcher:
+        return f"{WATCHING_PREFIX}{options.watcher}"
+    if options.tell_me and caller():
+        return f"{EVERY_OUTCOME_PREFIX}{caller()}"
+    return caller()
+
+
+def was_already_tried(job: RebuildJob, arguments: list[str]) -> bool:
+    return job.exit_status is not None and is_being_built(arguments)
+
+
+def request_rebuild(
+    rebuild_executable: str, options: argparse.Namespace, arguments: list[str]
+) -> int | None:
     with exclusive_job_record():
         job = read_job() or RebuildJob()
         if job.is_running():
             if is_being_built(arguments):
                 request = job.covered_request
-                print("this exact source is already being built.")
+                print("a rebuild with your change is already running.")
             else:
                 job = job.with_newer_request(arguments)
                 request = job.latest_request
-                print("rebuild requested with everything now in the checkout.")
+                print("your change joined the running rebuild.")
+        elif options.if_new and was_already_tried(job, arguments):
+            print("nothing new to rebuild.")
+            return None
         elif job.exit_status == 0 and is_already_live(arguments):
-            request = job.covered_request
-            print("this exact source is already live.")
+            print("your change is already live.")
+            package_build.launch(rebuild_executable)
+            return None
         else:
             job = launch_supervisor(rebuild_executable, job, arguments)
             request = job.latest_request
-            print(
-                f"rebuild started in the background, pid {job.supervisor_process_id}."
-            )
-        write_job(job.expected_by(caller(), request))
-    print_inspection_commands()
+            print("rebuild started.")
+        write_job(job.expected_by(requester(options), request))
+        return request
+
+
+def start(rebuild_executable: str, arguments: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="rebuild", add_help=False, allow_abbrev=False)
+    parser.add_argument("--if-new", action="store_true")
+    parser.add_argument("--tell-me", action="store_true")
+    parser.add_argument("--watcher")
+    options, backend_arguments = parser.parse_known_args(arguments)
+    request = request_rebuild(rebuild_executable, options, backend_arguments)
+    if request is None:
+        return 0
+    if options.watcher:
+        return wait_for_request(read_job(), request)
+    outcome = "how it ends" if options.tell_me else "only if it fails"
+    print(f"You are done: it goes live by itself, and you are messaged {outcome}.")
     return 0
 
 
-def print_inspection_commands() -> None:
-    print("  rebuild status   state and elapsed time")
-    print("  rebuild log      last lines of output; --follow streams it")
-    print("  rebuild wait     block until a build with your change ends, exit with its status")
-    print("  rebuild cancel   stop it")
-    print(f"  log file: {job_log_path()}")
-
-
 def status() -> int:
+    packages = package_build.describe()
+    if packages is not None:
+        print(packages)
     job = read_job()
     if job is None:
         print("no rebuild has been started through this command.")
@@ -106,42 +143,37 @@ def log(follow: bool) -> int:
     return 0
 
 
-def wait() -> int:
-    job = read_job()
-    if job is None:
-        return status()
-    exit_status = wait_for_own_request(job)
-    print(log_tail())
-    verdict = "is active" if exit_status == 0 else "did not activate"
-    print(f"your change {verdict}: rebuild exit status {exit_status}.")
-    return exit_status
-
-
-def process_group_ended(process_group_id: int) -> bool:
-    deadline = time.monotonic() + CANCEL_GRACE_SECONDS
-    while time.monotonic() < deadline:
-        try:
-            os.killpg(process_group_id, 0)
-        except ProcessLookupError:
-            return True
-        except PermissionError:
-            pass
-        time.sleep(LIVENESS_POLL_SECONDS)
-    return False
-
-
 def cancel() -> int:
     with exclusive_job_record():
         job = read_job()
-        if job is None or not job.is_running():
-            print("no rebuild is running.")
-            return NO_JOB_EXIT_STATUS
-        os.killpg(job.supervisor_process_id, signal.SIGTERM)
-        if not process_group_ended(job.supervisor_process_id):
-            print("rebuild did not stop: part of it runs outside this user's reach.")
-            return UNRECORDED_EXIT_STATUS
-        write_job(job.finished_with(CANCELLED_EXIT_STATUS))
-    print(f"rebuild cancelled after {job.elapsed_seconds()}s.")
+        rebuild_is_running = job is not None and job.is_running()
+        with activation_held_off() as may_stop:
+            if rebuild_is_running and not may_stop:
+                print("the rebuild is already switching and ends in seconds.")
+                return STILL_SWITCHING_EXIT_STATUS
+            stopped = descendants(job.supervisor_process_id) if rebuild_is_running else []
+            package_build_process_id = package_build.running_process_id()
+            if package_build_process_id is not None:
+                stopped += descendants(package_build_process_id)
+            if stopped:
+                stop_processes(stopped)
+            leftovers = system_lock_holders()
+            if leftovers:
+                stop_processes(leftovers)
+        served = []
+        if rebuild_is_running:
+            served = job.served_callers(job.latest_request)
+            write_job(
+                job.finished_with(CANCELLED_EXIT_STATUS).without_callers(served)
+            )
+    if not stopped and not leftovers:
+        print("no rebuild is running.")
+        return NO_JOB_EXIT_STATUS
+    if system_lock_holders():
+        print("something still holds the rebuild lock; run this again.")
+        return UNRECORDED_EXIT_STATUS
+    tell_of_cancellation(served)
+    print("rebuild cancelled; the lock is free.")
     return 0
 
 
@@ -153,14 +185,13 @@ def main(argument_list: list[str]) -> int:
     start_parser.add_argument("arguments", nargs=argparse.REMAINDER)
     actions.add_parser("status")
     actions.add_parser("log").add_argument("--follow", action="store_true")
-    actions.add_parser("wait")
     actions.add_parser("cancel")
     parsed = parser.parse_args(argument_list)
     if parsed.action == "start":
         return start(parsed.rebuild_executable, parsed.arguments)
     if parsed.action == "log":
         return log(parsed.follow)
-    return {"status": status, "wait": wait, "cancel": cancel}[parsed.action]()
+    return {"status": status, "cancel": cancel}[parsed.action]()
 
 
 if __name__ == "__main__":

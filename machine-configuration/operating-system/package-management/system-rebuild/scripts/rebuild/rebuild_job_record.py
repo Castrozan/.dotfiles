@@ -64,6 +64,7 @@ class RebuildJob:
             newer_request_at=None,
             newer_arguments=[],
             superseded_builds=0,
+            request_by_caller={},
         )
 
     def with_newer_request(self, arguments: list[str]) -> RebuildJob:
@@ -87,13 +88,20 @@ class RebuildJob:
         recent = dict(list(others.items())[1 - REMEMBERED_ENTRIES :])
         return replace(self, request_by_caller={**recent, caller: request})
 
-    def answered(self, caller: str | None, request: int) -> RebuildJob:
+    def served_callers(self, covered_request: int) -> list[str]:
+        return [
+            name
+            for name, number in self.request_by_caller.items()
+            if number <= covered_request
+        ]
+
+    def without_callers(self, names: list[str]) -> RebuildJob:
         return replace(
             self,
             request_by_caller={
                 name: number
                 for name, number in self.request_by_caller.items()
-                if name != caller or number > request
+                if name not in names
             },
         )
 

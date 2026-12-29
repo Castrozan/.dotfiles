@@ -15,6 +15,7 @@ from staged_sources import (
     pin_local_source,
     replace_source_roots,
     retain_source_roots,
+    source_with_lock,
     without_source_overrides,
 )
 
@@ -46,6 +47,14 @@ def prepare_rebuild_sources(
     public_archive = archive_source(
         public_reference, options.archive_flags, "prefetch_public"
     )
+    held_lock = os.environ.get("REBUILD_HELD_LOCK")
+    if held_lock:
+        held_source = source_with_lock(
+            public_archive["path"], held_lock, Path(request_path).parent
+        )
+        public_archive = archive_source(
+            "path:" + held_source, options.archive_flags, "prefetch_held"
+        )
     sources = archived_store_paths(public_archive)
     public_retention = Path(request_path).parent / "prefetch-public"
     public_retention.mkdir()

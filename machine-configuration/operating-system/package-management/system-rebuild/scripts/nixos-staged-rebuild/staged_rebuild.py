@@ -23,7 +23,9 @@ from staged_sources import (
 )
 
 PARALLEL_SMALL_DERIVATION_BUILDS = "6"
-COMPILE_AT_LOW_PRIORITY = ["nice", "-n", "19", "ionice", "-c", "3"]
+PARALLEL_PACKAGE_BUILDS = "3"
+COMPILE_AHEAD_OF_PACKAGES = ["nice", "-n", "10", "ionice", "-c", "2", "-n", "7"]
+COMPILE_BEHIND_EVERYTHING = ["nice", "-n", "19", "ionice", "-c", "3"]
 
 
 def run_staged_rebuild(action, request_path, temporary):
@@ -61,7 +63,8 @@ def run_staged_rebuild(action, request_path, temporary):
         cache_verdict = run_command(
             "cache_lookup", [os.environ["LOOK_UP_MISSING_OUTPUTS"], derivation], True
         )
-    realization_root = Path(temporary) / "system"
+    packages_root = os.environ.get("REBUILD_PACKAGES_ROOT")
+    realization_root = Path(packages_root or Path(temporary) / "system")
     retain_result = ["--add-root", realization_root, "--indirect"]
     if cache_verdict == "already-built":
         [built_system] = run_command(
@@ -80,6 +83,8 @@ def run_staged_rebuild(action, request_path, temporary):
         build_system(derivation, cache_verdict, options, retain_result)
     if not realization_root.is_symlink():
         raise ValueError("realization did not create its system GC root")
+    if packages_root:
+        return
     system_path = validate_store_path(str(realization_root.resolve()))
     run_command(
         "activation",
@@ -101,17 +106,24 @@ def build_system(derivation, cache_verdict, options, retain_result):
         if cache_verdict == "nothing-to-download"
         else []
     )
+    is_package_build = bool(os.environ.get("REBUILD_PACKAGES_ROOT"))
     run_command(
         "realization",
         [
-            *COMPILE_AT_LOW_PRIORITY,
+            *(
+                COMPILE_BEHIND_EVERYTHING
+                if is_package_build
+                else COMPILE_AHEAD_OF_PACKAGES
+            ),
             os.environ["REFUSE_KNOWN_BUILD_FAILURES"],
             derivation,
             "nix-store",
             "--realise",
             derivation,
             "--max-jobs",
-            PARALLEL_SMALL_DERIVATION_BUILDS,
+            PARALLEL_PACKAGE_BUILDS
+            if is_package_build
+            else PARALLEL_SMALL_DERIVATION_BUILDS,
             *options.realization_flags,
             *download_flags,
             *retain_result,

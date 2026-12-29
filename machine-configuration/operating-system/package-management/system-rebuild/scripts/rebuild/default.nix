@@ -29,6 +29,9 @@ pkgs.runCommand "rebuild" { } ''
   install -m 0644 ${./rebuild_supervisor.py} $out/libexec/rebuild/rebuild_supervisor.py
   install -m 0644 ${./rebuild_preemption.py} $out/libexec/rebuild/rebuild_preemption.py
   install -m 0644 ${./rebuild_wait.py} $out/libexec/rebuild/rebuild_wait.py
+  install -m 0644 ${./rebuild_notice.py} $out/libexec/rebuild/rebuild_notice.py
+  install -m 0644 ${./package_update.py} $out/libexec/rebuild/package_update.py
+  install -m 0644 ${./package_build.py} $out/libexec/rebuild/package_build.py
   install -m 0644 ${./rebuild_source.py} $out/libexec/rebuild/rebuild_source.py
   install -m 0644 ${./stale_checkout_changes.py} $out/libexec/rebuild/stale_checkout_changes.py
   install -m 0644 ${./backends/nixos} $out/libexec/rebuild/backends/nixos
@@ -46,6 +49,7 @@ pkgs.runCommand "rebuild" { } ''
     --replace-fail '@memorySystem@' '${pkgs.stdenv.hostPlatform.system}' \
     --replace-fail '@jobPython@' '${pkgs.python312}/bin/python3' \
     --replace-fail '@jobControl@' "$out/libexec/rebuild/rebuild_job.py" \
+    --replace-fail '@packageUpdate@' "$out/libexec/rebuild/package_update.py" \
     --replace-fail '@backendsDirectory@' "$out/libexec/rebuild/backends"
 
   substituteInPlace $out/bin/rebuild \

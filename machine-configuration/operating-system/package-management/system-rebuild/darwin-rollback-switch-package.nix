@@ -17,5 +17,6 @@ pkgs.writeShellScript "guarded-darwin-rollback-switch" ''
   export RUN_WITH_LOCAL_SUBMODULES=${import ./local-submodule-fetch-package.nix { inherit pkgs; }}
   export LOOK_UP_MISSING_OUTPUTS=${import ./binary-cache-lookup-package.nix { inherit pkgs; }}
   export REFUSE_KNOWN_BUILD_FAILURES=${import ./known-build-failures-package.nix { inherit pkgs; }}
+  [ -z "''${REBUILD_PACKAGES_ROOT:-}" ] || exec ${switchScript} "$@"
   exec ${systemRebuildLockGuard} ${switchScript} "$@"
 ''

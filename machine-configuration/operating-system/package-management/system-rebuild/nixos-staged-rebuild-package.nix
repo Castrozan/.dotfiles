@@ -36,7 +36,7 @@ let
     export REFUSE_KNOWN_BUILD_FAILURES=${import ./known-build-failures-package.nix { inherit pkgs; }}
   '';
   lockingEnvironment = ''
-    export SYSTEM_REBUILD_LOCK_GUARD=${systemRebuildLockGuard}
+    [ -n "''${REBUILD_PACKAGES_ROOT:-}" ] || export SYSTEM_REBUILD_LOCK_GUARD=${systemRebuildLockGuard}
   '';
 in
 {
@@ -49,6 +49,7 @@ in
     ${runtimeEnvironment}
     ${lockingEnvironment}
     export REAL_NIXOS_REBUILD=${stagedScripts}/staged-rebuild
+    [ -z "''${REBUILD_PACKAGES_ROOT:-}" ] || exec ${stagedScripts}/staged-rebuild "$@"
     exec ${sentinelGuard} "$@"
   '';
 }

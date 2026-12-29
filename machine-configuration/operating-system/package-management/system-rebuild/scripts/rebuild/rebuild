@@ -4,6 +4,7 @@ set -Eeuo pipefail
 
 readonly DOTFILES_DIRECTORY="${HOME}/.dotfiles"
 readonly MACHINE_ALIAS="@machineAlias@"
+export REBUILD_MACHINE_ALIAS="$MACHINE_ALIAS"
 readonly BACKENDS_DIRECTORY="@backendsDirectory@"
 readonly EXCLUSIVE_RUN_LOCK_HELPER="@exclusiveRunLockHelper@"
 readonly EXCLUSIVE_RUN_SCOPE_PYTHON="@exclusiveRunScopePython@"
@@ -14,6 +15,7 @@ readonly REBUILD_MEMORY_REPORTER="@memoryReporter@"
 readonly REBUILD_MEMORY_SYSTEM="@memorySystem@"
 readonly REBUILD_JOB_PYTHON="@jobPython@"
 readonly REBUILD_JOB_CONTROL="@jobControl@"
+readonly PACKAGE_UPDATE="@packageUpdate@"
 export NIXOS_REBUILD_PREFETCH NIXOS_STAGED_REBUILD DARWIN_ROLLBACK_SWITCH
 export EXCLUSIVE_RUN_SCOPE_PYTHON
 export REBUILD_MEMORY_SYSTEM
@@ -24,6 +26,8 @@ REBUILD_SWITCH_LOG_PATH=""
 REBUILD_MEASURE_MEMORY=0
 REBUILD_FORWARD_ARGUMENTS=()
 REBUILD_MEMORY_ACTION="switch"
+export REBUILD_HELD_LOCK=""
+export REBUILD_PACKAGES_ROOT=""
 
 LOW_PRIORITY_COMMAND_PREFIX=(nice -n 19)
 if command -v ionice >/dev/null 2>&1; then
@@ -130,21 +134,32 @@ nudge_clawde_agents_to_redeploy_on_continued_sessions() {
 
 print_usage() {
 	cat <<-USAGE
-		usage: rebuild [boot] [--measure-memory] [backend arguments]
-		       rebuild --foreground [boot] [--measure-memory] [backend arguments]
-		       rebuild status | log [--follow] | wait | cancel
+		usage: rebuild [boot] [--tell-me] [--measure-memory] [backend arguments]
+		       rebuild status | log [--follow] | cancel
 
-		rebuild starts in the background and returns at once.
-		  status        state and elapsed time of the last rebuild
-		  log           last lines of its output; --follow streams until it ends
-		  wait          block until your build ends and exit with its status
-		  cancel        stop the running rebuild
-		  --foreground  block and exit with the rebuild status
+		Push, run rebuild once, and end your turn. Your change goes live by itself, joining any
+		rebuild already running, and you are messaged only if it fails.
+		Newer packages build in the background and never hold a change back.
+		  --tell-me     message you when it is live too
+		  --foreground  for people: block and exit with its status
+		  cancel        stop the rebuild and the package build
 	USAGE
 }
 
 allow_newer_requests_to_supersede_this_build() {
-	printf building >"$REBUILD_PHASE_FILE"
+	[ -z "${REBUILD_PHASE_FILE:-}" ] || printf building >"$REBUILD_PHASE_FILE"
+}
+
+keep_packages_that_are_already_built() {
+	REBUILD_HELD_LOCK="$("$REBUILD_JOB_PYTHON" "$PACKAGE_UPDATE" hold)"
+}
+
+build_packages_without_switching() {
+	REBUILD_PACKAGES_ROOT="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/rebuild-job/built-packages"
+	ensure_nix_is_on_the_path
+	source_backend_for_this_platform
+	backend_prepare_environment
+	backend_switch
 }
 
 rebuild_job_control() {
@@ -157,15 +172,22 @@ main() {
 		print_usage
 		return 0
 		;;
-	status | log | wait | cancel)
+	wait)
+		echo "Nothing to wait for: end your turn. You are messaged if the rebuild fails."
+		return
+		;;
+	--build-packages)
+		build_packages_without_switching
+		return
+		;;
+	status | log | cancel)
 		rebuild_job_control "$@"
 		return
 		;;
 	--foreground)
 		shift
 		if [ -z "${REBUILD_PHASE_FILE:-}" ]; then
-			rebuild_job_control start "$0" "$@"
-			rebuild_job_control wait
+			rebuild_job_control start "$0" --watcher "$$" "$@"
 			return
 		fi
 		;;
@@ -192,6 +214,7 @@ main() {
 	prepare_exclusive_rebuild_lock
 	prepare_rebuild_memory_metrics
 	initialize_git_submodules
+	keep_packages_that_are_already_built
 
 	if [ "$rebuild_action" = "boot" ]; then
 		backend_boot "$@"
@@ -201,6 +224,7 @@ main() {
 
 	backend_switch "$@"
 	backend_verify_switch_landed
+	"$REBUILD_JOB_PYTHON" "$PACKAGE_UPDATE" record-ready
 	backend_after_switch || echo ":: Post-switch desktop refresh did not complete." >&2
 	nudge_clawde_agents_to_redeploy_on_continued_sessions
 

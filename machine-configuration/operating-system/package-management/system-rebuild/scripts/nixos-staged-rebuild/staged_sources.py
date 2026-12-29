@@ -48,7 +48,7 @@ def pin_local_source(reference, phase):
         ["git", "-C", directory, "status", "--porcelain=v1", "--untracked-files=no"],
         True,
     )
-    if dirty:
+    if dirty and "rev" not in query:
         raise ValueError("refusing to prefetch a dirty rebuild source")
     query["rev"] = revision
     return urlunsplit(("git+file", "", quote(str(directory)), urlencode(query), ""))
@@ -76,6 +76,33 @@ def archive_source(reference, flags, phase):
         True,
     )
     return json.loads(output)
+
+
+def source_with_lock(source, lock_path, directory):
+    held_source = Path(directory) / "source"
+    shutil.copytree(source, held_source, symlinks=True)
+    for path in [held_source, *held_source.rglob("*")]:
+        if path.is_dir() and not path.is_symlink():
+            path.chmod(0o755)
+    held_lock = held_source / "flake.lock"
+    held_lock.unlink()
+    shutil.copyfile(lock_path, held_lock)
+    return validate_store_path(
+        run_command(
+            "held_source",
+            [
+                "nix",
+                "--extra-experimental-features",
+                "nix-command",
+                "store",
+                "add-path",
+                "--name",
+                "source",
+                held_source,
+            ],
+            True,
+        )
+    )
 
 
 def archived_store_paths(archive):

@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 
+import package_build
+from package_update import pending_update
 from rebuild_job_record import (
     LIVENESS_POLL_SECONDS,
     RebuildJob,
@@ -14,6 +16,7 @@ from rebuild_job_record import (
     read_job,
     write_job,
 )
+from rebuild_notice import tell_of_failure, tell_of_success
 from rebuild_preemption import (
     PHASE_VARIABLE,
     begin_preparing,
@@ -22,7 +25,13 @@ from rebuild_preemption import (
     stop_process_tree,
     stop_unless_activating,
 )
-from rebuild_source import live_system, record_built_source, source_fingerprint
+from rebuild_source import (
+    forget_unattended_failure,
+    live_system,
+    record_built_source,
+    record_unattended_failure,
+    source_fingerprint,
+)
 
 REBUILD_TIMEOUT_SECONDS = 4 * 60 * 60
 TIMED_OUT_EXIT_STATUS = 124
@@ -67,8 +76,15 @@ def run_until_every_request_is_served(rebuild_executable: str) -> None:
         if exit_status == 0 and source_fingerprint(job.arguments) == fingerprint:
             record_built_source(fingerprint, live_system())
         with exclusive_job_record():
-            job = read_job().with_finished_build(exit_status)
+            finished = read_job()
+            served = finished.served_callers(finished.covered_request)
+            job = finished.with_finished_build(exit_status).without_callers(served)
             write_job(job)
+        if exit_status == 0:
+            forget_unattended_failure()
+            tell_of_success(served, pending_update() is not None)
+        elif not tell_of_failure(served, job_log_path()):
+            record_unattended_failure(job_log_path())
 
 
 def supervise(rebuild_executable: str, record_is_written: int) -> None:
@@ -80,6 +96,7 @@ def supervise(rebuild_executable: str, record_is_written: int) -> None:
         os.dup2(log_file.fileno(), sys.stdout.fileno())
         os.dup2(log_file.fileno(), sys.stderr.fileno())
         run_until_every_request_is_served(rebuild_executable)
+        package_build.launch(rebuild_executable)
     os._exit(0)
 
 
