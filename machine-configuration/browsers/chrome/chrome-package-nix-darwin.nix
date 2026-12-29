@@ -21,6 +21,8 @@ in
 {
   environment.systemPackages = [ chromePackage ];
 
+  system.activationScripts.applications.enable = false;
+
   system.activationScripts.postActivation.text = lib.mkAfter ''
     ${pkgs.coreutils}/bin/ln -sfnT "${chromePackage}/Applications/Google Chrome.app" "/Applications/Google Chrome.app"
   '';
