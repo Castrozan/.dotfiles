@@ -26,7 +26,7 @@
     };
 
     agent-api = {
-      url = "github:Castrozan/agent-api/89c8daa2d488be6f3d9c7c75bcfe724e1dc29b32";
+      url = "github:Castrozan/agent-api/1844143197e4db2fafec8de4f44919ea0925b89f";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
