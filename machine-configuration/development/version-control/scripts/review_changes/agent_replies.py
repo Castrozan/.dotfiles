@@ -10,6 +10,7 @@ from request_links import RequestLink, find_request_links
 from review_command_runner import run_command
 
 CLAUDE_PROJECTS_DIRECTORY = Path.home() / ".claude" / "projects"
+CLAUDE_SESSIONS_DIRECTORY = Path.home() / ".claude" / "sessions"
 CODEX_SESSIONS_DIRECTORY = Path.home() / ".codex" / "sessions"
 OPENCODE_DATABASE = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
 SCREEN_LINES_READ = 400
@@ -94,46 +95,56 @@ REPLY_TEXT_READERS = {
 }
 
 
-def screen_texts(pane_identifier: str) -> list[str]:
-    result = run_command(
-        [
-            "herdr",
-            "pane",
-            "read",
-            pane_identifier,
-            "--source",
-            "recent-unwrapped",
-            "--lines",
-            str(SCREEN_LINES_READ),
-        ]
-    )
+def command_output_lines(arguments: list[str]) -> list[str]:
+    result = run_command(arguments)
     return result.stdout.splitlines() if result.returncode == 0 else []
 
 
-def active_pane() -> dict | None:
-    pane_identifier = os.environ.get("HERDR_ACTIVE_PANE_ID")
-    if not pane_identifier:
-        return None
+def herdr_agent_reply_texts(pane_identifier: str) -> list[str]:
     result = run_command(["herdr", "pane", "get", pane_identifier])
     if result.returncode != 0:
-        return None
-    return json.loads(result.stdout)["result"]["pane"]
-
-
-def agent_reply_texts(pane: dict) -> list[str]:
+        return []
+    pane = json.loads(result.stdout)["result"]["pane"]
     agent_session = pane.get("agent_session") or {}
     read_reply_texts = REPLY_TEXT_READERS.get(agent_session.get("agent"))
     if read_reply_texts and agent_session.get("kind") == "id":
         reply_texts = read_reply_texts(agent_session["value"], pane.get("cwd", ""))
         if reply_texts:
             return reply_texts
-    return screen_texts(pane["pane_id"])
+    return command_output_lines(
+        ["herdr", "pane", "read", pane_identifier, "--source", "recent-unwrapped"]
+        + ["--lines", str(SCREEN_LINES_READ)]
+    )
+
+
+def rex_claude_reply_texts(block_identifier: str) -> list[str]:
+    result = run_command(
+        ["rex", "block", "call", "-b", block_identifier, "program_status"]
+    )
+    if result.returncode != 0:
+        return []
+    for record in json.loads(result.stdout).get("records") or []:
+        process_identifier = (record.get("owner") or {}).get("pid")
+        session_file = CLAUDE_SESSIONS_DIRECTORY / f"{process_identifier}.json"
+        if record.get("app") == "claude-code" and session_file.exists():
+            session = json.loads(session_file.read_text())
+            return claude_reply_texts(session["sessionId"], session["cwd"])
+    return []
+
+
+def active_agent_reply_texts() -> list[str]:
+    if block_identifier := os.environ.get("REX_ORIGIN_BLOCK"):
+        return rex_claude_reply_texts(block_identifier) or command_output_lines(
+            ["rex", "capture", "-b", block_identifier]
+        )
+    if pane_identifier := os.environ.get("HERDR_ACTIVE_PANE_ID"):
+        return herdr_agent_reply_texts(pane_identifier)
+    return []
 
 
 def latest_request_links_in_active_agent() -> list[RequestLink]:
     try:
-        pane = active_pane()
-        reply_texts = agent_reply_texts(pane) if pane else []
+        reply_texts = active_agent_reply_texts()
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
         return []
     for reply_text in reversed(reply_texts):

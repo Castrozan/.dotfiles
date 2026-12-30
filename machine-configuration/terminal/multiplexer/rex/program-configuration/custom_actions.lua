@@ -53,7 +53,11 @@ rex.action({
 				flavor = terminal .. ".shell",
 				options = {
 					shell = login_shell,
-					command = { login_shell, command_pane_shell_flag or "-c", args.command },
+					command = {
+						login_shell,
+						command_pane_shell_flag or "-c",
+						"export REX_ORIGIN_BLOCK=" .. (ctx.block_id or "") .. "; " .. args.command,
+					},
 					cwd = origin_process and origin_process.cwd or nil,
 				},
 			}),

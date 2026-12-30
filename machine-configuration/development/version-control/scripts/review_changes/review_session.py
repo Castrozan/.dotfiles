@@ -71,20 +71,24 @@ def lazygit_arguments(extra_config_file: Path | None) -> list[str]:
 def review_in_lazygit(review_target: ReviewTarget) -> None:
     review_directory = Path(tempfile.mkdtemp(prefix="review-changes-"))
     worktree_directory = create_review_worktree_directory("review-changes-")
-    description_pane_identifier = None
+    review_panes = current_review_panes()
+    description_pane = None
+    description_file = None
     forge_review_config_file = None
     try:
         prepare_review_worktree(review_target, worktree_directory)
-        move_review_into_its_own_tab(review_target)
         if review_target.change_request:
             description_file = review_directory / "description.md"
             description_file.write_text(
                 format_change_request(review_target.change_request)
             )
-            description_pane_identifier = open_description_pane(description_file)
             forge_review_config_file = review_directory / "forge-review.yml"
             forge_review_config_file.write_text(
                 forge_review_lazygit_config(review_target.change_request)
+            )
+        if review_panes:
+            description_pane = review_panes.open_review_tab(
+                f"review {review_target.selector}", description_file
             )
         subprocess.run(
             lazygit_arguments(forge_review_config_file), cwd=worktree_directory
@@ -93,5 +97,5 @@ def review_in_lazygit(review_target: ReviewTarget) -> None:
         run_command(["git", "worktree", "remove", "--force", str(worktree_directory)])
         shutil.rmtree(worktree_directory, ignore_errors=True)
         shutil.rmtree(review_directory, ignore_errors=True)
-        if description_pane_identifier:
-            run_command(["herdr", "pane", "close", description_pane_identifier])
+        if review_panes and description_pane:
+            review_panes.close(description_pane)
