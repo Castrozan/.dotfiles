@@ -20,10 +20,10 @@ pkgs.stdenv.mkDerivation (finalAttributes: {
     pkgs.fontconfig
     pkgs.freetype
     pkgs.harfbuzz
+    pkgs.libxcb
     pkgs.libxkbcommon
     pkgs.stdenv.cc.cc.lib
     pkgs.wayland
-    pkgs.xorg.libxcb
   ];
 
   appendRunpaths = [
