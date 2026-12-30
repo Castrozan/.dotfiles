@@ -35,6 +35,6 @@ lib.mkMerge [
     };
   })
   {
-    services.avatar.comparedDecisionsUrl = "http://127.0.0.1:${port}/v1/decisions";
+    services.avatar.localDecisionsUrl = "http://127.0.0.1:${port}/v1/decisions";
   }
 ]
