@@ -5,6 +5,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 INDEPENDENT_THEME_APPLIER_COMMANDS = (
@@ -18,6 +19,9 @@ CURRENT_THEME_PATH = Path.home() / ".config" / "hypr-theme" / "current" / "theme
 NEXT_THEME_PATH = Path.home() / ".config" / "hypr-theme" / "current" / "next-theme"
 USER_THEMES_PATH = Path.home() / ".config" / "hypr-theme" / "user-themes"
 THEME_NAME_FILE = Path.home() / ".config" / "hypr-theme" / "current" / "theme.name"
+BREX_THEME_GENERATION = (
+    Path.home() / ".config" / "omarchy" / "current" / "theme.generation"
+)
 BTOP_CONF = Path.home() / ".config" / "btop" / "btop.conf"
 VSCODE_USER_SETTINGS = Path.home() / ".config" / "Code" / "User" / "settings.json"
 
@@ -67,6 +71,11 @@ def rotate_current_theme_with_next() -> None:
     NEXT_THEME_PATH.rename(CURRENT_THEME_PATH)
 
     force_remove_directory_tree(old_theme_path)
+
+
+def signal_brex_theme_change() -> None:
+    BREX_THEME_GENERATION.parent.mkdir(parents=True, exist_ok=True)
+    BREX_THEME_GENERATION.write_text(f"{time.time_ns()}\n")
 
 
 def set_background_symlink_from_current_theme() -> None:
@@ -166,6 +175,7 @@ def main() -> None:
     rotate_current_theme_with_next()
     THEME_NAME_FILE.write_text(theme_name + "\n")
     touch_shell_watched_theme_files_if_present()
+    signal_brex_theme_change()
     set_background_symlink_from_current_theme()
     apply_theme_to_programs_concurrently()
     subprocess.run(["notify-send", "Theme changed", theme_name, "-t", "2000"])

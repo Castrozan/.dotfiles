@@ -42,6 +42,7 @@ in
     (import ../../terminal/workspace-manager/herdrex/herdrex-home-manager.nix {
       socketPath = import ./herdrex-socket-path.nix;
     })
+    ../../terminal/emulators/brex/brex-home-manager.nix
     ../../terminal/emulators/wezterm/wezterm-home-manager.nix
     ../../terminal/file-manager/yazi/yazi-home-manager.nix
     ../../terminal/terminal-command-packages-home-manager.nix
