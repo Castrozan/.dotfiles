@@ -207,17 +207,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798489594,
-        "narHash": "sha256-eTqsgPGrE2WV56fbQMjqIpkgD0pBymNTBeYaEVqJVsI=",
+        "lastModified": 1798626066,
+        "narHash": "sha256-31cRYg2aDdFtM1wdOZkId6vcKxAVZjmUSrvDrNwjRSw=",
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "0f883ec75c816744bbd7daabe8f598837086df1f",
+        "rev": "3cc99310b739208e63d6e4b38e6e0be368af7a5d",
         "type": "github"
       },
       "original": {
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "0f883ec75c816744bbd7daabe8f598837086df1f",
+        "rev": "3cc99310b739208e63d6e4b38e6e0be368af7a5d",
         "type": "github"
       }
     },
@@ -230,17 +230,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798489594,
-        "narHash": "sha256-eTqsgPGrE2WV56fbQMjqIpkgD0pBymNTBeYaEVqJVsI=",
+        "lastModified": 1798626066,
+        "narHash": "sha256-31cRYg2aDdFtM1wdOZkId6vcKxAVZjmUSrvDrNwjRSw=",
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "0f883ec75c816744bbd7daabe8f598837086df1f",
+        "rev": "3cc99310b739208e63d6e4b38e6e0be368af7a5d",
         "type": "github"
       },
       "original": {
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "0f883ec75c816744bbd7daabe8f598837086df1f",
+        "rev": "3cc99310b739208e63d6e4b38e6e0be368af7a5d",
         "type": "github"
       }
     },
@@ -1350,16 +1350,16 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798582893,
-        "narHash": "sha256-3ZZZA3uilzPEHE/NbplS4jW50JqZU2krJkZLRoQ1i7E=",
+        "lastModified": 1798642187,
+        "narHash": "sha256-dYxhvzsKyauLUzyHWLpIlUcbDTqcSURckBBKzNGHqbE=",
         "ref": "refs/heads/main",
-        "rev": "30c84697f73b6e5fa8b7038d8ff37770b0e6df55",
-        "revCount": 30,
+        "rev": "f0b3af6e7b21fac475bc4d009320363d18d6cdea",
+        "revCount": 31,
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       },
       "original": {
-        "rev": "30c84697f73b6e5fa8b7038d8ff37770b0e6df55",
+        "rev": "f0b3af6e7b21fac475bc4d009320363d18d6cdea",
         "type": "git",
         "url": "ssh://git@github.com/Castrozan/memory-system"
       }
@@ -1905,17 +1905,17 @@
     "sap": {
       "flake": false,
       "locked": {
-        "lastModified": 1798557627,
-        "narHash": "sha256-Wf4obU3DqNPlOnZomaJm/lzl5LekyVtBCH0FEUq5zK4=",
+        "lastModified": 1798642198,
+        "narHash": "sha256-xhjGUFUdBk1z3Xu1Lon20YVYqL6diTiWzLP7Zpo0VoU=",
         "owner": "Castrozan",
         "repo": "sap",
-        "rev": "c73ad40e44e320c0499b1c9b48bf82f7368da418",
+        "rev": "166a7e29350b461acdbf93ffdd2de0e064450b81",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "sap",
-        "rev": "c73ad40e44e320c0499b1c9b48bf82f7368da418",
+        "rev": "166a7e29350b461acdbf93ffdd2de0e064450b81",
         "type": "github"
       }
     },
