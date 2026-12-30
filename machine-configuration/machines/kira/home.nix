@@ -21,6 +21,7 @@ in
     ../../../machine-configuration/development/cloud-services/bitwarden-cli-home-manager.nix
     ../../../machine-configuration/development/model-context-protocol/mcporter-home-manager.nix
     ../../../machine-configuration/development/local-language-models/claude-gemma-home-manager.nix
+    ../../../machine-configuration/development/local-language-models/local-decisions-home-manager.nix
     ../../../machine-configuration/development/kubernetes/kubeconfig-private-home-manager.nix
   ]
   ++ lib.optionals kiraPrivateConfigExists [
