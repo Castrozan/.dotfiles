@@ -20,6 +20,8 @@
     require("brex_client")
     require("hosts")
     require("claude_resume")
+    rex.set("resume.trust.claude.flags.--model", { "drop", values = 1 })
+    rex.set("resume.trust.claude.flags.--effort", { "drop", values = 1 })
     require("pi_resume")
   '';
 
