@@ -21,12 +21,15 @@ local function active_window_position(view)
 	end
 end
 
-local function ask_for_label(title, current)
-	local label, why, detail = rex.ui.input({ title = title, value = current })
-	if label == nil and why ~= "cancelled" then
-		error(detail or why, 0)
-	end
-	return label
+local function shell_quoted(text)
+	return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
+local function ask_for_label(question, current, rename_command)
+	return rex.invoke("open_command_pane", {
+		command = "read -rei " .. shell_quoted(current or "") .. " -p " .. shell_quoted(question .. ": ")
+			.. ' label && exec rex ' .. rename_command .. ' "$label"',
+	})
 end
 
 rex.action({
@@ -35,14 +38,11 @@ rex.action({
 	category = "Tab",
 	run = function(ctx)
 		local _, window = active_window_position(current_view(ctx))
-		local label = window and ask_for_label("Tab name", window.label)
-		if label then
-			must(rex.call("session.set_window_label", {
-				session_id = ctx.session_id,
-				window_id = window.window_id,
-				label = label,
-			}))
-		end
+		return ask_for_label(
+			"Tab name",
+			window.label,
+			"window rename -s " .. shell_quoted(ctx.session_id) .. " " .. shell_quoted(window.window_id)
+		)
 	end,
 })
 
@@ -51,10 +51,11 @@ rex.action({
 	title = "Rename Session",
 	category = "Session",
 	run = function(ctx)
-		local label = ask_for_label("Session name", current_view(ctx).label)
-		if label then
-			must(rex.call("session.set_label", { session_id = ctx.session_id, label = label }))
-		end
+		return ask_for_label(
+			"Session name",
+			current_view(ctx).label,
+			"session rename " .. shell_quoted(ctx.session_id)
+		)
 	end,
 })
 
@@ -63,14 +64,7 @@ rex.action({
 	title = "Rename Pane",
 	category = "Pane",
 	run = function(ctx)
-		local label = ctx.block_id and ask_for_label("Pane name")
-		if label then
-			must(rex.call("session.set_block_label", {
-				session_id = ctx.session_id,
-				block_id = ctx.block_id,
-				label = label,
-			}))
-		end
+		return ask_for_label("Pane name", "", "block rename " .. shell_quoted(ctx.block_id))
 	end,
 })
 
@@ -171,24 +165,22 @@ rex.action({
 	title = "Close Session",
 	category = "Session",
 	run = function(ctx)
-		local listing = must(rex.call("session.list"))
-		local remaining
-		for _, session in ipairs(listing.sessions) do
-			if session.session_id ~= ctx.session_id then
-				remaining = remaining or session.session_id
-			end
-		end
-		local answer = rex.ui.pick({
-			title = "Close session " .. (current_view(ctx).label or "") .. " and everything in it?",
-			items = { { id = "keep", title = "Keep it" }, { id = "close", title = "Close it" } },
+		local question = "Close session " .. (current_view(ctx).label or "") .. " and everything in it? [y/N] "
+		return rex.invoke("open_command_pane", {
+			command = "read -rn1 -p " .. shell_quoted(question)
+				.. ' answer; [ "$answer" = y ] && exec rex session kill ' .. shell_quoted(ctx.session_id),
 		})
-		if answer ~= "close" then
-			return
-		end
-		if remaining then
-			rex.client.perform({ action = "session.select", args = { session_id = remaining } })
-		end
-		must(rex.call("session.destroy", { session_id = ctx.session_id }))
+	end,
+})
+
+rex.action({
+	name = "open_scrollback",
+	title = "Open Scrollback",
+	category = "Pane",
+	run = function(ctx)
+		return rex.invoke("open_command_pane", {
+			command = "rex capture -b '" .. ctx.block_id .. "' | nvim -R -c 'normal G' -",
+		})
 	end,
 })
 
@@ -213,9 +205,7 @@ bind_prefixed("shift+/", "client.settings.open")
 for _, key in ipairs({ "g", "s", "ctrl+s", "shift+b" }) do
 	bind_prefixed(key, "client.session.pick")
 end
-bind_prefixed("[", "open_command_pane", {
-	command = 'rex capture -b "$REX_ANCHOR_BLOCK" | nvim -R -c "normal G" -',
-})
+bind_prefixed("[", "open_scrollback")
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
 	bind_prefixed("shift+" .. key, "move_pane", { direction = direction })
 	bind_prefixed("shift+r>" .. key, "pane.resize", { direction = direction })
@@ -223,5 +213,7 @@ end
 for _, direction in ipairs({ "left", "right", "up", "down" }) do
 	bind_prefixed("shift+r>" .. direction, "pane.resize", { direction = direction })
 end
+rex.unbind({ mode = "resize" })
+rex.unbind(prefix .. ">shift+r", "client.mode.enter")
 rex.unbind("ctrl+shift+c", "pane.copy")
 rex.unbind("ctrl+shift+v", "pane.paste")
