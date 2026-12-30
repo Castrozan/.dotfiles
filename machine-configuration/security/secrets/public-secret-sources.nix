@@ -15,6 +15,7 @@ in
   (secret "api-keys/klipy-api-key" ../../../secrets/api-keys/klipy-api-key.age)
   (secret "api-keys/nvidia-api-key" ../../../secrets/api-keys/nvidia-api-key.age)
   (secret "api-keys/opencode-api-key" ../../../secrets/api-keys/opencode-api-key.age)
+  (secret "api-keys/opencode-second-account-api-key" ../../../secrets/api-keys/opencode-second-account-api-key.age)
   (secret "api-keys/openai-api-key" ../../../secrets/api-keys/openai-api-key.age)
   (secret "api-keys/todoist-api-token" ../../../secrets/api-keys/todoist-api-token.age)
   (secret "credentials/torbox-api-key" ../../../secrets/credentials/media/torbox-api-key.age)
