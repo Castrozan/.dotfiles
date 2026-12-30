@@ -41,3 +41,22 @@ original-for = *[! -~]*
 rejection = bgrep: unrecognized
 rejection = bgrep: error parsing
 rejection = bgrep: regex:
+
+[ffmpeg]
+program = smear
+
+[ffprobe]
+program = smear-probe
+original-for = -show_[!e]*
+original-for = -count_*
+original-for = json*
+original-for = xml*
+original-for = *stream
+original-for = *stream:*
+original-for = *format
+original-for = *format:*
+original-for = *_tags*
+original-for = *side_data*
+original-for = *disposition*
+original-for = *packet*
+original-for = *frame=*
