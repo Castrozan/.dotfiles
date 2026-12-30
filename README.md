@@ -21,7 +21,7 @@ Fresh desktop captures and animated architecture, with English narration and an 
 
 ## The desktop
 
-**NixOS / Hyprland** centers on WezTerm and [Herdr](https://github.com/herdrdev/herdr), while **macOS / Hammerspoon** uses Rex for terminal workspaces and agent sessions. Neovim and Yazi complete the workflow; shared appearance modules carry the theme across applications.
+**NixOS / Hyprland** and **macOS / Hammerspoon** both use Rex for terminal workspaces and agent sessions, shown on NixOS by [brex](https://github.com/vieitesss/brex). Neovim and Yazi complete the workflow; shared appearance modules carry the theme across applications.
 
 <p>
   <a href="repository/showcase/linux.png"><img src="repository/showcase/linux.png" alt="NixOS capture: Hyprland sidebar, WezTerm, Herdr, Neovim and Yazi browsing the flake's host declarations" width="49%" /></a>
