@@ -29,8 +29,13 @@ end
 
 local function ask_for_label(question, current, rename_command)
 	return rex.invoke("open_command_pane", {
-		command = "read -rei " .. shell_quoted(current or "") .. " -p " .. shell_quoted(question .. ": ")
-			.. ' label && exec rex ' .. rename_command .. ' "$label"',
+		command = "read -rei "
+			.. shell_quoted(current or "")
+			.. " -p "
+			.. shell_quoted(question .. ": ")
+			.. " label && exec rex "
+			.. rename_command
+			.. ' "$label"',
 	})
 end
 
@@ -53,11 +58,7 @@ rex.action({
 	title = "Rename Session",
 	category = "Session",
 	run = function(ctx)
-		return ask_for_label(
-			"Session name",
-			current_view(ctx).label,
-			"session rename " .. shell_quoted(ctx.session_id)
-		)
+		return ask_for_label("Session name", current_view(ctx).label, "session rename " .. shell_quoted(ctx.session_id))
 	end,
 })
 
@@ -169,8 +170,10 @@ rex.action({
 	run = function(ctx)
 		local question = "Close session " .. (current_view(ctx).label or "") .. " and everything in it? [y/N] "
 		return rex.invoke("open_command_pane", {
-			command = "read -rn1 -p " .. shell_quoted(question)
-				.. ' answer; [ "$answer" = y ] && exec rex session kill ' .. shell_quoted(ctx.session_id),
+			command = "read -rn1 -p "
+				.. shell_quoted(question)
+				.. ' answer; [ "$answer" = y ] && exec rex session kill '
+				.. shell_quoted(ctx.session_id),
 		})
 	end,
 })
