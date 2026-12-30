@@ -33,7 +33,6 @@ in
       voiceActivity = "blood";
     };
     voice.listenOnlyTo = [ "Lucas" ];
-    voice.agentLanguage = "english";
     focusProvider = if pkgs.stdenv.hostPlatform.isDarwin then "rex" else "herdr";
     focusPackage =
       if pkgs.stdenv.hostPlatform.isDarwin then
