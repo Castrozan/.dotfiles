@@ -126,7 +126,9 @@ def main():
     parser.add_argument("pane_id")
     arguments = parser.parse_args()
     mirror = Mirror(
-        AgentMultiplexers(arguments.herdr, arguments.rex), arguments.pane_id, arguments.status_file
+        AgentMultiplexers(arguments.herdr, arguments.rex),
+        arguments.pane_id,
+        arguments.status_file,
     )
     saved = termios.tcgetattr(sys.stdin.fileno()) if sys.stdin.isatty() else None
     try:
