@@ -34,6 +34,9 @@ blood.buildBloodPackage {
   postPatch = lib.concatMapStrings leaveToFfmpeg jobsLeftToFfmpeg + ''
     substituteInPlace probe/main.blood --replace-fail \
       'if s.wish != .Ours { if find_other(s)' 'if s.wish == .Theirs { if find_other(s)'
+    substituteInPlace probe/main.blood --replace-fail \
+      'let a = Ask.read(words)?' 'let a = Ask.read(words)?
+    if a.info { fail hand("its description of a file names its own version") }'
   '';
   postInstall = ''
     ln -s smear $out/bin/smear-probe
