@@ -7,6 +7,7 @@ AGENT_LISTING_SCRIPT = """
 local terminal = "com.superlogical.terminal"
 local agents = {}
 for _, session in ipairs((rex.call("session.list") or {}).sessions or {}) do
+  rex.call("session.attach", { session_id = session.session_id })
   local listing = rex.call("session.list_blocks", { session_id = session.session_id })
   for _, block in ipairs(listing and listing.blocks or {}) do
     if block.creator_name == terminal then
