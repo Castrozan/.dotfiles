@@ -117,17 +117,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798643700,
-        "narHash": "sha256-QG13BVcf1ZHjdFKmsc++wjR6GEUNF0uVgDp2G0B4SUY=",
+        "lastModified": 1798645884,
+        "narHash": "sha256-3IaaUavtLgG77r3Y+uhHred1k77TpDDOswgWM5Q/LiM=",
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "0b047dfbf811d466855fa9ceb0fed7c308beaa39",
+        "rev": "ce2dc59abc31019d128809878c36d2b858b42cce",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "avatar",
-        "rev": "0b047dfbf811d466855fa9ceb0fed7c308beaa39",
+        "rev": "ce2dc59abc31019d128809878c36d2b858b42cce",
         "type": "github"
       }
     },
