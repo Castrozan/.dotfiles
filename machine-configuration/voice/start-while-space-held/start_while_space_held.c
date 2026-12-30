@@ -28,10 +28,15 @@ static bool is_down(CGKeyCode key) {
   return CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, key);
 }
 
+static bool is_down_on_the_keyboard(CGKeyCode key) {
+  return is_down(key) &&
+         CGEventSourceKeyState(kCGEventSourceStateHIDSystemState, key);
+}
+
 static bool only_space_is_down(void) {
   for (CGKeyCode key = 0; key < KEY_COUNT; key++) {
     bool is_modifier = key >= FIRST_MODIFIER_KEY && key <= LAST_MODIFIER_KEY;
-    if (key != SPACE_KEY && !is_modifier && is_down(key))
+    if (key != SPACE_KEY && !is_modifier && is_down_on_the_keyboard(key))
       return false;
   }
   return is_down(SPACE_KEY);
