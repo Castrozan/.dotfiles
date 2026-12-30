@@ -1,0 +1,1 @@
+{"does":"Holding Space in a Claude Code prompt starts Hex instead of typing spaces, even when macOS still counts another key, such as the launcher's F20, as held after it was let go.","paths":["machine-configuration/voice/start-while-space-held","agent-harness/harnesses/claude-code/plugins/mods/hex-dictation"]}
