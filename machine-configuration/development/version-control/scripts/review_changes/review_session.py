@@ -1,5 +1,4 @@
 import json
-import os
 import shlex
 import shutil
 import subprocess
@@ -9,10 +8,10 @@ from pathlib import Path
 
 from change_requests import ChangeRequest, format_change_request
 from review_command_runner import run_command, run_git
+from review_panes import current_review_panes
 from review_target import ReviewTarget
 from review_worktree_directory import create_review_worktree_directory
 
-LAZYGIT_SHARE_OF_REVIEW_TAB = "0.65"
 FORGE_REVIEW_KEY = "I"
 
 
@@ -33,61 +32,6 @@ def prepare_review_worktree(
         ["reset", "--quiet", "--soft", review_target.merge_base_commit],
         worktree_directory,
     )
-
-
-def move_review_into_its_own_tab(review_target: ReviewTarget) -> None:
-    review_pane_identifier = os.environ.get("HERDR_PANE_ID")
-    if not review_pane_identifier:
-        return
-    run_command(["herdr", "pane", "zoom", review_pane_identifier, "--off"])
-    run_command(
-        [
-            "herdr",
-            "pane",
-            "move",
-            review_pane_identifier,
-            "--new-tab",
-            "--label",
-            f"review {review_target.selector}",
-            "--focus",
-        ]
-    )
-
-
-def open_description_pane(description_file: Path) -> str | None:
-    review_pane_identifier = os.environ.get("HERDR_PANE_ID")
-    if not review_pane_identifier:
-        return None
-    split_result = run_command(
-        [
-            "herdr",
-            "pane",
-            "split",
-            review_pane_identifier,
-            "--direction",
-            "right",
-            "--ratio",
-            LAZYGIT_SHARE_OF_REVIEW_TAB,
-            "--no-focus",
-            "--cwd",
-            str(description_file.parent),
-        ]
-    )
-    if split_result.returncode != 0:
-        return None
-    description_pane_identifier = json.loads(split_result.stdout)["result"]["pane"][
-        "pane_id"
-    ]
-    run_command(
-        [
-            "herdr",
-            "pane",
-            "run",
-            description_pane_identifier,
-            f"less {description_file.name}",
-        ]
-    )
-    return description_pane_identifier
 
 
 def forge_review_lazygit_config(change_request: ChangeRequest) -> str:
