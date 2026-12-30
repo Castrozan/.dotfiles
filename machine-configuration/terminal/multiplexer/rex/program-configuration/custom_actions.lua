@@ -53,7 +53,7 @@ rex.action({
 				flavor = terminal .. ".shell",
 				options = {
 					shell = login_shell,
-					command = { login_shell, "-c", args.command },
+					command = { login_shell, command_pane_shell_flag or "-c", args.command },
 					cwd = origin_process and origin_process.cwd or nil,
 				},
 			}),

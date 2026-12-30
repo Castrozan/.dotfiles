@@ -2,6 +2,8 @@ local terminal = "com.superlogical.terminal"
 local login_shell = "/run/current-system/sw/bin/bash"
 local prefix = "ctrl+b"
 
+command_pane_shell_flag = "-ic"
+
 local function must(result, why, detail)
 	if result == nil then
 		error(detail or why or "Rex did not answer", 0)
@@ -179,7 +181,7 @@ rex.action({
 	category = "Pane",
 	run = function(ctx)
 		return rex.invoke("open_command_pane", {
-			command = "rex capture -b '" .. ctx.block_id .. "' | nvim -R -c 'normal G' -",
+			command = "rex capture -b '" .. ctx.block_id .. "' | nvim -R -c 'set clipboard=unnamedplus | normal G' -",
 		})
 	end,
 })
