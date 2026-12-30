@@ -51,6 +51,7 @@ in
 
   systemd.user.services.hex.Service.Environment = [
     "GGML_VK_ALLOW_SYSMEM_FALLBACK=1"
+    "GGML_VK_VISIBLE_DEVICES=0"
   ];
 
   xdg.configFile."hypr-host/input.conf".text = lib.mkAfter ''
