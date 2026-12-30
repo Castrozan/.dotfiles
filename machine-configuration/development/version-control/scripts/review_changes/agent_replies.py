@@ -135,7 +135,7 @@ def rex_claude_reply_texts(block_identifier: str) -> list[str]:
 def active_agent_reply_texts() -> list[str]:
     if block_identifier := os.environ.get("REX_ORIGIN_BLOCK"):
         return rex_claude_reply_texts(block_identifier) or command_output_lines(
-            ["rex", "capture", "-b", block_identifier]
+            ["rex", "capture", "--unwrap", "-b", block_identifier]
         )
     if pane_identifier := os.environ.get("HERDR_ACTIVE_PANE_ID"):
         return herdr_agent_reply_texts(pane_identifier)
