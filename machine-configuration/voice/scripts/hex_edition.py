@@ -59,6 +59,23 @@ def ask_blood(command):
         return connection.makefile().read().strip()
 
 
+def keep_speech_model_when_macos_reopens_blood():
+    subprocess.run(
+        ["/bin/launchctl", "setenv", "BLOOD_HEX_MODEL", str(BLOOD_SPEECH_MODEL)],
+        check=True,
+    )
+
+
+def blood_uses_chosen_speech_model():
+    wait_until(
+        lambda: "asr=ready" in blood_state(), 30, "Blood Hex did not become ready"
+    )
+    return any(
+        line.startswith("*") and f"({BLOOD_SPEECH_MODEL.name})" in line
+        for line in ask_blood("models").splitlines()
+    )
+
+
 def configure_blood():
     environment = {**os.environ, "BLOOD_HEX_HOME": str(BLOOD_HOME)}
 
@@ -101,6 +118,7 @@ def quit_classic():
 def start_blood():
     if not BLOOD_SPEECH_MODEL.exists():
         raise RuntimeError(f"the speech model is missing: {BLOOD_SPEECH_MODEL}")
+    keep_speech_model_when_macos_reopens_blood()
     quit_blood()
     configure_blood()
     quit_classic()
@@ -201,7 +219,11 @@ def main():
         return
     edition = chosen_edition() if requested == "start" else requested
     if requested == "start" and is_running(EXECUTABLES[edition]):
-        return
+        if edition == "classic":
+            return
+        keep_speech_model_when_macos_reopens_blood()
+        if blood_uses_chosen_speech_model():
+            return
     switch_to(edition)
     print(f"Dictation now runs on {edition} Hex.")
 
