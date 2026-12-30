@@ -21,16 +21,22 @@ let
       entry = "${name}.main";
       doCheck = false;
     };
+
+  smear = pkgs.callPackage ./smear-package.nix {
+    blood = inputs.blood-nix.legacyPackages.${system}.blood_0_0_25;
+  };
 in
 {
   home.packages = [
     standin
+    smear
   ]
   ++ map bloodProgram [
     "bdu"
     "bfd"
     "bgrep"
-  ];
+  ]
+  ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.ffmpeg;
 
   xdg.configFile."standin/config".source = config.lib.file.mkOutOfStoreSymlink (
     pkgs.liveCheckoutPath ./config
