@@ -7,7 +7,7 @@ import time
 import tty
 
 from .frame import screen_frame, status_report, title_report
-from .herdr_client import HerdrClient
+from .agent_multiplexers import AgentMultiplexers
 from .input_keys import InputDecoder
 from .status_file import read_agents
 
@@ -121,11 +121,12 @@ class Mirror:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--herdr", required=True)
+    parser.add_argument("--rex", required=True)
     parser.add_argument("--status-file", required=True)
     parser.add_argument("pane_id")
     arguments = parser.parse_args()
     mirror = Mirror(
-        HerdrClient(arguments.herdr), arguments.pane_id, arguments.status_file
+        AgentMultiplexers(arguments.herdr, arguments.rex), arguments.pane_id, arguments.status_file
     )
     saved = termios.tcgetattr(sys.stdin.fileno()) if sys.stdin.isatty() else None
     try:

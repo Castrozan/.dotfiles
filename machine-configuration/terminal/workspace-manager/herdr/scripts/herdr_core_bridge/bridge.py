@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 
-from .herdr_client import HerdrClient
+from .agent_multiplexers import AgentMultiplexers
 from .status_file import write_agents
 
 CYCLE_SECONDS = 5
@@ -14,7 +14,7 @@ HC_TIMEOUT_SECONDS = 20
 
 
 def mirror_name(agent):
-    identifier = agent["terminal_id"].removeprefix("term_").lower()
+    identifier = agent["terminal_id"].removeprefix("term_").rpartition(":")[2].lower()
     return (NAME_PREFIX + identifier)[:NAME_LIMIT]
 
 
@@ -71,6 +71,8 @@ def start_command(arguments, agent):
         "herdr_core_bridge.mirror",
         "--herdr",
         arguments.herdr,
+        "--rex",
+        arguments.rex,
         "--status-file",
         arguments.status_file,
         agent["pane_id"],
@@ -106,12 +108,13 @@ def reconcile(arguments, agents, mirrors):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--herdr", required=True)
+    parser.add_argument("--rex", required=True)
     parser.add_argument("--hc", required=True)
     parser.add_argument("--python", required=True)
     parser.add_argument("--package-root", required=True)
     parser.add_argument("--status-file", required=True)
     arguments = parser.parse_args()
-    client = HerdrClient(arguments.herdr)
+    client = AgentMultiplexers(arguments.herdr, arguments.rex)
     while True:
         agents = client.list_agents()
         if agents is not None:

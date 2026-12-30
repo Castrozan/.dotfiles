@@ -35,6 +35,7 @@ let
       export PYTHONPATH=${bridgeSources}
       exec ${pkgs.python3}/bin/python3 -m herdr_core_bridge.bridge \
         --herdr ${herdrClientTools.package}/bin/herdr \
+        --rex /etc/profiles/per-user/${config.home.username}/bin/rex \
         --hc ${herdrCore}/bin/hc \
         --python ${pkgs.python3}/bin/python3 \
         --package-root ${bridgeSources} \
