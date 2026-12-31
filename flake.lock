@@ -378,7 +378,7 @@
         "memory-system": "memory-system",
         "nix-darwin": "nix-darwin",
         "nixgl": "nixgl",
-        "nixpkgs": "nixpkgs_9",
+        "nixpkgs": "nixpkgs_8",
         "nixpkgs-latest": "nixpkgs-latest",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "private-config": "private-config",
@@ -950,7 +950,7 @@
         "hyprutils": "hyprutils",
         "hyprwayland-scanner": "hyprwayland-scanner",
         "hyprwire": "hyprwire",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_4",
         "pre-commit-hooks": "pre-commit-hooks",
         "systems": "systems_4",
         "xdph": "xdph"
@@ -1324,9 +1324,9 @@
       "inputs": {
         "blood-nix": "blood-nix_2",
         "memex": "memex",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_6",
         "qmd": "qmd",
-        "rust-overlay": "rust-overlay_3"
+        "rust-overlay": "rust-overlay_2"
       },
       "locked": {
         "lastModified": 1798642187,
@@ -1592,7 +1592,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1778443072,
         "narHash": "sha256-zi7/fsqM/kFdNuED//4WOCUtezGtKKqRNORjMvfwjnA=",
@@ -1608,7 +1608,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_6": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1754340878,
         "narHash": "sha256-lgmUyVQL9tSnvvIvBp7x1euhkkCho7n3TMzgjdvgPoU=",
@@ -1624,7 +1624,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_7": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
@@ -1640,7 +1640,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_8": {
+    "nixpkgs_7": {
       "locked": {
         "lastModified": 1769188852,
         "narHash": "sha256-aBAGyMum27K7cP5OR7BMioJOF3icquJMZDDgk6ZEg1A=",
@@ -1656,7 +1656,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_9": {
+    "nixpkgs_8": {
       "locked": {
         "lastModified": 1792898606,
         "narHash": "sha256-Mg3rRjsbMqhSMxop5PYMXos8SwAjejrxSgVThTvP9eg=",
@@ -1742,7 +1742,7 @@
     "qmd": {
       "inputs": {
         "flake-utils": "flake-utils_3",
-        "nixpkgs": "nixpkgs_8"
+        "nixpkgs": "nixpkgs_7"
       },
       "locked": {
         "lastModified": 1794973026,
@@ -1821,7 +1821,7 @@
         "type": "github"
       }
     },
-    "rust-overlay_3": {
+    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "dependencies",
@@ -1868,17 +1868,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798489163,
-        "narHash": "sha256-gSEGDLfyg4ZrxSSt7QIF1cB3E6H4RUEjtjEEDfVD0Y4=",
+        "lastModified": 1798684060,
+        "narHash": "sha256-TGt4Tf03gVKaFrsW7p4GZ8B8kRNaANCF+68CeOfWE7o=",
         "owner": "Castrozan",
         "repo": "standin",
-        "rev": "8d6f2add1d6918aea7db6a5dcff0d39fb566fc20",
+        "rev": "66188d9d254225fd50e20ff0faae64008e3fcd28",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "standin",
-        "rev": "8d6f2add1d6918aea7db6a5dcff0d39fb566fc20",
+        "rev": "66188d9d254225fd50e20ff0faae64008e3fcd28",
         "type": "github"
       }
     },
@@ -2141,7 +2141,7 @@
     },
     "treefmt-nix_2": {
       "inputs": {
-        "nixpkgs": "nixpkgs_6"
+        "nixpkgs": "nixpkgs_5"
       },
       "locked": {
         "lastModified": 1758728421,

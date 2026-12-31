@@ -70,7 +70,7 @@
     blood-nix.url = "github:grisetio/blood-nix/3cc99310b739208e63d6e4b38e6e0be368af7a5d";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
-    standin.url = "github:Castrozan/standin/8d6f2add1d6918aea7db6a5dcff0d39fb566fc20";
+    standin.url = "github:Castrozan/standin/66188d9d254225fd50e20ff0faae64008e3fcd28";
     standin.inputs.nixpkgs.follows = "nixpkgs";
 
     sap = {

@@ -35,6 +35,7 @@ in
     "bdu"
     "bfd"
     "bgrep"
+    "bjq"
   ]
   ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.ffmpeg;
 
