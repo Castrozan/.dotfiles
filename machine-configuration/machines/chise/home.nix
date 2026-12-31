@@ -56,7 +56,6 @@ in
     ../../development/development-environments/devenv-home-manager.nix
     ../../development/version-control/lazygit-home-manager.nix
     ../../development/version-control/glab-home-manager.nix
-    ../../development/model-context-protocol/mcporter-home-manager.nix
 
     ../../media/media-command-packages-home-manager.nix
     ../../media/media-generation/media-generation-home-manager.nix
