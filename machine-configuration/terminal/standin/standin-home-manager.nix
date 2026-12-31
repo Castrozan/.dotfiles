@@ -46,6 +46,10 @@ in
     pkgs.liveCheckoutPath ./config
   );
 
+  programs.bash.bashrcExtra = ''
+    [[ ":$PATH:" != *":$HOME/.local/share/standin/bin:"* ]] && export PATH="$HOME/.local/share/standin/bin:$PATH"
+  '';
+
   home.activation.linkReplacedCommands = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     run ${standin}/bin/standin link || echo "standin could not link its commands, so the originals run" >&2
   '';
