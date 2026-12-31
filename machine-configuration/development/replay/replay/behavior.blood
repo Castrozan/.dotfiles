@@ -18,6 +18,13 @@ pub struct Entry {
     pub accepted: bool
 }
 
+@derive(std.Json)
+priv struct SharedReading {
+    commits: str
+    base_texts: Map<str, str>
+    shared_texts: Map<str, str>
+}
+
 pub struct Record {
     pub entries: Vec<Entry>
     pub damaged: Vec<str>
