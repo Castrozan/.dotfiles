@@ -84,3 +84,8 @@ rejection = bgrep: regex:
 
 [sed]
 program = gsed
+original-for = -i
+original-for = -[EnruI]*i
+original-for = -I*
+original-for = *[[]:[<>]:*
+single-run = yes
