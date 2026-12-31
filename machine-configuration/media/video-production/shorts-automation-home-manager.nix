@@ -11,24 +11,89 @@ let
   videoDownload = import ../video-download/video-download-package.nix { inherit pkgs latest; };
   directory = pkgs.liveCheckoutPath ../../../tools/shorts-automation;
   speech = inputs.agent-api.packages.${pkgs.stdenv.hostPlatform.system}.media-speech;
-  configuration = pkgs.writeText "shorts-production-config.json" (
-    builtins.toJSON {
-      channel_id = "UC6Vso0wnLrqyf60Nn-rrpfw";
-      channel_handle = "@realslimshady1375";
-      timezone = "America/Sao_Paulo";
-      hours = [
-        9
-        15
-        21
-      ];
+  channel =
+    settings:
+    pkgs.writeText "shorts-production-config.json" (
+      builtins.toJSON (
+        {
+          timezone = "America/Sao_Paulo";
+          publisher = "youtube-studio";
+          browser_profile = "shorts";
+          browser_profile_id = "prof_474a744f";
+          paid_image_generation = false;
+          provider_overage = false;
+        }
+        // settings
+      )
+    );
+  explainerStage = goal: {
+    goal = "${directory}/${goal}";
+    model = "claude-opus-5-6";
+    effort = "high";
+    needs = [ ];
+  };
+  configuration = channel {
+    channel_id = "UC6Vso0wnLrqyf60Nn-rrpfw";
+    channel_handle = "@realslimshady1375";
+    hours = [
+      9
+      15
+      21
+    ];
+    factual = true;
+    minimum_seconds = 20;
+    fps = 30;
+    stages = [ (explainerStage "goal.txt") ];
+    recovery_stages = [ (explainerStage "recovery-goal.txt") ];
+  };
+  deadpanStages = [
+    {
+      goal = "${directory}/channels/goals/idea.txt";
       model = "claude-opus-5-6";
-      publisher = "youtube-studio";
-      browser_profile = "shorts";
-      browser_profile_id = "prof_474a744f";
-      paid_image_generation = false;
-      provider_overage = false;
+      effort = "medium";
+      needs = [ ];
     }
+    {
+      goal = "${directory}/channels/goals/build.txt";
+      model = "claude-sonnet-5-6";
+      effort = "medium";
+      needs = [ "script.json" ];
+    }
+    {
+      goal = "${directory}/channels/goals/publish.txt";
+      model = "claude-sonnet-5-6";
+      effort = "medium";
+      needs = [ "verification.json" ];
+    }
+  ];
+  deadpanConfiguration = channel {
+    channel_id = "UCLiKtOUCPXvhhV1CdFGcv0w";
+    channel_handle = "@DeadpanHousehold";
+    hours = [ 12 ];
+    factual = false;
+    minimum_seconds = 12;
+    fps = 60;
+    stages = deadpanStages;
+    recovery_stages = deadpanStages;
+  };
+  polyHaven =
+    path: hash:
+    pkgs.fetchurl {
+      url = "https://dl.polyhaven.org/file/ph-assets/${path}";
+      inherit hash;
+    };
+  deadpanAssets = pkgs.linkFarm "shorts-deadpan-assets" (
+    import ./shorts-deadpan-assets.nix polyHaven
   );
+  narrate = pkgs.writeShellScriptBin "shorts-narrate" ''
+    export LD_LIBRARY_PATH=${
+      lib.makeLibraryPath [
+        pkgs.stdenv.cc.cc.lib
+        pkgs.zlib
+      ]
+    }:/run/opengl-driver/lib
+    exec "$HOME/.local/share/caramel-2/.venv/bin/python" ${directory}/channels/voice/narrate.py "$@"
+  '';
   opencli =
     import ../../../agent-harness/agent-instructions/skills/workstation/browser/install/opencli-jobs.nix
       {
@@ -64,33 +129,48 @@ let
     export LIBRARY_PATH=${graphicsLibraries}
     export LD_LIBRARY_PATH=${graphicsLibraries}:/run/opengl-driver/lib
   '';
-  production = pkgs.writeShellScriptBin "shorts-production" ''
-    ${nativeBuildEnvironment}
-    export PATH=${
-      lib.makeBinPath (
-        [
-          browser
-          speech
-          pkgs.ffmpeg
-          videoDownload
-          pkgs.git
-          pkgs.bash
-        ]
-        ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.systemd ]
-      )
-    }:"${config.home.profileDirectory}/bin:$PATH"
-    export SHORTS_CLAUDE=${config.claude.unwrappedPackage}/bin/claude
-    export SHORTS_OPENCLI=${opencli.command}/bin/opencli
-    export SHORTS_GOAL_PROMPT=${directory}/goal.txt
-    export SHORTS_CONFIGURATION=${configuration}
-    export SHORTS_RUNBOOK=${directory}/RUNBOOK.md
-    export SHORTS_RECOVERY_GOAL=${directory}/recovery-goal.txt
-    exec ${pkgs.python312}/bin/python3 ${directory}/scripts/shorts_production.py "$@"
+  production = productionCommand "shorts-production" configuration "";
+  deadpanProduction = productionCommand "shorts-deadpan" deadpanConfiguration ''
+    export SHORTS_STATE_DIRECTORY="$HOME/clawde/shorts-deadpan"
+    export SHORTS_CHANNEL=${directory}/channels/deadpan
+    export SHORTS_ASSETS=${deadpanAssets}
+    export SHORTS_REFERENCE_BANK="$HOME/clawde/shorts-deadpan/reference-bank"
   '';
+  productionCommand =
+    name: configuration: environment:
+    pkgs.writeShellScriptBin name ''
+      ${nativeBuildEnvironment}
+      export PATH=${
+        lib.makeBinPath (
+          [
+            browser
+            speech
+            narrate
+            pkgs.ffmpeg
+            videoDownload
+            pkgs.git
+            pkgs.bash
+          ]
+          ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.systemd ]
+        )
+      }:"${config.home.profileDirectory}/bin:$PATH"
+      export SHORTS_CLAUDE=${config.claude.unwrappedPackage}/bin/claude
+      export SHORTS_OPENCLI=${opencli.command}/bin/opencli
+      export SHORTS_GOAL_PROMPT=${directory}/goal.txt
+      export SHORTS_CONFIGURATION=${configuration}
+      export SHORTS_RUNBOOK=${directory}/RUNBOOK.md
+      export SHORTS_PUBLISHING=${directory}/PUBLISHING.md
+      export SHORTS_LOCK="$HOME/clawde/shorts/production.lock"
+      ${environment}
+      export SHORTS_RECOVERY_GOAL=${directory}/recovery-goal.txt
+      exec ${pkgs.python312}/bin/python3 ${directory}/scripts/shorts_production.py "$@"
+    '';
 in
 {
   home.packages = [
     production
+    deadpanProduction
+    narrate
     browser
   ];
   home.activation.importOpencliShortsProfile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -103,7 +183,10 @@ in
       shorts-browser = {
         Unit = {
           Description = "On-demand headless browser for the authorized Shorts profile";
-          PartOf = [ "shorts-production.service" ];
+          PartOf = [
+            "shorts-production.service"
+            "shorts-deadpan.service"
+          ];
           StopWhenUnneeded = true;
         };
         Service = {
@@ -126,6 +209,25 @@ in
         Service = {
           Type = "oneshot";
           ExecStart = "${production}/bin/shorts-production run";
+          TimeoutStartSec = "125min";
+          KillMode = "control-group";
+          Nice = 10;
+          WorkingDirectory = config.home.homeDirectory;
+          Environment = [ "TZ=America/Sao_Paulo" ];
+        };
+      };
+      shorts-deadpan = {
+        Unit = {
+          Description = "Write, film and publish one Deadpan Household Short";
+          Requires = [ "shorts-browser.service" ];
+          After = [
+            "shorts-browser.service"
+            "shorts-production.service"
+          ];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${deadpanProduction}/bin/shorts-deadpan run";
           TimeoutStartSec = "125min";
           KillMode = "control-group";
           Nice = 10;

@@ -13,7 +13,22 @@ in
 {
   systemd.services.shorts-publication-email = {
     description = "Email verified Shorts links with durable delivery deduplication";
-    environment.SHORTS_STATE_DIRECTORY = "${config.users.users.${username}.home}/clawde/shorts";
+    environment.SHORTS_CHANNELS = builtins.toJSON [
+      {
+        channel_id = "UC6Vso0wnLrqyf60Nn-rrpfw";
+        state_directory = "${config.users.users.${username}.home}/clawde/shorts";
+        hours = [
+          9
+          15
+          21
+        ];
+      }
+      {
+        channel_id = "UCLiKtOUCPXvhhV1CdFGcv0w";
+        state_directory = "${config.users.users.${username}.home}/clawde/shorts-deadpan";
+        hours = [ 12 ];
+      }
+    ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     serviceConfig = {
