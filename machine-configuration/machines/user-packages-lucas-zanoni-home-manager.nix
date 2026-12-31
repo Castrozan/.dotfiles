@@ -5,6 +5,8 @@
   ...
 }:
 {
+  imports = [ ../development/development-environments/uv/uv-home-manager.nix ];
+
   home.packages =
     with pkgs;
     [
