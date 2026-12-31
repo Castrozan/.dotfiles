@@ -81,3 +81,6 @@ original-for = *[! -~]*
 rejection = bgrep: unrecognized
 rejection = bgrep: error parsing
 rejection = bgrep: regex:
+
+[sed]
+program = gsed
