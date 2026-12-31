@@ -80,7 +80,7 @@
           <text y="152">AGENTS</text>
         </g>
         <text y="32" fill="#14d19e">NixOS + macOS</text>
-        <text y="108" fill="#e5b40e">Herdr / Neovim / Yazi</text>
+        <text y="108" fill="#e5b40e">Rex / Neovim / Yazi</text>
         <text y="184" fill="#707fec">Shared instructions. Native tools.</text>
         <path
           d="M370 25H555M470 25V105M470 105H555M470 105V180M470 180H555"
