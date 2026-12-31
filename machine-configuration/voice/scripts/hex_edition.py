@@ -10,8 +10,6 @@ import time
 from pathlib import Path
 
 VOICE_DIRECTORY = Path(__file__).resolve().parent.parent
-CLASSIC_APP = "/Applications/Hex.app"
-CLASSIC_HEX = f"{CLASSIC_APP}/Contents/MacOS/hex"
 BLOOD_APP = "/Applications/Blood Hex.app"
 BLOOD_HEX = f"{BLOOD_APP}/Contents/MacOS/blood-hex"
 BLOOD_HOME = Path.home() / ".blood-hex"
@@ -22,8 +20,6 @@ BLOOD_SPEECH_MODEL = (
     Path.home()
     / "Library/Application Support/hex/models/cohere-transcribe-2.0-Q8_0.gguf"
 )
-CHOSEN_EDITION = Path.home() / ".local/state/hex-edition"
-EXECUTABLES = {"blood": BLOOD_HEX, "classic": CLASSIC_HEX}
 
 
 def wait_until(condition, seconds, failure):
@@ -88,7 +84,6 @@ def configure_blood():
         )
 
     BLOOD_HOME.mkdir(mode=0o700, exist_ok=True)
-    blood("--import-hex")
     vocabulary = json.loads((VOICE_DIRECTORY / "hex-vocabulary.json").read_text())
     with tempfile.NamedTemporaryFile("w", suffix=".csv", newline="") as table:
         rows = csv.writer(table)
@@ -108,20 +103,12 @@ def quit_blood():
         wait_until(lambda: not is_running(BLOOD_HEX), 10, "Blood Hex did not quit")
 
 
-def quit_classic():
-    if is_running(CLASSIC_HEX):
-        subprocess.run([CLASSIC_HEX, "launch-at-login", "off"], check=True)
-        subprocess.run([CLASSIC_HEX, "quit"], check=True)
-        wait_until(lambda: not is_running(CLASSIC_HEX), 10, "Hex 3.9.1 did not quit")
-
-
 def start_blood():
     if not BLOOD_SPEECH_MODEL.exists():
         raise RuntimeError(f"the speech model is missing: {BLOOD_SPEECH_MODEL}")
     keep_speech_model_when_macos_reopens_blood()
     quit_blood()
     configure_blood()
-    quit_classic()
     subprocess.run(
         [
             "/usr/bin/open",
@@ -149,45 +136,15 @@ def start_blood():
     )
 
 
-def start_classic():
-    quit_blood()
-    subprocess.run([CLASSIC_HEX, "start"], check=True)
-    subprocess.run([CLASSIC_HEX, "launch-at-login", "on"], check=True)
-
-
-def chosen_edition():
-    if CHOSEN_EDITION.exists():
-        return CHOSEN_EDITION.read_text().strip()
-    return "blood"
-
-
-def choose(edition):
-    CHOSEN_EDITION.parent.mkdir(parents=True, exist_ok=True)
-    CHOSEN_EDITION.write_text(f"{edition}\n")
-
-
-def switch_to(edition):
-    if edition == "classic":
-        start_classic()
-        choose("classic")
-        return
-    try:
-        start_blood()
-    except (RuntimeError, OSError, subprocess.CalledProcessError):
-        start_classic()
-        raise
-    choose("blood")
-
-
 def show_history(query):
-    print("Blood Hex", flush=True)
     subprocess.run(
-        [BLOOD_HEX, "--history", *([query] if query else []), "--db", str(BLOOD_DATABASE)],
-        check=True,
-    )
-    print("\nHex 3.9.1", flush=True)
-    subprocess.run(
-        [CLASSIC_HEX, "history", *(["--search", query] if query else [])],
+        [
+            BLOOD_HEX,
+            "--history",
+            *([query] if query else []),
+            "--db",
+            str(BLOOD_DATABASE),
+        ],
         check=True,
     )
 
@@ -195,37 +152,21 @@ def show_history(query):
 def main():
     parser = argparse.ArgumentParser(
         prog="hex-edition",
-        description="Choose which Hex takes dictation, Blood Hex or classic 3.9.1, and read what both kept.",
+        description="Start Blood Hex or read the dictations it kept.",
     )
     commands = parser.add_subparsers(dest="requested", required=True)
-    for edition in EXECUTABLES:
-        commands.add_parser(edition, help=f"switch to {edition} Hex and remember it")
-    commands.add_parser("start", help="open the remembered edition")
-    commands.add_parser("status", help="show the chosen and the running edition")
-    history = commands.add_parser(
-        "history", help="read the dictations both editions kept, whichever one runs"
-    )
+    commands.add_parser("start", help="open Blood Hex")
+    history = commands.add_parser("history", help="read the dictations Blood Hex kept")
     history.add_argument("query", nargs="?", help="words to search for")
     arguments = parser.parse_args()
-    requested = arguments.requested
-    if requested == "history":
+    if arguments.requested == "history":
         show_history(arguments.query)
         return
-    if requested == "status":
-        running = [
-            name for name, executable in EXECUTABLES.items() if is_running(executable)
-        ]
-        print(f"chosen: {chosen_edition()}, running: {', '.join(running) or 'none'}")
-        return
-    edition = chosen_edition() if requested == "start" else requested
-    if requested == "start" and is_running(EXECUTABLES[edition]):
-        if edition == "classic":
-            return
+    if is_running(BLOOD_HEX):
         keep_speech_model_when_macos_reopens_blood()
         if blood_uses_chosen_speech_model():
             return
-    switch_to(edition)
-    print(f"Dictation now runs on {edition} Hex.")
+    start_blood()
 
 
 if __name__ == "__main__":
