@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   isDarwin,
@@ -13,6 +14,7 @@
   ];
 
   home.sessionVariables = {
+    CHROME_BIN = "${config.home.profileDirectory}/bin/chromium";
     OBSIDIAN_HOME = "$HOME/vault";
     EDITOR = "code";
     TZDIR = "${pkgs.tzdata}/share/zoneinfo";

@@ -1,1 +1,1 @@
-{"does":"On the work Mac, scripts that read CHROME_BIN start the separate chromium instead of the installed Chrome, so a hidden run never takes a page meant for the visible Chrome.","paths":["machine-configuration/machines/kira/home.nix"]}
+{"does":"On the Macs, scripts that read CHROME_BIN start the separate chromium instead of the installed Chrome, so a hidden run never takes a page meant for the visible Chrome.","paths":["machine-configuration/machines/session-variables-lucas-zanoni-home-manager.nix"]}

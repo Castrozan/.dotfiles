@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ lib, ... }:
 let
   privateConfigRoot = ../../../private-configuration;
   kiraPrivateConfigExists = builtins.pathExists (privateConfigRoot + "/machines/kira/clawde-agents");
@@ -32,8 +32,6 @@ in
     "${privateConfigRoot}/machines/kira/halo/halo-home-manager.nix"
   ]
   ++ lib.optional (builtins.pathExists ../../../private-configuration/machines/kira/cloudflare-tunnel-connector.nix) ../../../private-configuration/machines/kira/cloudflare-tunnel-connector.nix;
-
-  home.sessionVariables.CHROME_BIN = "${config.home.profileDirectory}/bin/chromium";
 
   custom = {
     workMode.enable = true;
