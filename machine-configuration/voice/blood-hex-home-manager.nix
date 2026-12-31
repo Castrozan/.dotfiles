@@ -1,15 +1,27 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   hexEdition = pkgs.writeShellScriptBin "hex-edition" ''
     exec ${pkgs.python312}/bin/python3 -I ${pkgs.liveCheckoutPath ./scripts/hex_edition.py} "$@"
   '';
 in
 {
-  home.packages = [ hexEdition ];
+  home = {
+    packages = [
+      (import ./start-while-space-held { inherit pkgs; })
+      (pkgs.writeShellScriptBin "hex-dictation" ''
+        exec ${pkgs.python312}/bin/python3 -I ${pkgs.liveCheckoutPath ./scripts/hex_dictation.py} "$@"
+      '')
+      hexEdition
+    ];
+    file = {
+      ".local/share/hex-agent-guide/SKILL.md".source = "${inputs.hex}/skills/hex/SKILL.md";
+      ".local/share/hex-annotate-guide/SKILL.md".source = "${inputs.hex}/skills/hex-annotate/SKILL.md";
+    };
+  };
 
   custom.switchblade.applicationCommands."anomaly.hex" = {
     title = "Blood Hex";
-    bundlePath = "/Applications/Hex.app";
+    bundlePath = "/Applications/Blood Hex.app";
     command = [
       "/usr/bin/open"
       "-n"
