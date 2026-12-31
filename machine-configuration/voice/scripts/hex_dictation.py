@@ -7,7 +7,6 @@ import sys
 import time
 from pathlib import Path
 
-CLASSIC_HEX = "/Applications/Hex.app/Contents/MacOS/hex"
 BLOOD_HEX_HOME = Path.home() / ".blood-hex"
 BLOOD_HEX_SOCKET = BLOOD_HEX_HOME / "ctl.sock"
 BLOOD_HEX_HISTORY = BLOOD_HEX_HOME / "history.sqlite"
@@ -129,9 +128,8 @@ def main():
         if arguments.action == "start":
             ask_blood_hex("set copy_only false")
         return 0
-    except (FileNotFoundError, ConnectionRefusedError):
-        printing = ["--print"] if arguments.print else []
-        os.execv(CLASSIC_HEX, [CLASSIC_HEX, "dictation", arguments.action, *printing])
+    except (FileNotFoundError, ConnectionRefusedError) as error:
+        raise RuntimeError("Blood Hex is not running") from error
 
 
 if __name__ == "__main__":
