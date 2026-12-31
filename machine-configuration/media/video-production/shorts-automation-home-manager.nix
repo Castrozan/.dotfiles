@@ -76,6 +76,16 @@ let
     stages = deadpanStages;
     recovery_stages = deadpanStages;
   };
+  sketchConfiguration = channel {
+    channel_id = "UCbt-A7P5xYQmeLCPN6vwzIw";
+    channel_handle = "@OneSnackTooFar";
+    hours = [ 18 ];
+    factual = false;
+    minimum_seconds = 12;
+    fps = 30;
+    stages = deadpanStages;
+    recovery_stages = deadpanStages;
+  };
   polyHaven =
     path: hash:
     pkgs.fetchurl {
@@ -85,6 +95,7 @@ let
   deadpanAssets = pkgs.linkFarm "shorts-deadpan-assets" (
     import ./shorts-deadpan-assets.nix polyHaven
   );
+  sketchAssets = pkgs.linkFarm "shorts-sketch-assets" (import ./shorts-sketch-assets.nix polyHaven);
   narrate = pkgs.writeShellScriptBin "shorts-narrate" ''
     export LD_LIBRARY_PATH=${
       lib.makeLibraryPath [
@@ -140,6 +151,15 @@ let
   deadpanCommand = pkgs.writeShellScriptBin "shorts-deadpan" ''
     exec ${deadpanProduction}/bin/shorts-production "$@"
   '';
+  sketchProduction = productionCommand sketchConfiguration ''
+    export SHORTS_STATE_DIRECTORY="$HOME/clawde/shorts-sketch"
+    export SHORTS_CHANNEL=${directory}/channels/sketch
+    export SHORTS_ASSETS=${sketchAssets}
+    export SHORTS_REFERENCE_BANK="$HOME/clawde/shorts-deadpan/reference-bank"
+  '';
+  sketchCommand = pkgs.writeShellScriptBin "shorts-sketch" ''
+    exec ${sketchProduction}/bin/shorts-production "$@"
+  '';
   productionCommand =
     configuration: environment:
     pkgs.writeShellScriptBin "shorts-production" ''
@@ -175,6 +195,7 @@ in
   home.packages = [
     production
     deadpanCommand
+    sketchCommand
     narrate
     browser
   ];
@@ -191,6 +212,7 @@ in
           PartOf = [
             "shorts-production.service"
             "shorts-deadpan.service"
+            "shorts-sketch.service"
           ];
           StopWhenUnneeded = true;
         };
@@ -240,6 +262,25 @@ in
           Environment = [ "TZ=America/Sao_Paulo" ];
         };
       };
+      shorts-sketch = {
+        Unit = {
+          Description = "Write, film and publish one One Snack Too Far Short";
+          Requires = [ "shorts-browser.service" ];
+          After = [
+            "shorts-browser.service"
+            "shorts-production.service"
+          ];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${sketchProduction}/bin/shorts-production run";
+          TimeoutStartSec = "125min";
+          KillMode = "control-group";
+          Nice = 10;
+          WorkingDirectory = config.home.homeDirectory;
+          Environment = [ "TZ=America/Sao_Paulo" ];
+        };
+      };
       shorts-recovery = {
         Unit = {
           Description = "Recover one explicitly queued held Short";
@@ -267,6 +308,16 @@ in
         Persistent = false;
         AccuracySec = "1min";
         Unit = "shorts-deadpan.service";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+    timers.shorts-sketch = {
+      Unit.Description = "One daily One Snack Too Far slot at 18:00 in Sao Paulo time";
+      Timer = {
+        OnCalendar = "*-*-* 18:00:00 America/Sao_Paulo";
+        Persistent = false;
+        AccuracySec = "1min";
+        Unit = "shorts-sketch.service";
       };
       Install.WantedBy = [ "timers.target" ];
     };
