@@ -234,7 +234,7 @@ priv fn drop_entry(repository: str, name: str) needs { std.sys.Fs, std.sys.Stdio
     std.sys.Stdio.write_out("Dropped $file. Commit it with the work.\n")?
 }
 
-priv fn list_entries(repository: str, given: Vec<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+priv fn list_entries(repository: str, given: Vec<str>) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let wanted: Vec<str> = []
     for path in given { wanted.push(path_in(repository, path)?) }
     let record = record_now(repository)
@@ -251,7 +251,7 @@ priv fn list_entries(repository: str, given: Vec<str>) needs { std.sys.Fs, std.s
     if !record.shared { std.sys.Stdio.write_out("There is no $SHARED_BRANCH here, so only this checkout was read and no entry has authority.\n")? }
 }
 
-pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
+pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { CannotReplay, std.sys.IoError } {
     let action = words.get_cloned(0) ?? "list"
     if action == "list" {
         let paths_listed: Vec<str> = []
