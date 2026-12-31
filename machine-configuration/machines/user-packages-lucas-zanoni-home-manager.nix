@@ -28,7 +28,6 @@
       shfmt
       tree
       unzip
-      uv
       (lib.lowPrio whisper-cpp)
       zip
     ]
