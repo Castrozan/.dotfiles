@@ -36,7 +36,6 @@
     ../browsers/brave/brave-profile-preferences-home-manager.nix
     ../browsers/chrome/chrome-profile-launchers-home-manager.nix
     ../browsers/firefox/firefox-home-manager.nix
-    ../desktop/remote-desktop/blooddesk-mac-home-manager.nix
     ../gaming/minecraft/minecraft-home-manager.nix
     ../desktop/appearance/fonts/fonts-home-manager.nix
     ../desktop/input/karabiner/karabiner-home-manager.nix
