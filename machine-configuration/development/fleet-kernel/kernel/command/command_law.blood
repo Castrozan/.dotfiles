@@ -11,13 +11,12 @@ pub enum CommandLaw {
     DotfilesAreNotCloned
     DirenvIsNotUsed
     LaunchctlSubmitIsForever
-    HerdrClosesAreLiteral
     ModelsAreChosen
     DearTestsAreExplained
     DestructionIsForHumans
 }
 
-pub const EVERY_COMMAND_LAW: [CommandLaw; 13] = [
+pub const EVERY_COMMAND_LAW: [CommandLaw; 12] = [
     .CiOwnsTheSuite,
     .CiOwnsTheFlakeCheck,
     .CiOwnsTheTestTiers,
@@ -27,7 +26,6 @@ pub const EVERY_COMMAND_LAW: [CommandLaw; 13] = [
     .DotfilesAreNotCloned,
     .DirenvIsNotUsed,
     .LaunchctlSubmitIsForever,
-    .HerdrClosesAreLiteral,
     .ModelsAreChosen,
     .DearTestsAreExplained,
     .DestructionIsForHumans,
@@ -50,7 +48,6 @@ pub fn CommandLaw.reason(law: CommandLaw) -> str {
         .DotfilesAreNotCloned => "castrozan/.dotfiles must not live on disk. Use 'gh api' for remote access instead."
         .DirenvIsNotUsed => "Use 'devenv shell' or 'devenv shell -- command' instead of direnv. Read the workspace skill for more information."
         .LaunchctlSubmitIsForever => "launchctl submit creates a KeepAlive job that launchd relaunches every time it exits, forever. Run one-shot work through the harness's background execution facility."
-        .HerdrClosesAreLiteral => "A herdr workspace/tab/pane close needs a literal target id like w2F:t3 to avoid blind work drop. Read the herdr skill for more information."
         .ModelsAreChosen => "This starts a model on whatever the default is. State both choices: --model and --effort (codex: -m and -c model_reasoning_effort=LEVEL; opencode: --model). 'agent-api run model.map' lists each model at each effort with its cost per task. Take the cheapest that can do the job; for a test, Haiku or Sonnet at low effort."
         .DearTestsAreExplained => "A headless run on Opus, Fable, or any Claude model at xhigh or max effort is dear. Use Haiku or Sonnet at low effort, or say why only this model will do by putting MODEL_REASON='your reason in a few words' before the command."
         .DestructionIsForHumans => "This agent may not run destructive system commands. Ask the human to run it."
@@ -69,7 +66,6 @@ pub fn CommandLaw.is_broken_by(law: CommandLaw, run: Invocation) -> bool {
         .DirenvIsNotUsed => run.program_name() == "direnv" &&
             is_listed("allow hook exec reload status edit deny block prune version", run.argument(0))
         .LaunchctlSubmitIsForever => run.program_name() == "launchctl" && run.argument(0) == "submit"
-        .HerdrClosesAreLiteral => closes_an_unnamed_herdr_target(run)
         .ModelsAreChosen => starts_a_model(run) && !states_model_and_effort(run)
         .DearTestsAreExplained => run.program_name() == "claude" && runs_headless(run) && !asks_for_help(run) &&
             is_dear(run) && words_of(run.setting("MODEL_REASON")).len() < 3
@@ -231,27 +227,6 @@ priv fn own_arguments_end(run: Invocation) -> u64 {
         if run.arguments[index] == "--" { return index }
     }
     run.arguments.len()
-}
-
-priv fn closes_an_unnamed_herdr_target(run: Invocation) -> bool {
-    if run.program_name() != "herdr" || !is_listed("workspace tab pane", run.argument(0)) { return false }
-    if run.argument(1) != "close" || asks_for_help(run) { return false }
-    !is_herdr_target(run.argument(2))
-}
-
-priv fn is_herdr_target(target: str) -> bool {
-    let parts = target.split(":")
-    if !parts[0].starts_with("w") || !is_alphanumeric_from(parts[0], 1) { return false }
-    if parts.len() == 1 { return true }
-    parts.len() == 2 && (parts[1].starts_with("t") || parts[1].starts_with("p")) && is_alphanumeric_from(parts[1], 1)
-}
-
-priv fn is_alphanumeric_from(text: str, start: u64) -> bool {
-    if text.len() <= start { return false }
-    for index in start..text.len() {
-        if !std.text.is_ascii_alnum(std.text.byte(text, index)) { return false }
-    }
-    true
 }
 
 priv fn runs_headless(run: Invocation) -> bool {

@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 
-from .agent_multiplexers import AgentMultiplexers
+from .rex_client import RexClient
 from .status_file import write_agents
 
 CYCLE_SECONDS = 5
@@ -69,8 +69,6 @@ def start_command(arguments, agent):
         arguments.python,
         "-m",
         "herdr_core_bridge.mirror",
-        "--herdr",
-        arguments.herdr,
         "--rex",
         arguments.rex,
         "--status-file",
@@ -107,14 +105,13 @@ def reconcile(arguments, agents, mirrors):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--herdr", required=True)
     parser.add_argument("--rex", required=True)
     parser.add_argument("--hc", required=True)
     parser.add_argument("--python", required=True)
     parser.add_argument("--package-root", required=True)
     parser.add_argument("--status-file", required=True)
     arguments = parser.parse_args()
-    client = AgentMultiplexers(arguments.herdr, arguments.rex)
+    client = RexClient(arguments.rex)
     while True:
         agents = client.list_agents()
         if agents is not None:

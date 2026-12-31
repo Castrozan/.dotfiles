@@ -2,7 +2,6 @@ import json
 import subprocess
 
 COMMAND_TIMEOUT_SECONDS = 10
-BLOCK_PREFIX = "block:"
 AGENT_LISTING_SCRIPT = """
 local terminal = "com.superlogical.terminal"
 local agents = {}

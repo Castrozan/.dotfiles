@@ -1,24 +1,19 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
 let
   rebuildSafeLaunchAgentLib =
-    import ../../../../../operating-system/launchd/rebuild-safe-launch-agent-library.nix
+    import ../../../operating-system/launchd/rebuild-safe-launch-agent-library.nix
       {
         inherit config lib pkgs;
       };
-  herdrPackage = import ../../herdr-package.nix { inherit pkgs inputs; };
-  herdrClientTools = import ../../packages/herdr-client-package.nix {
-    inherit pkgs herdrPackage;
-  };
-  herdrCore = import ../../packages/herdr-core-package.nix { inherit pkgs; };
+  herdrCore = import ./herdr-core-package.nix { inherit pkgs; };
   bridgeSources = pkgs.runCommand "herdr-core-bridge-sources" { } ''
     mkdir -p "$out"
-    cp -r ${./.} "$out/herdr_core_bridge"
+    cp -r ${./scripts/herdr_core_bridge} "$out/herdr_core_bridge"
   '';
   statusFile = "${config.xdg.stateHome}/herdr-core-bridge/agents.json";
   bridgePath = lib.concatStringsSep ":" [
@@ -34,7 +29,6 @@ let
     text = ''
       export PYTHONPATH=${bridgeSources}
       exec ${pkgs.python3}/bin/python3 -m herdr_core_bridge.bridge \
-        --herdr ${herdrClientTools.package}/bin/herdr \
         --rex /etc/profiles/per-user/${config.home.username}/bin/rex \
         --hc ${herdrCore}/bin/hc \
         --python ${pkgs.python3}/bin/python3 \
@@ -45,11 +39,16 @@ let
 in
 {
   config = lib.mkMerge [
+    {
+      home.packages = [ herdrCore ];
+      home.file.".local/bin/herdr-core".source = "${herdrCore}/bin/herdr-core";
+      home.file.".local/bin/hc".source = "${herdrCore}/bin/hc";
+    }
     (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       systemd.user.services.herdr-core-bridge = {
         Unit = {
-          Description = "Mirror Herdr TUI agents into herdr-core for the phone app";
-          After = [ "herdr.service" ];
+          Description = "Mirror Rex agents into herdr-core for the phone app";
+          After = [ "rex.service" ];
         };
         Service = {
           ExecStart = "${bridge}/bin/herdr-core-bridge";

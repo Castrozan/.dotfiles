@@ -6,22 +6,11 @@ in
 {
   codex = import ../../agent-harness/harnesses/codex/package/unwrapped.nix { inherit pkgs; };
 
-  herdr = import ../../machine-configuration/terminal/workspace-manager/herdr/herdr-package.nix {
-    inherit pkgs inputs;
-  };
-
   herdr-agent-resume =
     import
-      ../../machine-configuration/terminal/workspace-manager/herdr/agent-resume/herdr-agent-resume-package.nix
+      ../../machine-configuration/terminal/multiplexer/rex/agent-resume/herdr-agent-resume-package.nix
       {
         inherit pkgs lib;
-      };
-
-  herdr-annotate =
-    import
-      ../../machine-configuration/terminal/workspace-manager/herdr/annotation/herdr-annotate-package.nix
-      {
-        inherit pkgs lib inputs;
       };
 
   wezterm = import ../../machine-configuration/terminal/emulators/wezterm/patched-wezterm.nix {

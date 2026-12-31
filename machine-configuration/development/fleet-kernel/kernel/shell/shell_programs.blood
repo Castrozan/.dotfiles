@@ -107,8 +107,8 @@ fn Walk.run_program(mut walk: Walk, mut scope: Scope, program: str, arguments: V
             return ""
         }
         "ssh" => return walk.run_remotely(arguments, request)
-        "rex" | "herdr" => {
-            let opened = opened_in_a_pane(name, arguments)
+        "rex" => {
+            let opened = opened_in_a_pane(arguments)
             if !opened.is_empty() { let _ = walk.run_words(mut scope, request.with_words(opened)) }
         }
         "xargs" => return walk.run_from_list(mut scope, arguments, request)
@@ -310,29 +310,13 @@ priv fn printed_by_printf(arguments: Vec<str>) -> str {
 
 priv const HARNESSES: str = "claude codex opencode"
 
-priv fn opened_in_a_pane(multiplexer: str, arguments: Vec<str>) -> Vec<str> {
+priv fn opened_in_a_pane(arguments: Vec<str>) -> Vec<str> {
     for index in 0..arguments.len() {
-        if arguments[index] != "--" { continue }
-        let rest = words_from(arguments, index + 1)
-        if multiplexer == "rex" { return rest }
-        let kind = value_after(arguments, "--kind")
-        if kind == "" { return [] }
-        let started: Vec<str> = [kind]
-        started.append_move(rest)
-        return started
+        if arguments[index] == "--" { return words_from(arguments, index + 1) }
     }
-    let kind = value_after(arguments, "--kind")
-    if multiplexer == "herdr" && kind != "" { return [kind] }
     for argument in arguments {
         let typed = words_of(argument)
         if typed.len() > 0 && argument.contains(" ") && is_listed(HARNESSES, typed[0]) { return typed }
     }
     []
-}
-
-priv fn value_after(arguments: Vec<str>, option: str) -> str {
-    for index in 0..arguments.len() {
-        if arguments[index] == option { return arguments.get(index + 1) ?? "" }
-    }
-    ""
 }

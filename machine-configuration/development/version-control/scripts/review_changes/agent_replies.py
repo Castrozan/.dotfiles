@@ -100,23 +100,6 @@ def command_output_lines(arguments: list[str]) -> list[str]:
     return result.stdout.splitlines() if result.returncode == 0 else []
 
 
-def herdr_agent_reply_texts(pane_identifier: str) -> list[str]:
-    result = run_command(["herdr", "pane", "get", pane_identifier])
-    if result.returncode != 0:
-        return []
-    pane = json.loads(result.stdout)["result"]["pane"]
-    agent_session = pane.get("agent_session") or {}
-    read_reply_texts = REPLY_TEXT_READERS.get(agent_session.get("agent"))
-    if read_reply_texts and agent_session.get("kind") == "id":
-        reply_texts = read_reply_texts(agent_session["value"], pane.get("cwd", ""))
-        if reply_texts:
-            return reply_texts
-    return command_output_lines(
-        ["herdr", "pane", "read", pane_identifier, "--source", "recent-unwrapped"]
-        + ["--lines", str(SCREEN_LINES_READ)]
-    )
-
-
 def rex_claude_reply_texts(block_identifier: str) -> list[str]:
     result = run_command(
         ["rex", "block", "call", "-b", block_identifier, "program_status"]
@@ -137,8 +120,6 @@ def active_agent_reply_texts() -> list[str]:
         return rex_claude_reply_texts(block_identifier) or command_output_lines(
             ["rex", "capture", "--unwrap", "-b", block_identifier]
         )
-    if pane_identifier := os.environ.get("HERDR_ACTIVE_PANE_ID"):
-        return herdr_agent_reply_texts(pane_identifier)
     return []
 
 

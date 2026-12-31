@@ -7,8 +7,8 @@ import time
 import tty
 
 from .frame import screen_frame, status_report, title_report
-from .agent_multiplexers import AgentMultiplexers
 from .input_keys import InputDecoder
+from .rex_client import RexClient
 from .status_file import read_agents
 
 FAST_INTERVAL_SECONDS = 0.6
@@ -120,13 +120,12 @@ class Mirror:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--herdr", required=True)
     parser.add_argument("--rex", required=True)
     parser.add_argument("--status-file", required=True)
     parser.add_argument("pane_id")
     arguments = parser.parse_args()
     mirror = Mirror(
-        AgentMultiplexers(arguments.herdr, arguments.rex),
+        RexClient(arguments.rex),
         arguments.pane_id,
         arguments.status_file,
     )

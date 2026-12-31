@@ -6,16 +6,14 @@
 }:
 let
   liveProgramConfiguration = file: config.lib.file.mkOutOfStoreSymlink (pkgs.liveCheckoutPath file);
-  agentResumePackage =
-    import ../../workspace-manager/herdr/agent-resume/herdr-agent-resume-package.nix
-      {
-        inherit pkgs lib;
-      };
+  agentResumePackage = import ./agent-resume/herdr-agent-resume-package.nix {
+    inherit pkgs lib;
+  };
   herdrPaneCommandLineOverRex = pkgs.writeShellApplication {
     name = "herdr-pane-command-line-over-rex";
     runtimeInputs = [ pkgs.coreutils ];
     runtimeEnv.REX_COMMAND_LINE = "/etc/profiles/per-user/${config.home.username}/bin/rex";
-    text = builtins.readFile ./scripts/herdr_pane_command_line_over_rex.sh;
+    text = builtins.readFile ./agent-resume/herdr_pane_command_line_over_rex.sh;
   };
 in
 {

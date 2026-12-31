@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 _shell_runs_inside_a_terminal_multiplexer() {
-	[ -n "${TMUX:-}" ] || [ -n "${HERDR_ENV:-}" ] || [ -n "${REX_BLOCK:-}" ]
+	[ -n "${TMUX:-}" ] || [ -n "${REX_BLOCK:-}" ]
 }
 
 _recover_graphical_session_environment_from_systemd_user_manager() {

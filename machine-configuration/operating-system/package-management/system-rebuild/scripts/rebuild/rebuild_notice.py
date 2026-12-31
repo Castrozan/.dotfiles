@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-CALLER_VARIABLES = ("CLAUDE_CODE_SESSION_ID", "REX_BLOCK", "HERDR_PANE_ID")
+CALLER_VARIABLES = ("CLAUDE_CODE_SESSION_ID", "REX_BLOCK")
 WATCHING_PREFIX = "watching:"
 EVERY_OUTCOME_PREFIX = "every-outcome:"
 DELIVERY_TIMEOUT_SECONDS = 30

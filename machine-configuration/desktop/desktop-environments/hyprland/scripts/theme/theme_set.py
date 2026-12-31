@@ -11,7 +11,6 @@ from pathlib import Path
 INDEPENDENT_THEME_APPLIER_COMMANDS = (
     "hypr-theme-bg-apply",
     "hypr-restart-hyprctl",
-    "hypr-theme-set-herdr",
     "hypr-theme-set-gnome",
 )
 

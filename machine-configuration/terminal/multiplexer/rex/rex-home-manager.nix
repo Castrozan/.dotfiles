@@ -37,7 +37,6 @@
       lib.hm.dag.entryAfter
         [
           "linkGeneration"
-          "refreshHerdrAgentIntegrations"
           "seedClaudeSettingsAsMutableFile"
           "seedCodexConfigAsMutableFile"
         ]
