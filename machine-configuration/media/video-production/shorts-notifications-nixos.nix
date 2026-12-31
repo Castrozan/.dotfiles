@@ -28,6 +28,11 @@ in
         state_directory = "${config.users.users.${username}.home}/clawde/shorts-deadpan";
         hours = [ 12 ];
       }
+      {
+        channel_id = "UCbt-A7P5xYQmeLCPN6vwzIw";
+        state_directory = "${config.users.users.${username}.home}/clawde/shorts-sketch";
+        hours = [ 18 ];
+      }
     ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
