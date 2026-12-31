@@ -1,4 +1,5 @@
 {
+  latest,
   lib,
   pkgs,
   username,
@@ -23,6 +24,7 @@
     ../desktop/finder/finder-nix-darwin.nix
     ../desktop/applications/spotlight/spotlight-nix-darwin.nix
     ../desktop/window-management/macos-window-manager-nix-darwin.nix
+    ../network/ipv6/ipv6-link-local-nix-darwin.nix
     ../desktop/input/keyboard-shortcuts/symbolic-hotkeys-nix-darwin.nix
     ../desktop/applications/quit-windowless-applications/quit-windowless-applications-nix-darwin.nix
     ../desktop/apple-background-agents/disable-unused-apple-background-agents-nix-darwin.nix
@@ -86,6 +88,7 @@
         _HIHideMenuBar = true;
         "com.apple.swipescrolldirection" = false;
         "com.apple.trackpad.forceClick" = false;
+        "com.apple.trackpad.scaling" = 0.5;
       };
       dock = {
         autohide = true;
@@ -135,12 +138,17 @@
   };
 
   services.openssh.enable = true;
+  services.tailscale = {
+    enable = true;
+    package = latest.tailscale;
+  };
   homebrew = {
     enable = true;
     onActivation.cleanup = "none";
     casks = [
       "betterdisplay"
       "brave-browser"
+      "claude"
       "dbeaver-community"
       "docker-desktop"
       "hammerspoon"

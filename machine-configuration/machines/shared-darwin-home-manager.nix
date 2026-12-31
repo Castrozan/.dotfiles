@@ -28,12 +28,16 @@
     ../terminal/file-manager/yazi/yazi-home-manager.nix
 
     ../editors/neovim-home-manager.nix
+    ../editors/jetbrains-idea/jetbrains-idea-home-manager.nix
 
     ../desktop/appearance/theming/theming-home-manager.nix
     ../desktop/window-management/hammerspoon-home-manager.nix
     ../desktop/applications/launcher/switchblade-home-manager.nix
     ../browsers/brave/brave-profile-preferences-home-manager.nix
     ../browsers/chrome/chrome-profile-launchers-home-manager.nix
+    ../browsers/firefox/firefox-home-manager.nix
+    ../desktop/remote-desktop/blooddesk-mac-home-manager.nix
+    ../gaming/minecraft/minecraft-home-manager.nix
     ../desktop/appearance/fonts/fonts-home-manager.nix
     ../desktop/input/karabiner/karabiner-home-manager.nix
     ../desktop/input/keyboard-layout/keyboard-layout-home-manager.nix
@@ -46,6 +50,7 @@
     ../development/version-control/git-home-manager.nix
     ../development/version-control/glab-home-manager.nix
     ../development/issue-tracking/jira-home-manager.nix
+    ../development/local-language-models/local-decisions-home-manager.nix
     ../development/version-control/lazygit-home-manager.nix
     ../development/version-control/sap-home-manager.nix
 
