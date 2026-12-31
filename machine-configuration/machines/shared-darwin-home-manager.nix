@@ -37,7 +37,7 @@
     ../desktop/appearance/fonts/fonts-home-manager.nix
     ../desktop/input/karabiner/karabiner-home-manager.nix
     ../desktop/input/keyboard-layout/keyboard-layout-home-manager.nix
-    ../voice/hex-darwin-home-manager.nix
+    ../voice/blood-hex-home-manager.nix
     inputs.home-assistant.homeManagerModules.remote
 
     ../development/continuous-integration/mac-ci-fallback-home-manager.nix
