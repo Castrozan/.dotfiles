@@ -20,7 +20,7 @@ BLOOD_SOCKET = BLOOD_HOME / "ctl.sock"
 BLOOD_LOG = BLOOD_HOME / "blood-hex.log"
 BLOOD_SPEECH_MODEL = (
     Path.home()
-    / "Library/Application Support/hex/models/parakeet-unified-en-0.6b-Q8_0.gguf"
+    / "Library/Application Support/hex/models/cohere-transcribe-2.0-Q8_0.gguf"
 )
 CHOSEN_EDITION = Path.home() / ".local/state/hex-edition"
 EXECUTABLES = {"blood": BLOOD_HEX, "classic": CLASSIC_HEX}
