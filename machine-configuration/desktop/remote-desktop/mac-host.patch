@@ -1,6 +1,6 @@
 diff -ru a/native/platform_macos.c b/native/platform_macos.c
 --- a/native/platform_macos.c	2026-12-31 01:14:09.051797068 -0300
-+++ b/native/platform_macos.c	2026-12-31 01:15:36.811776508 -0300
++++ b/native/platform_macos.c	2026-12-31 01:16:47.036959620 -0300
 @@ -12,6 +12,7 @@
  #include <dlfcn.h>
  #include <errno.h>
@@ -102,7 +102,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
      socklen_t sl = sizeof(sa);
 diff -ru a/src/net.blood b/src/net.blood
 --- a/src/net.blood	2026-12-31 01:14:09.065796905 -0300
-+++ b/src/net.blood	2026-12-31 01:15:36.803776601 -0300
++++ b/src/net.blood	2026-12-31 01:16:47.034959643 -0300
 @@ -918,7 +918,17 @@
      let no_files = cfg.no_files || view_only
      let no_takeover = cfg.no_takeover
@@ -124,7 +124,7 @@ diff -ru a/src/net.blood b/src/net.blood
  
 diff -ru a/src/web.blood b/src/web.blood
 --- a/src/web.blood	2026-12-31 01:14:09.065796905 -0300
-+++ b/src/web.blood	2026-12-31 01:15:36.812776496 -0300
++++ b/src/web.blood	2026-12-31 01:16:47.037959609 -0300
 @@ -450,11 +450,11 @@
    <div class="pop-title">Quick shortcuts</div>
    <div class="pop-row">
@@ -142,15 +142,16 @@ diff -ru a/src/web.blood b/src/web.blood
    </div>
  </div>
  
-@@ -705,6 +705,7 @@
+@@ -705,6 +705,8 @@
    const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') || /Macintosh/.test(navigator.userAgent || '');
    const MOD_VKS = new Set([16, 17, 18, 91, 92, 160, 161, 162, 163, 164, 165]);
    const heldBtns = new Set(), heldKeys = new Set(), heldVks = new Set();
 +  const viewerCmd = (e) => isMac ? e.metaKey : e.altKey;
++  const isPunctuation = (k) => k.length === 1 && k > ' ' && k <= '~' && !/[a-z0-9]/i.test(k);
    let macCmdPending = false, macCmdCtrlSent = false;
    let wheelAccY = 0, pasteHandled = false, pasteTimer = 0;
    const textEnc = new TextEncoder();
-@@ -1138,7 +1139,7 @@
+@@ -1138,7 +1140,7 @@
      sendPacket(23, b);
    }
    const combos = {
@@ -159,7 +160,7 @@ diff -ru a/src/web.blood b/src/web.blood
    };
    for (const b of document.querySelectorAll('[data-combo]')) {
      b.onclick = () => {
-@@ -1623,13 +1624,13 @@
+@@ -1623,13 +1625,13 @@
    }
    function sendCtrlV() {
      if (hostLimits.view_only || hostLimits.no_keyboard) return;
@@ -177,7 +178,7 @@ diff -ru a/src/web.blood b/src/web.blood
    }
    window.addEventListener('blur', releaseAllInputs);
    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllInputs(); });
-@@ -1655,6 +1656,7 @@
+@@ -1655,6 +1657,7 @@
    const CODE_VK = { Minus: 189, Semicolon: 186, Equal: 187, Comma: 188, Period: 190, Slash: 191, Backquote: 192, BracketLeft: 219, Backslash: 220, BracketRight: 221, Quote: 222 };
    function eventToVk(e) {
      if (e.code && CODE_VK[e.code]) return CODE_VK[e.code];
@@ -185,12 +186,12 @@ diff -ru a/src/web.blood b/src/web.blood
      const k = e.keyCode || 0;
      if (k === 173) return 189;
      if (k === 59) return 186;
-@@ -1684,13 +1686,13 @@
+@@ -1684,13 +1687,13 @@
        sendKey(20, true); sendKey(20, false);
        return;
      }
 -    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && ((e.key.length === 1 && e.key.charCodeAt(0) > 0x7f) || (Array.from(e.key).length === 1 && e.key.codePointAt(0) > 0x7f))) {
-+    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && (/^[!-\/:-@[-`{-~]$/.test(e.key) || (e.key.length === 1 && e.key.charCodeAt(0) > 0x7f) || (Array.from(e.key).length === 1 && e.key.codePointAt(0) > 0x7f))) {
++    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && (isPunctuation(e.key) || (e.key.length === 1 && e.key.charCodeAt(0) > 0x7f) || (Array.from(e.key).length === 1 && e.key.codePointAt(0) > 0x7f))) {
        e.preventDefault();
        sendUnicodeText(e.key);
        return;
@@ -201,7 +202,7 @@ diff -ru a/src/web.blood b/src/web.blood
        if (hostLimits.no_clipboard) { e.preventDefault(); sendCtrlV(); return; }
        // Let the browser fire its native `paste` event (works on plain http:// too!) to sync local text before Ctrl+V.
        pasteHandled = false;
-@@ -1710,18 +1712,6 @@
+@@ -1710,18 +1713,6 @@
      }
      e.preventDefault();
      if (!vk) return;
@@ -220,7 +221,7 @@ diff -ru a/src/web.blood b/src/web.blood
      heldKeys.add(vk);
      if (!MOD_VKS.has(vk)) heldVks.add(vk);
      sendKey(vk, true);
-@@ -1736,12 +1726,6 @@
+@@ -1736,12 +1727,6 @@
      if (isMac && (e.key === 'Meta' || vk === 91 || vk === 92)) {
        if (e.target === canvas || e.target === rtcVideo || e.target === kbTrap) e.preventDefault();
        releaseHeldVks();
