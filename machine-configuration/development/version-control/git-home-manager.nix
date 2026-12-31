@@ -39,6 +39,7 @@ in
 
   programs.git = {
     enable = true;
+    lfs.enable = true;
     ignores = [
       ".claude-context"
       ".worktrees/"
