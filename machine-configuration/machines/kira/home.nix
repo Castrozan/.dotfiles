@@ -9,6 +9,8 @@ in
 
     ../../../machine-configuration/voice/blood-hex-home-manager.nix
 
+    ../../../machine-configuration/desktop/remote-desktop/blooddesk-mac-home-manager.nix
+
     ../../../machine-configuration/development/version-control/gitlab-contribution-heatmap-refresh-home-manager.nix
 
     ../../../machine-configuration/browsers/firefox/firefox-home-manager.nix
