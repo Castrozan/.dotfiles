@@ -7,7 +7,7 @@ nix-darwin owns the system, home-manager owns the user environment. The Mac base
 </stack>
 
 <per_host_delta>
-`machine-configuration/machines/rin/system/default.nix` carries only the Nix Chrome package and the retirement of a missing FortiClient service. Put a setting here only when it is genuinely unique to rin; anything both Macs share belongs in the shared layer.
+`machine-configuration/machines/rin/system/default.nix` carries only the retirement of a missing FortiClient service. Put a setting here only when it is genuinely unique to rin; anything both Macs share belongs in the shared layer.
 </per_host_delta>
 
 <apply>
