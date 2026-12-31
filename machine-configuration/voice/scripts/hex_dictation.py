@@ -1,5 +1,4 @@
 import argparse
-import os
 import socket
 import sqlite3
 import subprocess
