@@ -1,0 +1,12 @@
+diff -ru a/src/web.blood b/src/web.blood
+--- a/src/web.blood	2026-12-31 01:25:42.172083001 -0300
++++ b/src/web.blood	2026-12-31 01:25:42.231082259 -0300
+@@ -1354,7 +1354,7 @@
+     rtcStartTimer = setTimeout(() => {
+       rtcStartTimer = 0;
+       if (!rtcActive && qualMode !== 0 && connState === 'live') failBloodRtc();
+-    }, 4000);
++    }, 15000);
+     try {
+       const peer = new RTCPeerConnection({ iceServers: [] });
+       pc = peer;

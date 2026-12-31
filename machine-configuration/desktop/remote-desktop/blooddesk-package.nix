@@ -26,7 +26,10 @@ inputs.blood-nix.lib.${pkgs.stdenv.hostPlatform.system}.buildBloodPackage {
   pname = "blooddesk";
   inherit (import ./blooddesk-source.nix { inherit pkgs; }) version src;
   lockFile = ./blooddesk-package.lock;
-  patches = [ ./wayland-text-and-lost-screen.patch ];
+  patches = [
+    ./wayland-text-and-lost-screen.patch
+    ./slow-link.patch
+  ];
   doCheck = false;
   nativeBuildInputs = [ pkgs.makeWrapper ];
   postPatch = ''

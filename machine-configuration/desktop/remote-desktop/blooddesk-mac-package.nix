@@ -19,7 +19,10 @@ inputs.blood-nix.lib.${pkgs.stdenv.hostPlatform.system}.buildBloodPackage {
   pname = "blooddesk";
   inherit version src;
   lockFile = ./blooddesk-package.lock;
-  patches = [ ./mac-host.patch ];
+  patches = [
+    ./mac-host.patch
+    ./slow-link.patch
+  ];
   doCheck = false;
   postFixup = ''
     contents=$out/Applications/BloodDesk.app/Contents

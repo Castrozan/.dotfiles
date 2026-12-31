@@ -1,6 +1,6 @@
 diff -ru a/native/platform_macos.c b/native/platform_macos.c
 --- a/native/platform_macos.c	2026-12-31 01:14:09.051797068 -0300
-+++ b/native/platform_macos.c	2026-12-31 01:16:47.036959620 -0300
++++ b/native/platform_macos.c	2026-12-31 01:25:42.082084133 -0300
 @@ -12,6 +12,7 @@
  #include <dlfcn.h>
  #include <errno.h>
@@ -9,11 +9,13 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
  #include <netdb.h>
  #include <netinet/in.h>
  #include <pthread.h>
-@@ -339,6 +340,38 @@
+@@ -339,6 +340,47 @@
  
  static int g_mac_scr_perm_warned = 0;
  
-+static bool mac_may_control_this_mac(void) {
++static int get_config_dir(char *out, size_t cap);
++
++static bool mac_may_control_this_mac(bool ask) {
 +    void *ax = dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_LAZY);
 +    void *cf = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_LAZY);
 +    if (!ax || !cf) return false;
@@ -21,11 +23,11 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
 +    CFDictionaryRef (*make)(CFAllocatorRef, const void **, const void **, CFIndex, const void *, const void *) =
 +        (CFDictionaryRef (*)(CFAllocatorRef, const void **, const void **, CFIndex, const void *, const void *))dlsym(cf, "CFDictionaryCreate");
 +    const void **prompt = (const void **)dlsym(ax, "kAXTrustedCheckOptionPrompt");
-+    const void **yes = (const void **)dlsym(cf, "kCFBooleanTrue");
++    const void **answer = (const void **)dlsym(cf, ask ? "kCFBooleanTrue" : "kCFBooleanFalse");
 +    const void *key_calls = dlsym(cf, "kCFTypeDictionaryKeyCallBacks");
 +    const void *value_calls = dlsym(cf, "kCFTypeDictionaryValueCallBacks");
-+    if (!trusted || !make || !prompt || !yes) return false;
-+    return trusted(make(NULL, prompt, yes, 1, key_calls, value_calls));
++    if (!trusted || !make || !prompt || !answer) return false;
++    return trusted(make(NULL, prompt, answer, 1, key_calls, value_calls));
 +}
 +
 +static void mac_require_permissions(void) {
@@ -34,21 +36,28 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
 +    void *cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY);
 +    bool (*request)(void) = cg ? (bool (*)(void))dlsym(cg, "CGRequestScreenCaptureAccess") : NULL;
 +    bool screen = g_CGPreflightScreenCaptureAccess && g_CGPreflightScreenCaptureAccess();
-+    if (!screen && request) screen = request();
-+    bool control = mac_may_control_this_mac();
++    char dir[448], asked[512];
++    bool known = get_config_dir(dir, sizeof(dir)) != 0;
++    snprintf(asked, sizeof(asked), "%s/asked-for-permission", known ? dir : "");
++    bool ask = known && access(asked, F_OK) != 0;
++    if (!screen && ask && request) screen = request();
++    bool control = mac_may_control_this_mac(ask);
 +    if (!screen || !control) {
++        FILE *mark = ask ? fopen(asked, "w") : NULL;
++        if (mark) fclose(mark);
 +        fprintf(stderr, "[blooddesk] waiting for permission: screen recording %s, accessibility %s\n",
 +                screen ? "on" : "off", control ? "on" : "off");
 +        fflush(stderr);
 +        _exit(1);
 +    }
++    if (known) unlink(asked);
 +    settled = true;
 +}
 +
  static void mac_check_screen_perm(void) {
      if (g_mac_scr_perm_warned) return;
      if (g_CGPreflightScreenCaptureAccess && !g_CGPreflightScreenCaptureAccess()) {
-@@ -409,7 +442,11 @@
+@@ -409,7 +451,11 @@
      if (!get_config_dir(dir, sizeof(dir))) return 0;
      snprintf(path, sizeof(path), "%s/config.ini", dir);
      FILE *f = fopen(path, "r");
@@ -61,7 +70,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
      char line[256];
      int32_t res = 0;
      while (fgets(line, sizeof(line), f)) {
-@@ -764,7 +801,7 @@
+@@ -764,7 +810,7 @@
  int32_t bd_win_screen_size(uint32_t *out_w, uint32_t *out_h) {
      bd_mac_watch_parent();
      CGDirectDisplayID d = active_mac_display();
@@ -70,7 +79,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
      if (!g_CGDisplayPixelsWide || !g_CGDisplayPixelsHigh || d == 0) return -1;
      size_t w = g_CGDisplayPixelsWide(d), h = g_CGDisplayPixelsHigh(d);
      if (w == 0 || h == 0) return -1;
-@@ -1401,6 +1438,19 @@
+@@ -1401,6 +1447,19 @@
      if (g_udp_fd >= 0) { close(g_udp_fd); g_udp_fd = -1; }
  }
  
@@ -90,7 +99,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
  int32_t bd_udp_open(uint16_t port) {
      bd_udp_close();
      int fd = socket(AF_INET, SOCK_DGRAM, 0);
-@@ -1410,7 +1460,8 @@
+@@ -1410,7 +1469,8 @@
      struct sockaddr_in sa;
      memset(&sa, 0, sizeof(sa));
      sa.sin_family = AF_INET;
@@ -102,7 +111,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
      socklen_t sl = sizeof(sa);
 diff -ru a/src/net.blood b/src/net.blood
 --- a/src/net.blood	2026-12-31 01:14:09.065796905 -0300
-+++ b/src/net.blood	2026-12-31 01:16:47.034959643 -0300
++++ b/src/net.blood	2026-12-31 01:25:42.084084107 -0300
 @@ -918,7 +918,17 @@
      let no_files = cfg.no_files || view_only
      let no_takeover = cfg.no_takeover
@@ -122,6 +131,21 @@ diff -ru a/src/net.blood b/src/net.blood
      let listener = std.sys.Net.listen(addr, std.sys.ListenOptions {})?
      defer std.sys.Net.close_quiet(move listener)
  
+@@ -2909,13 +2919,9 @@
+                                         if sess.can_receive_frames() && pl.len > 0 {
+                                             let offer_s = std.text.from_utf8_slice(pl) ?? ""
+                                             let cands: Vec<str> = []
+-                                            if !lan_ip_str.is_empty() && lan_ip_str != "127.0.0.1" {
+-                                                cands.push(lan_ip_str.clone())
+-                                            }
+-                                            if !ts_ip_str.is_empty() && ts_ip_str != lan_ip_str {
++                                            if !ts_ip_str.is_empty() {
+                                                 cands.push(ts_ip_str.clone())
+                                             }
+-                                            cands.push("127.0.0.1")
+                                             if quality == 0 { quality = 1 }
+                                             h264_w = compute_h264_w(full_w, full_h, quality)
+                                             h264_h = compute_h264_h(full_w, full_h, quality)
 diff -ru a/src/web.blood b/src/web.blood
 --- a/src/web.blood	2026-12-31 01:14:09.065796905 -0300
 +++ b/src/web.blood	2026-12-31 01:16:47.037959609 -0300
