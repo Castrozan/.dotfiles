@@ -1,6 +1,6 @@
 diff -ru a/native/platform_macos.c b/native/platform_macos.c
 --- a/native/platform_macos.c	2026-12-31 01:14:09.051797068 -0300
-+++ b/native/platform_macos.c	2026-12-31 01:25:42.082084133 -0300
++++ b/native/platform_macos.c	2026-12-31 01:34:04.603878756 -0300
 @@ -12,6 +12,7 @@
  #include <dlfcn.h>
  #include <errno.h>
@@ -79,7 +79,30 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
      if (!g_CGDisplayPixelsWide || !g_CGDisplayPixelsHigh || d == 0) return -1;
      size_t w = g_CGDisplayPixelsWide(d), h = g_CGDisplayPixelsHigh(d);
      if (w == 0 || h == 0) return -1;
-@@ -1401,6 +1447,19 @@
+@@ -788,10 +834,21 @@
+         mac_check_screen_perm();
+         return -3;
+     }
+-    CGColorSpaceRef cs = g_CGColorSpaceCreateDeviceRGB();
++    static CGColorSpaceRef (*image_colors)(CGImageRef) = NULL;
++    static CGColorSpaceRef (*retain_colors)(CGColorSpaceRef) = NULL;
++    static void (*set_quality)(CGContextRef, int32_t) = NULL;
++    if (!image_colors) {
++        void *cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY);
++        image_colors = (CGColorSpaceRef (*)(CGImageRef))dlsym(cg, "CGImageGetColorSpace");
++        retain_colors = (CGColorSpaceRef (*)(CGColorSpaceRef))dlsym(cg, "CGColorSpaceRetain");
++        set_quality = (void (*)(CGContextRef, int32_t))dlsym(cg, "CGContextSetInterpolationQuality");
++    }
++    CGColorSpaceRef cs = retain_colors(image_colors(img));
++    if (!cs) cs = g_CGColorSpaceCreateDeviceRGB();
+     CGContextRef ctx = g_CGBitmapContextCreate(dst, w, h, 8, (size_t)w * 4u, cs, 1u /* kCGImageAlphaPremultipliedLast = RGBA */);
+     if (ctx) {
+         CGRect rc = { { 0.0, 0.0 }, { (double)w, (double)h } };
++        set_quality(ctx, 2);
+         g_CGContextDrawImage(ctx, rc, img);
+         g_CGContextRelease(ctx);
+     }
+@@ -1401,6 +1458,19 @@
      if (g_udp_fd >= 0) { close(g_udp_fd); g_udp_fd = -1; }
  }
  
@@ -99,7 +122,7 @@ diff -ru a/native/platform_macos.c b/native/platform_macos.c
  int32_t bd_udp_open(uint16_t port) {
      bd_udp_close();
      int fd = socket(AF_INET, SOCK_DGRAM, 0);
-@@ -1410,7 +1469,8 @@
+@@ -1410,7 +1480,8 @@
      struct sockaddr_in sa;
      memset(&sa, 0, sizeof(sa));
      sa.sin_family = AF_INET;
