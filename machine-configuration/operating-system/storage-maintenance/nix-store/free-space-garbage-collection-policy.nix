@@ -1,7 +1,7 @@
 { pkgs }:
 let
   gibibyte = 1024 * 1024 * 1024;
-  minimumFreeBytes = 50 * gibibyte;
+  minimumFreeBytes = (if pkgs.stdenv.hostPlatform.isDarwin then 150 else 50) * gibibyte;
   targetFreeBytes = minimumFreeBytes + 20 * gibibyte;
   keptGenerations = 5;
 in
