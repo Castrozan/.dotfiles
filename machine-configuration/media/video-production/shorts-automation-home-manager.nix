@@ -256,6 +256,16 @@ in
         };
       };
     };
+    timers.shorts-deadpan = {
+      Unit.Description = "One daily Deadpan Household slot at noon in Sao Paulo time";
+      Timer = {
+        OnCalendar = "*-*-* 12:00:00 America/Sao_Paulo";
+        Persistent = false;
+        AccuracySec = "1min";
+        Unit = "shorts-deadpan.service";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
     timers.shorts-production = {
       Unit.Description = "Three daily Shorts production slots in Sao Paulo time";
       Timer = {
