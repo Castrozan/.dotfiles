@@ -19,11 +19,17 @@ def process_started_before(process_identifier, moment):
         return None
 
 
-def is_open(browser):
+def adopts_orphans(process):
+    return process.pid == 1 or process.name() == "systemd"
+
+
+def is_open(process):
     import psutil
 
+    if process is None:
+        return False
     try:
-        return browser.is_running() and browser.status() != psutil.STATUS_ZOMBIE
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
     except psutil.NoSuchProcess:
         return False
 
@@ -58,11 +64,11 @@ def close_once_unused(browser_identifier, starter_identifier, accepts_clients):
     browser = process_started_before(browser_identifier, launched_at)
     starter = process_started_before(starter_identifier, launched_at)
     used_at = time.monotonic()
-    while browser and is_open(browser):
+    while is_open(browser):
         if accepts_clients:
             in_use = has_client(browser)
         else:
-            in_use = starter is not None and starter.is_running()
+            in_use = is_open(starter) and not adopts_orphans(starter)
         if in_use:
             used_at = time.monotonic()
         elif time.monotonic() - used_at >= UNUSED_SECONDS:
