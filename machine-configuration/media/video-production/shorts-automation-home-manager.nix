@@ -92,6 +92,7 @@ let
         pkgs.zlib
       ]
     }:/run/opengl-driver/lib
+    export CUDA_HOME="$HOME/.local/share/caramel-2/.venv/lib/python3.12/site-packages/nvidia/cuda_runtime"
     exec "$HOME/.local/share/caramel-2/.venv/bin/python" ${directory}/channels/voice/narrate.py "$@"
   '';
   opencli =
