@@ -9,7 +9,7 @@
     ../terminal/shell/bash/bash-nix-darwin.nix
     ../operating-system/resource-monitoring/observability/machine-status-nix-darwin.nix
     ../desktop/applications/grok-bot/grok-bot-nix-darwin.nix
-    ../voice/hex-nix-darwin.nix
+    ../voice/blood-hex-nix-darwin.nix
     ../media/avatar/avatar-call-devices-nix-darwin.nix
     ../media/video-download/video-download-system.nix
     ../operating-system/package-management/homebrew-undeclared-package-cleanup-nix-darwin.nix
