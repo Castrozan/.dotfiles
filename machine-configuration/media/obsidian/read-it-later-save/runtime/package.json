@@ -1,0 +1,9 @@
+{
+  "name": "read-it-later-save",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "jsdom": "31.3.0",
+    "moment": "2.31.0"
+  }
+}
