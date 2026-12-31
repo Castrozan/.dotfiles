@@ -130,16 +130,19 @@ let
     export LIBRARY_PATH=${graphicsLibraries}
     export LD_LIBRARY_PATH=${graphicsLibraries}:/run/opengl-driver/lib
   '';
-  production = productionCommand "shorts-production" configuration "";
-  deadpanProduction = productionCommand "shorts-deadpan" deadpanConfiguration ''
+  production = productionCommand configuration "";
+  deadpanProduction = productionCommand deadpanConfiguration ''
     export SHORTS_STATE_DIRECTORY="$HOME/clawde/shorts-deadpan"
     export SHORTS_CHANNEL=${directory}/channels/deadpan
     export SHORTS_ASSETS=${deadpanAssets}
     export SHORTS_REFERENCE_BANK="$HOME/clawde/shorts-deadpan/reference-bank"
   '';
+  deadpanCommand = pkgs.writeShellScriptBin "shorts-deadpan" ''
+    exec ${deadpanProduction}/bin/shorts-production "$@"
+  '';
   productionCommand =
-    name: configuration: environment:
-    pkgs.writeShellScriptBin name ''
+    configuration: environment:
+    pkgs.writeShellScriptBin "shorts-production" ''
       ${nativeBuildEnvironment}
       export PATH=${
         lib.makeBinPath (
@@ -155,6 +158,7 @@ let
           ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.systemd ]
         )
       }:"${config.home.profileDirectory}/bin:$PATH"
+      export PATH="$(dirname "$(readlink -f "$0")"):$PATH"
       export SHORTS_CLAUDE=${config.claude.unwrappedPackage}/bin/claude
       export SHORTS_OPENCLI=${opencli.command}/bin/opencli
       export SHORTS_GOAL_PROMPT=${directory}/goal.txt
@@ -170,7 +174,7 @@ in
 {
   home.packages = [
     production
-    deadpanProduction
+    deadpanCommand
     narrate
     browser
   ];
@@ -228,7 +232,7 @@ in
         };
         Service = {
           Type = "oneshot";
-          ExecStart = "${deadpanProduction}/bin/shorts-deadpan run";
+          ExecStart = "${deadpanProduction}/bin/shorts-production run";
           TimeoutStartSec = "125min";
           KillMode = "control-group";
           Nice = 10;
