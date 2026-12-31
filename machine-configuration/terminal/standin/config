@@ -27,21 +27,6 @@ original-for = --glob
 rejection = error:
 rejection = bfd: regex:
 
-[rg]
-program = bgrep
-original-for = -h
-original-for = --help
-original-for = -V
-original-for = --version
-original-for = --pre*
-original-for = *{[0-9,]*
-original-for = \*.jsonl
-original-for = *.claude/projects*
-original-for = *[! -~]*
-rejection = bgrep: unrecognized
-rejection = bgrep: error parsing
-rejection = bgrep: regex:
-
 [ffmpeg]
 program = smear
 
@@ -60,3 +45,39 @@ original-for = *side_data*
 original-for = *disposition*
 original-for = *packet*
 original-for = *frame=*
+
+[jq]
+program = bjq
+original-for = -[fCVhL]*
+original-for = -[!-]*[fCVhL]*
+original-for = --help
+original-for = --version
+original-for = --build-configuration
+original-for = --color-output
+original-for = --from-file*
+original-for = --library-path*
+original-for = --indent*
+original-for = *tonumber*
+original-for = *strptime*
+original-for = *index(*
+original-for = *indices(*
+original-for = *last(*
+original-for = *limit(-*
+original-for = *[{,]@*
+original-for = *[{,] @*
+single-run = yes
+
+[rg]
+program = bgrep
+original-for = -h
+original-for = --help
+original-for = -V
+original-for = --version
+original-for = --pre*
+original-for = *{[0-9,]*
+original-for = \*.jsonl
+original-for = *.claude/projects*
+original-for = *[! -~]*
+rejection = bgrep: unrecognized
+rejection = bgrep: error parsing
+rejection = bgrep: regex:
