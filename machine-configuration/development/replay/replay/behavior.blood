@@ -88,21 +88,45 @@ priv fn combined(here: Map<str, str>, base: Map<str, str>, shared: Map<str, str>
     record
 }
 
-priv fn combined_with_shared(repository: str, here: Map<str, str>, commit: str) -> Record needs { std.sys.Process } {
+priv fn shared_reading(repository: str, commit: str) -> Option<SharedReading> needs { std.sys.Process } {
     let shared = git_answers(repository, ["rev-parse", "--verify", "--quiet", SHARED_BRANCH.clone()]) ?? ""
-    if shared.is_empty() { return combined(here, Map.new(), Map.new(), false) }
+    if shared.is_empty() { return .None }
     let base = git_answers(repository, ["merge-base", commit.clone(), shared.clone()]) ?? ""
     let shared_texts = texts_at(repository, shared)
     let base_texts: Map<str, str> = if base.is_empty() { Map.new() } else if base == shared { shared_texts.clone() } else { texts_at(repository, base) }
-    combined(here, base_texts, shared_texts, true)
+    .Some(SharedReading { commits: "", base_texts, shared_texts })
+}
+
+priv fn combined_with_shared(here: Map<str, str>, reading: Option<SharedReading>) -> Record {
+    let .Some(shared) = reading else { return combined(here, Map.new(), Map.new(), false) }
+    combined(here, shared.base_texts, shared.shared_texts, true)
+}
+
+priv fn remembered_reading(repository: str) -> Option<SharedReading> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let commits = git_answers(repository, ["rev-parse", "HEAD", SHARED_BRANCH.clone()]) ?? ""
+    if commits.is_empty() { return shared_reading(repository, "HEAD") }
+    let folder = "${std.text.strip_suffix(sessions_directory(), "/sessions") ?? sessions_directory()}/shared-readings"
+    let path = "$folder/${repository.replace("/", "_")}.json"
+    let known = std.sys.Fs.read_text(path) ?? ""
+    if !known.is_empty() {
+        let reading = std.json.decode<SharedReading>(known) catch { _ => SharedReading { commits: "", base_texts: Map.new(), shared_texts: Map.new() } }
+        if reading.commits == commits { return .Some(reading) }
+    }
+    let .Some(fresh) = shared_reading(repository, "HEAD") else { return .None }
+    let reading = SharedReading { commits, base_texts: fresh.base_texts, shared_texts: fresh.shared_texts }
+    try {
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.Fs.write_atomic(path, std.json.encode(reading))?
+    } catch { _ => {} }
+    .Some(reading)
 }
 
 pub fn record_before(repository: str, commit: str) -> Record needs { std.sys.Process } {
-    combined_with_shared(repository, texts_at(repository, commit), commit)
+    combined_with_shared(texts_at(repository, commit), shared_reading(repository, commit))
 }
 
-pub fn record_now(repository: str) -> Record needs { std.sys.Fs, std.sys.Process } {
-    combined_with_shared(repository, texts_in_folder(repository), "HEAD")
+pub fn record_now(repository: str) -> Record needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    combined_with_shared(texts_in_folder(repository), remembered_reading(repository))
 }
 
 pub fn covers(entry_path: str, path: str) -> bool { path == entry_path || path.starts_with("$entry_path/") }
@@ -242,7 +266,7 @@ pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str
     fail CannotReplay { reason: "$action is not list, set or drop" }
 }
 
-pub fn entries_touching(repository: str, files: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } {
+pub fn entries_touching(repository: str, files: Vec<str>) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let lines: Vec<str> = []
     for entry in record_now(repository).entries {
         for file in files {
