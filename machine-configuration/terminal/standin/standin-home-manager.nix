@@ -37,7 +37,10 @@ in
     "bgrep"
     "bjq"
   ]
-  ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.ffmpeg;
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+    pkgs.ffmpeg
+    (pkgs.callPackage ./gsed-package.nix { })
+  ];
 
   xdg.configFile."standin/config".source = config.lib.file.mkOutOfStoreSymlink (
     pkgs.liveCheckoutPath ./config
