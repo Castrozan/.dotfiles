@@ -48,6 +48,7 @@ in
     ../../browsers/chrome/chrome-global-linux-home-manager.nix
 
     ../../desktop/clipboard-history/clipse-home-manager.nix
+    ../../desktop/remote-desktop/blooddesk-home-manager.nix
     ../../desktop/appearance/fonts/fonts-home-manager.nix
     ../../desktop/applications/grok-bot/grok-bot-home-manager.nix
 

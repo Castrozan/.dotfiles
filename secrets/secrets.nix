@@ -67,6 +67,7 @@ in
   "credentials/bitwarden/bitwarden-master-password.age".publicKeys = all_keys;
   "credentials/media/jellyseerr-smtp-app-password.age".publicKeys = all_keys;
   "credentials/media/arr-qbittorrent-password.age".publicKeys = all_keys;
+  "credentials/blooddesk-host-settings.age".publicKeys = all_keys;
   "credentials/media/arr-readmeabook-password.age".publicKeys = all_keys;
   "credentials/media/arr-audiobookshelf-password.age".publicKeys = all_keys;
   "credentials/media/arr-radarr-password.age".publicKeys = all_keys;

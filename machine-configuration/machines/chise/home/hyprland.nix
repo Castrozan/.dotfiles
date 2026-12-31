@@ -14,5 +14,11 @@
       name = dell0a6e:00-04f3:317e-touchpad
       sensitivity = -0.40712694
     }
+
+    device {
+      name = blooddesk-virtual-input
+      kb_layout = us
+      kb_options = altwin:swap_lalt_lwin
+    }
   '';
 }

@@ -1,0 +1,103 @@
+diff --git a/native/platform_posix.c b/native/platform_posix.c
+index e9dc6e3..e43d20e 100644
+--- a/native/platform_posix.c
++++ b/native/platform_posix.c
+@@ -785,11 +785,13 @@ static int is_wayland_session(void) {
+ static int try_start_wayland_portal(void) {
+     if (bd_portal_is_active()) return 1;
+     if (g_portal_tried) return 0;
+     g_portal_tried = 1;
+     fprintf(stderr, "[blooddesk] grim unsupported on this Wayland compositor; starting XDG ScreenCast/RemoteDesktop Portal + PipeWire...\n");
+-    return bd_portal_start() == 0;
++    if (bd_portal_start() == 0) return 1;
++    fprintf(stderr, "[blooddesk] the portal gave no picture; exiting\n");
++    _exit(1);
+ }
+ 
+ static int ensure_uinput(void) {
+     if (g_uinput_tried) return g_uinput_fd >= 0;
+     g_uinput_tried = 1;
+@@ -1231,11 +1233,39 @@ int32_t bd_win_key_event(uint16_t vk, uint8_t down) {
+     g_key(g_dpy, kc, down ? 1 : 0, 0);
+     g_flush(g_dpy);
+     return 0;
+ }
+ 
++static int32_t wayland_type_cp(uint32_t cp) {
++    char utf8[4];
++    size_t len = 0;
++    if (cp < 0x80u) {
++        utf8[len++] = (char)cp;
++    } else if (cp < 0x800u) {
++        utf8[len++] = (char)(0xC0u | (cp >> 6));
++        utf8[len++] = (char)(0x80u | (cp & 0x3Fu));
++    } else if (cp < 0x10000u) {
++        utf8[len++] = (char)(0xE0u | (cp >> 12));
++        utf8[len++] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
++        utf8[len++] = (char)(0x80u | (cp & 0x3Fu));
++    } else {
++        utf8[len++] = (char)(0xF0u | (cp >> 18));
++        utf8[len++] = (char)(0x80u | ((cp >> 12) & 0x3Fu));
++        utf8[len++] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
++        utf8[len++] = (char)(0x80u | (cp & 0x3Fu));
++    }
++    FILE *p = popen("wtype - 2>/dev/null", "w");
++    if (!p) return -1;
++    size_t written = fwrite(utf8, 1, len, p);
++    return pclose(p) == 0 && written == len ? 0 : -1;
++}
++
+ static int32_t x11_send_uni_cp(uint32_t cp, uint8_t down) {
++    if (is_wayland_session()) {
++        if (cp < 0x20u || (cp >= 0x7Fu && cp < 0xA0u)) return -1;
++        return down ? wayland_type_cp(cp) : 0;
++    }
+     if (cp < 0x20u || (cp >= 0x7Fu && cp < 0xA0u)) return -1;
+     if (!ensure_x11() || !g_key || !g_flush) return -1;
+     unsigned long ks = (cp <= 0xFFu) ? (unsigned long)cp : (0x01000000UL | (unsigned long)cp);
+     // The layout's own key is used only when it gives this symbol as it is: no Shift, Caps Lock, AltGr or second layout.
+     static uint32_t down_cp = 0u;
+diff --git a/native/portal_wayland.c b/native/portal_wayland.c
+index f0f5c16..b245a2e 100644
+--- a/native/portal_wayland.c
++++ b/native/portal_wayland.c
+@@ -892,14 +892,11 @@ static void *portal_thread(void *arg) {
+             if (screen_locked()) {
+                 P.state = PS_LOCKED;
+                 P.retry_at = portal_now_us() + 2000000ull;
+             } else {
+                 fprintf(stderr, "[blooddesk] portal sharing session was stopped by desktop\n");
+-                P.state = PS_STOPPED;
+-                atomic_store(&P.active, 0);
+-                atomic_store(&P.failed, 1);
+-                break;
++                _exit(1);
+             }
+         }
+ 
+         if (P.state == PS_LOCKED && now >= P.retry_at) {
+             if (screen_locked()) {
+@@ -910,21 +907,13 @@ static void *portal_thread(void *arg) {
+         }
+ 
+         if (P.state == PS_OPEN && P.casting && atomic_load(&P.lost)) {
+             if (!lost_at) lost_at = now;
+             if (now - lost_at >= 700000ull) {
+-                lost_at = 0ull;
+-                atomic_store(&P.lost, 0);
+                 shut_session();
+-                if (P.token[0] && open_session() == 0 && open_pictures()) {
+-                    atomic_store(&P.active, 1);
+-                    continue;
+-                }
+-                fprintf(stderr, "[blooddesk] portal PipeWire stream ended\n");
+-                atomic_store(&P.active, 0);
+-                atomic_store(&P.failed, 1);
+-                break;
++                fprintf(stderr, "[blooddesk] portal PipeWire stream ended; exiting\n");
++                _exit(1);
+             }
+         } else {
+             lost_at = 0ull;
+         }
+ 
