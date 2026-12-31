@@ -7,8 +7,6 @@ in
   imports = [
     ../shared-darwin-home-manager.nix
 
-    ../../../machine-configuration/voice/blood-hex-home-manager.nix
-
     ../../../machine-configuration/desktop/remote-desktop/blooddesk-mac-home-manager.nix
 
     ../../../machine-configuration/development/version-control/gitlab-contribution-heatmap-refresh-home-manager.nix
