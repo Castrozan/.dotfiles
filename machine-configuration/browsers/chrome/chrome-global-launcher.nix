@@ -10,7 +10,7 @@ let
   chromeExperimentFlags = import ./chrome-experiment-flags.nix;
 
   chromeGlobalLauncherScript = ''
-    exec /usr/bin/open --new -a "Google Chrome" --args \
+    exec /usr/bin/open --new -a "/Applications/Google Chrome.app" --args \
       --user-data-dir="$HOME/${chromeGlobalUserDataDirectoryRelativeToHome}" \
       --enable-features=${pkgs.lib.concatStringsSep "," chromeExperimentFlags.enabledFeatures} \
       ${pkgs.lib.concatStringsSep " " chromeExperimentFlags.commandLineSwitches} \
