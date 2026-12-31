@@ -1,1 +1,1 @@
-{"does":"herdr is not installed on chise: everything it held runs in Rex, as on the Macs.","paths":["machine-configuration/machines/chise/home.nix","machine-configuration/terminal/multiplexer/rex/rex-home-manager.nix"]}
+{"does":"Neither herdr nor herdr-core, with its phone app bridge, is installed on chise: everything they held runs in Rex, as on the Macs, and Lucas accepts that the phone app no longer sees his agents.","paths":["machine-configuration/machines/chise/home.nix","machine-configuration/terminal/multiplexer/rex/rex-home-manager.nix"]}
