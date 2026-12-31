@@ -113,7 +113,7 @@ def stop_and_print():
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="hex-dictation", description="Drive dictation in whichever Hex is running."
+        prog="hex-dictation", description="Drive dictation in Blood Hex."
     )
     parser.add_argument("action", choices=["start", "stop", "cancel"])
     parser.add_argument(
