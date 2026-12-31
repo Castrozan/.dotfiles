@@ -13,7 +13,10 @@
       deno
       docker
       ffmpeg
-      chromium
+      (import ../../../browsers/chrome/browser-closing-when-unused-package.nix {
+        inherit pkgs;
+        browser = chromium;
+      })
       gnumake
       imv
       just
