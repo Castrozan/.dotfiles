@@ -84,6 +84,7 @@ def configure_blood():
         )
 
     BLOOD_HOME.mkdir(mode=0o700, exist_ok=True)
+    blood("--import-hex")
     vocabulary = json.loads((VOICE_DIRECTORY / "hex-vocabulary.json").read_text())
     with tempfile.NamedTemporaryFile("w", suffix=".csv", newline="") as table:
         rows = csv.writer(table)
