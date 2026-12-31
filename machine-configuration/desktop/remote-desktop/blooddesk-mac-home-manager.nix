@@ -33,6 +33,7 @@ lib.mkIf (builtins.pathExists hostSettingsSecret) (
       ];
       serviceConfig = {
         KeepAlive = true;
+        ProcessType = "Interactive";
         RunAtLoad = true;
         StandardOutPath = "/dev/null";
         StandardErrorPath = "/tmp/blooddesk.log";
