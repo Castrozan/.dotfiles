@@ -1,0 +1,313 @@
+namespace rebuild_job_state
+
+pub const REMEMBERED_ENTRIES: u64 = 50
+pub const SUPERSEDABLE_SECONDS: f64 = 20.0
+pub const WATCHING_PREFIX: str = "watching:"
+pub const EVERY_OUTCOME_PREFIX: str = "every-outcome:"
+pub const CANCELLED_EXIT_STATUS: i64 = 130
+pub const UNRECORDED_EXIT_STATUS: i64 = 1
+
+pub struct Finished {
+    covered_request: i64
+    exit_status: i64
+}
+
+pub struct Expectation {
+    name: str
+    request: i64
+}
+
+pub struct State {
+    supervisor_process_id: i64
+    started_at_epoch_seconds: f64
+    arguments: Vec<str>
+    exit_status: Option<i64>
+    finished_at_epoch_seconds: Option<f64>
+    latest_request: i64
+    covered_request: i64
+    oldest_unserved_request_at: f64
+    newer_request_at: Option<f64>
+    newer_arguments: Vec<str>
+    superseded_builds: i64
+    request_by_caller: Vec<Expectation>
+    finished_builds: Vec<Finished>
+}
+
+pub enum Event {
+    Started { now: f64, supervisor_process_id: i64, arguments: Vec<str> }
+    Joined { now: f64, arguments: Vec<str> }
+    Expected { caller: str, request: i64 }
+    Superseded
+    SetAside
+    LeftOut { names: Vec<str> }
+    FinishedBuild { now: f64, exit_status: i64 }
+    Ended { now: f64, exit_status: i64 }
+}
+
+pub fn empty() -> State {
+    State {
+        supervisor_process_id: 0
+        started_at_epoch_seconds: 0.0
+        arguments: []
+        exit_status: .None
+        finished_at_epoch_seconds: .None
+        latest_request: 0
+        covered_request: 0
+        oldest_unserved_request_at: 0.0
+        newer_request_at: .None
+        newer_arguments: []
+        superseded_builds: 0
+        request_by_caller: []
+        finished_builds: []
+    }
+}
+
+pub fn has_newer_request(state: State) -> bool {
+    state.newer_request_at.is_some()
+}
+
+pub fn combined_arguments(first: Vec<str>, second: Vec<str>) -> Vec<str> {
+    if first == second { first.clone() } else { [] }
+}
+
+fn covering_every_request(state: State) -> State {
+    let next = state.clone()
+    next.covered_request = state.latest_request
+    next.newer_request_at = .None
+    next.newer_arguments = []
+    next
+}
+
+fn tail_of<T: std.Clone>(items: Vec<T>, keep: u64) -> Vec<T> {
+    let kept: Vec<T> = []
+    let from = if items.len() > keep { items.len() - keep } else { 0 }
+    for index in from..items.len() {
+        kept.push(items[index].clone())
+    }
+    kept
+}
+
+fn expecting(state: State, caller: str, request: i64) -> State {
+    let others: Vec<Expectation> = []
+    for entry in state.request_by_caller {
+        if entry.name != caller {
+            others.push(Expectation { name: entry.name.clone(), request: entry.request })
+        }
+    }
+    let recent = tail_of(others, REMEMBERED_ENTRIES - 1)
+    recent.push(Expectation { name: caller.clone(), request })
+    let next = state.clone()
+    next.request_by_caller = recent
+    next
+}
+
+fn without_callers(state: State, names: Vec<str>) -> State {
+    let kept: Vec<Expectation> = []
+    for entry in state.request_by_caller {
+        if !names.contains(entry.name) {
+            kept.push(Expectation { name: entry.name.clone(), request: entry.request })
+        }
+    }
+    let next = state.clone()
+    next.request_by_caller = kept
+    next
+}
+
+fn joined(state: State, now: f64, arguments: Vec<str>) -> State {
+    let next = state.clone()
+    next.latest_request = state.latest_request + 1
+    next.newer_request_at = match state.newer_request_at {
+        .Some(at) => if at != 0.0 { .Some(at) } else { .Some(now) }
+        .None => .Some(now)
+    }
+    next.newer_arguments = if has_newer_request(state) {
+        combined_arguments(state.newer_arguments, arguments)
+    } else {
+        arguments.clone()
+    }
+    next
+}
+
+fn oldest_unserved(state: State) -> f64 {
+    match state.newer_request_at {
+        .Some(at) => at
+        .None => 0.0
+    }
+}
+
+fn finished_with(state: State, now: f64, exit_status: i64) -> State {
+    let next = state.clone()
+    next.exit_status = .Some(exit_status)
+    next.finished_at_epoch_seconds = .Some(now)
+    next
+}
+
+pub fn step(state: State, event: Event) -> Option<State> {
+    match event {
+        .Started { now, supervisor_process_id, arguments } => {
+            let next = state.clone()
+            next.supervisor_process_id = supervisor_process_id
+            next.started_at_epoch_seconds = now
+            next.arguments = arguments.clone()
+            next.exit_status = .None
+            next.finished_at_epoch_seconds = .None
+            next.latest_request = state.latest_request + 1
+            next.covered_request = state.latest_request + 1
+            next.oldest_unserved_request_at = now
+            next.newer_request_at = .None
+            next.newer_arguments = []
+            next.superseded_builds = 0
+            next.request_by_caller = []
+            .Some(next)
+        }
+        .Joined { now, arguments } => .Some(joined(state, now, arguments))
+        .Expected { caller, request } => .Some(expecting(state, caller, request))
+        .Superseded => {
+            if !has_newer_request(state) { return .None }
+            let next = covering_every_request(state)
+            next.arguments = combined_arguments(state.arguments, state.newer_arguments)
+            next.superseded_builds = state.superseded_builds + 1
+            .Some(next)
+        }
+        .SetAside => {
+            if !has_newer_request(state) { return .None }
+            let next = covering_every_request(state)
+            next.arguments = state.newer_arguments.clone()
+            next.oldest_unserved_request_at = oldest_unserved(state)
+            .Some(next)
+        }
+        .LeftOut { names } => .Some(without_callers(state, names))
+        .FinishedBuild { now, exit_status } => {
+            let recorded = tail_of(state.finished_builds, REMEMBERED_ENTRIES - 1)
+            recorded.push(Finished { covered_request: state.covered_request, exit_status })
+            let job = state.clone()
+            job.finished_builds = recorded
+            if !has_newer_request(state) {
+                return .Some(finished_with(covering_every_request(job), now, exit_status))
+            }
+            let next = covering_every_request(job)
+            next.arguments = state.newer_arguments.clone()
+            next.oldest_unserved_request_at = oldest_unserved(state)
+            .Some(next)
+        }
+        .Ended { now, exit_status } => .Some(finished_with(state, now, exit_status))
+    }
+}
+
+pub fn served_callers(state: State, covered_request: i64) -> Vec<str> {
+    let names: Vec<str> = []
+    for entry in state.request_by_caller {
+        if entry.request <= covered_request { names.push(entry.name.clone()) }
+    }
+    names
+}
+
+pub fn exit_status_of_request(state: State, request: i64) -> Option<i64> {
+    for build in state.finished_builds {
+        if build.covered_request >= request { return .Some(build.exit_status) }
+    }
+    .None
+}
+
+pub fn should_supersede(state: State) -> bool {
+    match state.newer_request_at {
+        .Some(at) => at - state.oldest_unserved_request_at <= SUPERSEDABLE_SECONDS
+        .None => false
+    }
+}
+
+pub fn elapsed_seconds(state: State, now: f64) -> i64 {
+    let finished_at = match state.finished_at_epoch_seconds {
+        .Some(at) => if at != 0.0 { at } else { now }
+        .None => now
+    }
+    (finished_at - state.started_at_epoch_seconds).to_i64()
+}
+
+pub fn describe(state: State, running: bool, now: f64) -> str {
+    if running {
+        let superseded = if state.superseded_builds != 0 { ", ${state.superseded_builds} older builds superseded" } else { "" }
+        return "running for ${elapsed_seconds(state, now)}s, pid ${state.supervisor_process_id}$superseded"
+    }
+    match state.exit_status {
+        .None => "ended without a recorded exit status"
+        .Some(status) => {
+            let verdict = if status == 0 { "succeeded" } else { "failed" }
+            "$verdict with exit status $status after ${elapsed_seconds(state, now)}s"
+        }
+    }
+}
+
+pub fn without_prefix(name: str, prefix: str) -> str {
+    if name.starts_with(prefix) { name[prefix.len()..name.len()].clone() } else { name.clone() }
+}
+
+pub fn is_watcher(name: str) -> bool {
+    name.starts_with(WATCHING_PREFIX)
+}
+
+pub fn every_outcome_session(name: str) -> Option<str> {
+    if name.starts_with(EVERY_OUTCOME_PREFIX) { .Some(without_prefix(name, EVERY_OUTCOME_PREFIX)) } else { .None }
+}
+
+pub struct FailureAudience {
+    watched: bool
+    sessions: Vec<str>
+}
+
+pub fn failure_audience(callers: Vec<str>) -> FailureAudience {
+    let watched = false
+    let sessions: Vec<str> = []
+    for name in callers {
+        if is_watcher(name) { watched = true }
+        let session = without_prefix(name, EVERY_OUTCOME_PREFIX)
+        if !sessions.contains(session) { sessions.push(session) }
+    }
+    sessions.sort()
+    FailureAudience { watched, sessions }
+}
+
+pub fn success_recipients(callers: Vec<str>) -> Vec<str> {
+    let sessions: Vec<str> = []
+    for name in callers {
+        match every_outcome_session(name) {
+            .Some(session) => sessions.push(session)
+            .None => {}
+        }
+    }
+    sessions
+}
+
+pub fn cancellation_recipients(callers: Vec<str>, asker: Option<str>) -> Vec<str> {
+    let sessions: Vec<str> = []
+    for name in callers {
+        let session = without_prefix(name, EVERY_OUTCOME_PREFIX)
+        let is_asker = match asker {
+            .Some(own) => own == session
+            .None => false
+        }
+        if !is_watcher(name) && !is_asker { sessions.push(session) }
+    }
+    sessions
+}
+
+pub fn success_text(machine: str, packages_are_pending: bool) -> str {
+    let later = if packages_are_pending { " Changed packages are still being built and go live by themselves." } else { "" }
+    "Your change is live on $machine.$later"
+}
+
+pub fn cancellation_text(machine: str) -> str {
+    "The rebuild on $machine that carries your change was cancelled. The next pushed change or `rebuild` takes yours along."
+}
+
+pub fn failure_text(machine: str, quoted_errors: str, log_path: str) -> str {
+    "The rebuild on $machine that carries your change failed, so nothing in it went live. If your change broke it, fix it, push and run `rebuild` once more. If another change did, leave it to its author.\n$quoted_errors\nWhole log: $log_path"
+}
+
+pub fn unattended_failure_text(machine: str, quoted_errors: str, log_path: str) -> str {
+    "A rebuild on $machine failed and no session that asked for it is open, so the steward looks at it.\n$quoted_errors\nWhole log: $log_path"
+}
+
+pub fn packages_failure_text(machine: str, quoted_errors: str, log_path: str) -> str {
+    "The changed packages failed to build on $machine, so it keeps the ones it runs. Other changes still go live. The steward looks at it.\n$quoted_errors\nWhole log: $log_path"
+}

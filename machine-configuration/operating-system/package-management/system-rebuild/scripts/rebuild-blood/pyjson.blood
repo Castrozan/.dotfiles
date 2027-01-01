@@ -1,0 +1,290 @@
+namespace rebuild
+
+pub struct Member {
+    key: str
+    value: Json
+}
+
+pub enum Json {
+    Null
+    Bool { value: bool }
+    Int { value: i64 }
+    Float { value: f64 }
+    Text { value: str }
+    List { items: Vec<Json> }
+    Object { members: Vec<Member> }
+}
+
+struct Reader {
+    bytes: Vec<u8>
+    at: u64
+}
+
+fn hex_digit(value: u64) -> str {
+    let digits = "0123456789abcdef"
+    digits[value..value + 1].clone()
+}
+
+fn push_unit(mut out: str, unit: u64) {
+    out.push("\\u")
+    out.push(hex_digit((unit >> 12) & 15))
+    out.push(hex_digit((unit >> 8) & 15))
+    out.push(hex_digit((unit >> 4) & 15))
+    out.push(hex_digit(unit & 15))
+}
+
+pub fn quoted(text: str) -> str {
+    let out = "\""
+    for ch in text.chars() {
+        let code: u64 = ch.to_u64()
+        if code == 34 { out.push("\\\"") }
+        else if code == 92 { out.push("\\\\") }
+        else if code == 10 { out.push("\\n") }
+        else if code == 13 { out.push("\\r") }
+        else if code == 9 { out.push("\\t") }
+        else if code == 8 { out.push("\\b") }
+        else if code == 12 { out.push("\\f") }
+        else if code < 32 { push_unit(mut out, code) }
+        else if code < 127 { out.push(text_of_code(code)) }
+        else if code == 127 { out.push(text_of_code(code)) }
+        else if code < 65536 { push_unit(mut out, code) }
+        else {
+            let offset = code - 65536
+            push_unit(mut out, 55296 + (offset >> 10))
+            push_unit(mut out, 56320 + (offset & 1023))
+        }
+    }
+    out.push("\"")
+    out
+}
+
+fn push_code_point(mut bytes: std.bytes.Bytes, code: u64) {
+    if code < 128 { bytes.push_byte(code.to_u8()) }
+    else if code < 2048 {
+        bytes.push_byte((192 + (code >> 6)).to_u8())
+        bytes.push_byte((128 + (code & 63)).to_u8())
+    } else if code < 65536 {
+        bytes.push_byte((224 + (code >> 12)).to_u8())
+        bytes.push_byte((128 + ((code >> 6) & 63)).to_u8())
+        bytes.push_byte((128 + (code & 63)).to_u8())
+    } else {
+        bytes.push_byte((240 + (code >> 18)).to_u8())
+        bytes.push_byte((128 + ((code >> 12) & 63)).to_u8())
+        bytes.push_byte((128 + ((code >> 6) & 63)).to_u8())
+        bytes.push_byte((128 + (code & 63)).to_u8())
+    }
+}
+
+fn text_of_code(code: u64) -> str {
+    let raw: Vec<u8> = [code.to_u8()]
+    std.text.from_utf8_lossy(raw)
+}
+
+fn pad(mut out: str, depth: u64, indent: u64) {
+    out.push("\n")
+    for _ in 0..depth * indent { out.push(" ") }
+}
+
+fn sorted_members(members: Vec<Member>) -> Vec<Member> {
+    let ordered: Vec<Member> = []
+    for member in members { ordered.push(Member { key: member.key.clone(), value: member.value.clone() }) }
+    ordered.sort_by(|a, b| a.key.cmp(b.key))
+    ordered
+}
+
+fn write_value(mut out: str, value: Json, indent: u64, sort_keys: bool, depth: u64) {
+    match value {
+        .Null => out.push("null")
+        .Bool { value } => out.push(if value { "true" } else { "false" })
+        .Int { value } => out.push("$value")
+        .Float { value } => out.push("$value")
+        .Text { value } => out.push(quoted(value))
+        .List { items } => {
+            if items.len() == 0 { out.push("[]") } else {
+                out.push("[")
+                let first = true
+                for item in items {
+                    if !first { out.push(if indent > 0 { "," } else { ", " }) }
+                    first = false
+                    if indent > 0 { pad(mut out, depth + 1, indent) }
+                    write_value(mut out, item, indent, sort_keys, depth + 1)
+                }
+                if indent > 0 { pad(mut out, depth, indent) }
+                out.push("]")
+            }
+        }
+        .Object { members } => {
+            if members.len() == 0 { out.push("{}") } else {
+                let listed = if sort_keys { sorted_members(members) } else { members.clone() }
+                out.push("{")
+                let first = true
+                for member in listed {
+                    if !first { out.push(if indent > 0 { "," } else { ", " }) }
+                    first = false
+                    if indent > 0 { pad(mut out, depth + 1, indent) }
+                    out.push(quoted(member.key))
+                    out.push(": ")
+                    write_value(mut out, member.value, indent, sort_keys, depth + 1)
+                }
+                if indent > 0 { pad(mut out, depth, indent) }
+                out.push("}")
+            }
+        }
+    }
+}
+
+pub fn dumps(value: Json) -> str {
+    let out = ""
+    write_value(mut out, value, 0, false, 0)
+    out
+}
+
+pub fn dumps_indented(value: Json, indent: u64) -> str {
+    let out = ""
+    write_value(mut out, value, indent, false, 0)
+    out
+}
+
+pub fn dumps_sorted(value: Json) -> str {
+    let out = ""
+    write_value(mut out, value, 0, true, 0)
+    out
+}
+
+fn skip_space(mut reader: Reader) {
+    while reader.at < reader.bytes.len() {
+        let byte = reader.bytes[reader.at]
+        if byte == 32 || byte == 9 || byte == 10 || byte == 13 { reader.at += 1 } else { return }
+    }
+}
+
+fn peek(reader: Reader) -> u8 fails { std.Malformed } {
+    if reader.at >= reader.bytes.len() { fail std.Malformed { at: reader.at } }
+    reader.bytes[reader.at]
+}
+
+fn expect_word(mut reader: Reader, word: str) fails { std.Malformed } {
+    for index in 0..word.len() {
+        if reader.at >= reader.bytes.len() || reader.bytes[reader.at] != word.byte(index) { fail std.Malformed { at: reader.at } }
+        reader.at += 1
+    }
+}
+
+fn hex_value(byte: u8) -> u64 fails { std.Malformed } {
+    if byte >= 48 && byte <= 57 { return (byte - 48).to_u64() }
+    if byte >= 97 && byte <= 102 { return (byte - 87).to_u64() }
+    if byte >= 65 && byte <= 70 { return (byte - 55).to_u64() }
+    fail std.Malformed { at: 0 }
+}
+
+fn read_unit(mut reader: Reader) -> u64 fails { std.Malformed } {
+    let unit: u64 = 0
+    for _ in 0..4 {
+        unit = unit * 16 + hex_value(peek(reader)?)?
+        reader.at += 1
+    }
+    unit
+}
+
+fn read_text(mut reader: Reader) -> str fails { std.Malformed } {
+    reader.at += 1
+    let bytes = std.bytes.Bytes.new()
+    loop {
+        let byte = peek(reader)?
+        reader.at += 1
+        if byte == 34 { break }
+        if byte != 92 { bytes.push_byte(byte); continue }
+        let escape = peek(reader)?
+        reader.at += 1
+        if escape == 110 { bytes.push_byte(10) }
+        else if escape == 116 { bytes.push_byte(9) }
+        else if escape == 114 { bytes.push_byte(13) }
+        else if escape == 98 { bytes.push_byte(8) }
+        else if escape == 102 { bytes.push_byte(12) }
+        else if escape == 117 {
+            let unit = read_unit(mut reader)?
+            let code = unit
+            if unit >= 55296 && unit < 56320 && reader.at + 1 < reader.bytes.len() && reader.bytes[reader.at] == 92 && reader.bytes[reader.at + 1] == 117 {
+                reader.at += 2
+                let low = read_unit(mut reader)?
+                code = 65536 + ((unit - 55296) << 10) + (low - 56320)
+            }
+            push_code_point(mut bytes, code)
+        }
+        else { bytes.push_byte(escape) }
+    }
+    bytes.to_str()?
+}
+
+fn read_number(mut reader: Reader) -> Json fails { std.Malformed } {
+    let start = reader.at
+    let is_float = false
+    while reader.at < reader.bytes.len() {
+        let byte = reader.bytes[reader.at]
+        if byte == 46 || byte == 101 || byte == 69 { is_float = true }
+        else if !(byte == 45 || byte == 43 || (byte >= 48 && byte <= 57)) { break }
+        reader.at += 1
+    }
+    let bytes = std.bytes.Bytes.new()
+    for index in start..reader.at { bytes.push_byte(reader.bytes[index]) }
+    let text = bytes.to_str()?
+    if is_float { return Json.Float { value: std.num.parse_f64(text)? } }
+    try { Json.Int { value: std.num.parse_i64(text)? } } catch { _ => Json.Float { value: std.num.parse_f64(text)? } }
+}
+
+fn read_value(mut reader: Reader) -> Json fails { std.Malformed } {
+    skip_space(mut reader)
+    let byte = peek(reader)?
+    if byte == 123 {
+        reader.at += 1
+        let members: Vec<Member> = []
+        skip_space(mut reader)
+        if peek(reader)? == 125 { reader.at += 1; return Json.Object { members } }
+        loop {
+            skip_space(mut reader)
+            if peek(reader)? != 34 { fail std.Malformed { at: reader.at } }
+            let key = read_text(mut reader)?
+            skip_space(mut reader)
+            if peek(reader)? != 58 { fail std.Malformed { at: reader.at } }
+            reader.at += 1
+            let value = read_value(mut reader)?
+            members.push(Member { key, value })
+            skip_space(mut reader)
+            let next = peek(reader)?
+            reader.at += 1
+            if next == 125 { break }
+            if next != 44 { fail std.Malformed { at: reader.at } }
+        }
+        return Json.Object { members }
+    }
+    if byte == 91 {
+        reader.at += 1
+        let items: Vec<Json> = []
+        skip_space(mut reader)
+        if peek(reader)? == 93 { reader.at += 1; return Json.List { items } }
+        loop {
+            items.push(read_value(mut reader)?)
+            skip_space(mut reader)
+            let next = peek(reader)?
+            reader.at += 1
+            if next == 93 { break }
+            if next != 44 { fail std.Malformed { at: reader.at } }
+        }
+        return Json.List { items }
+    }
+    if byte == 34 { return Json.Text { value: read_text(mut reader)? } }
+    if byte == 116 { expect_word(mut reader, "true")?; return Json.Bool { value: true } }
+    if byte == 102 { expect_word(mut reader, "false")?; return Json.Bool { value: false } }
+    if byte == 110 { expect_word(mut reader, "null")?; return Json.Null }
+    read_number(mut reader)?
+}
+
+pub fn loads(text: str) -> Json fails { std.Malformed } {
+    let raw: Vec<u8> = []
+    for index in 0..text.len() { raw.push(text.byte(index)) }
+    let reader = Reader { bytes: raw, at: 0 }
+    let value = read_value(mut reader)?
+    skip_space(mut reader)
+    if reader.at != reader.bytes.len() { fail std.Malformed { at: reader.at } }
+    value
+}

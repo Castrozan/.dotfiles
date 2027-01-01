@@ -1,0 +1,169 @@
+namespace rebuild
+
+pub struct Ran {
+    code: i64
+    out: str
+    err: str
+}
+
+pub fn env_value(name: str) -> Option<str> needs { std.sys.Env } {
+    try { .Some(std.sys.Env.var(name)?) } catch { _ => .None }
+}
+
+pub fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
+    match env_value(name) {
+        .Some(value) => value
+        .None => fallback
+    }
+}
+
+pub fn env_nonempty(name: str) -> Option<str> needs { std.sys.Env } {
+    match env_value(name) {
+        .Some(value) => if value.len() > 0 { .Some(value) } else { .None }
+        .None => .None
+    }
+}
+
+pub fn home_directory() -> str needs { std.sys.Env } {
+    env_or("HOME", "")
+}
+
+pub fn say(text: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out("$text\n")? } catch { _ => {} }
+}
+
+pub fn warn(text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(text)
+}
+
+pub fn finish(code: i64) needs { std.os.Libc } {
+    std.os.exit((code & 255).to_u8())
+}
+
+pub fn now_seconds() -> f64 needs { std.sys.Clock } {
+    std.time.wall_ns().to_f64() / 1000000000.0
+}
+
+pub fn status_code(exit: std.sys.Exit) -> i64 {
+    match exit {
+        .Code { code } => code.to_i64()
+        .Signal { number } => 0 - number.to_i64()
+        .Unknown => 0 - 1
+    }
+}
+
+pub fn process_environment() -> Vec<str> needs { std.sys.Env } {
+    let entries: Vec<str> = []
+    for raw in std.os.environ_bytes() {
+        try { entries.push(raw.to_str()?) } catch { _ => {} }
+    }
+    entries
+}
+
+pub fn environment_with(changes: Vec<str>, removed: Vec<str>) -> Vec<str> needs { std.sys.Env } {
+    let entries: Vec<str> = []
+    for entry in process_environment() {
+        let name = entry.split("=")[0].clone()
+        let is_changed = false
+        for change in changes { if change.split("=")[0] == name { is_changed = true } }
+        if !is_changed && !removed.contains(name) { entries.push(entry.clone()) }
+    }
+    for change in changes { entries.push(change.clone()) }
+    entries
+}
+
+fn command_of(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std.sys.Stream, stderr: std.sys.Stream) -> std.sys.Command {
+    let command = std.sys.command(argv[0].clone())
+    for index in 1..argv.len() { std.sys.arg(mut command, argv[index].clone()) }
+    command.env = environment
+    command.stdout = stdout
+    command.stderr = stderr
+    command
+}
+
+pub fn capture(argv: Vec<str>, environment: Option<Vec<str>>) -> Ran needs { std.sys.Process } {
+    try {
+        let output = std.sys.Process.run_status(command_of(argv, environment, .Capture, .Capture))?
+        Ran { code: status_code(output.status), out: output.stdout.clone(), err: output.stderr.clone() }
+    } catch { _ => Ran { code: 127, out: "", err: "" } }
+}
+
+pub fn capture_within(argv: Vec<str>, seconds: u64) -> Option<Ran> needs { std.sys.Process } {
+    let command = command_of(argv, .None, .Capture, .Capture)
+    std.sys.timeout(mut command, seconds * 1000000000)
+    try {
+        let output = std.sys.Process.run_status(command)?
+        if output.timed_out { .None } else { .Some(Ran { code: status_code(output.status), out: output.stdout.clone(), err: output.stderr.clone() }) }
+    } catch { _ => .None }
+}
+
+pub fn run_silenced(argv: Vec<str>, seconds: u64) -> Option<i64> needs { std.sys.Process } {
+    let command = command_of(argv, .None, .Null, .Null)
+    command.timeout_ns = seconds * 1000000000
+    try {
+        let output = std.sys.Process.run_status(command)?
+        if output.timed_out { .None } else { .Some(status_code(output.status)) }
+    } catch { _ => .None }
+}
+
+pub fn run_attached(argv: Vec<str>, environment: Option<Vec<str>>) -> i64 needs { std.sys.Process } {
+    let command = command_of(argv, environment, .Inherit, .Inherit)
+    let options = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: false, detached: false }
+    try {
+        let child = std.sys.spawn_io(command, options)?
+        status_code(std.sys.IoChild.wait(move child)?)
+    } catch { _ => 127 }
+}
+
+pub fn read_file(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch { _ => .None }
+}
+
+pub fn file_exists(path: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.exists(path)? } catch { _ => false }
+}
+
+pub fn write_file(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(path, text.to_bytes())?
+}
+
+pub fn remove_file(path: str) needs { std.sys.Fs } {
+    try { std.sys.Fs.remove(path)? } catch { _ => {} }
+}
+
+pub fn replace_file(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.rename(from, to)?
+}
+
+pub fn joined(parts: Vec<str>, separator: str) -> str {
+    std.text.join(parts, separator)
+}
+
+pub fn lines_of(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let start: u64 = 0
+    for index in 0..text.len() {
+        if text.byte(index) == 10 {
+            let end = if index > start && text.byte(index - 1) == 13 { index - 1 } else { index }
+            lines.push(text[start..end].clone())
+            start = index + 1
+        }
+    }
+    if start < text.len() { lines.push(text[start..text.len()].clone()) }
+    lines
+}
+
+pub fn last_lines(lines: Vec<str>, count: u64) -> Vec<str> {
+    let kept: Vec<str> = []
+    let from = if lines.len() > count { lines.len() - count } else { 0 }
+    for index in from..lines.len() { kept.push(lines[index].clone()) }
+    kept
+}
+
+pub fn sleep_seconds(seconds: f64) needs { std.sys.Clock } {
+    std.sys.Clock.sleep(std.time.nanos((seconds * 1000000000.0).to_u64()))
+}
+
+pub fn monotonic_seconds() -> f64 needs { std.sys.Clock } {
+    std.sys.Clock.now().to_f64() / 1000000000.0
+}

@@ -1,0 +1,4 @@
+Package {
+    name: "rebuild"
+    entry: "rebuild.main"
+}

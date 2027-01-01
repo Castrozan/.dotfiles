@@ -1,0 +1,5 @@
+namespace rebuild
+
+pub fn main() -> u8 {
+    0
+}
