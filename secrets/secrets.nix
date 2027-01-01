@@ -92,4 +92,8 @@ in
   "infrastructure/rin-session-connector-credentials.age".publicKeys = all_keys;
   "infrastructure/lucaszanoni-web-production-github-secrets.age".publicKeys = all_keys;
   "infrastructure/mac-ci-fallback-webhook-secret.age".publicKeys = all_keys;
+  "infrastructure/cloudflare-access-applications-token.age".publicKeys = [
+    chise_key
+    kira_key
+  ];
 }
