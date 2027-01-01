@@ -46,7 +46,7 @@ pub fn acquire_exclusive_run_lock(name: str, typical_duration_seconds: u64, log_
     if acquisition != 0 {
         let _ = try { std.os.close(std.os.from_raw(descriptor))? } catch { _ => {} }
         if acquisition == 99 {
-            let _ = run_attached([lock_python(), "${lock_directory()}/exclusive_run_diagnostics.py", name, metadata_path.clone()], .Some(environment.clone()))
+            let _ = run_attached([lock_python(), "${lock_directory()}/exclusive_run_diagnostics.py", name.clone(), metadata_path.clone()], .Some(environment.clone()))
         }
         return Acquired { descriptor: 0 - 1, status: acquisition }
     }
