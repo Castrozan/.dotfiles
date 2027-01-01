@@ -1,0 +1,114 @@
+namespace rebuild
+
+pub const INTERRUPTED_OPERATION_MARKERS: str = "rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD"
+pub const GIT_TIMEOUT_SECONDS: u64 = 120
+
+pub struct GitFailure {
+    message: str
+}
+
+fn git_checked(repository: str, arguments: Vec<str>) -> Result<str, GitFailure> needs { std.sys.Process } {
+    let argv: Vec<str> = ["git", "-C", repository.clone()]
+    for argument in arguments { argv.push(argument.clone()) }
+    match capture_within(argv, GIT_TIMEOUT_SECONDS) {
+        .None => Result.Err { error: GitFailure { message: "Command 'git' timed out after $GIT_TIMEOUT_SECONDS seconds" } }
+        .Some(ran) => if ran.code == 0 { Result.Ok { value: ran.out.clone() } } else { Result.Err { error: GitFailure { message: ran.err.trim().clone() } } }
+    }
+}
+
+fn nested_repositories(checkout: str) -> Result<Vec<str>, GitFailure> needs { std.sys.Process } {
+    let listed = git_checked(checkout, ["submodule", "--quiet", "foreach", "--recursive", "echo $$displaypath"])?
+    let paths: Vec<str> = []
+    for line in lines_of(listed) { paths.push("$checkout/$line") }
+    Result.Ok { value: paths }
+}
+
+fn has_interrupted_operation(repository: str) -> Result<bool, GitFailure> needs { std.sys.Process, std.sys.Fs } {
+    let arguments: Vec<str> = ["rev-parse", "--path-format=absolute"]
+    for marker in INTERRUPTED_OPERATION_MARKERS.split(" ") {
+        arguments.push("--git-path")
+        arguments.push(marker.clone())
+    }
+    let listed = git_checked(repository, arguments)?
+    for path in lines_of(listed) {
+        if file_exists(path) { return Result.Ok { value: true } }
+    }
+    Result.Ok { value: false }
+}
+
+fn uncommitted_tracked_paths(repository: str) -> Result<Vec<str>, GitFailure> needs { std.sys.Process } {
+    let status = git_checked(repository, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--ignore-submodules=all"])?
+    let entries = status.split("\0")
+    let paths: Vec<str> = []
+    let index: u64 = 0
+    while index < entries.len() {
+        let entry = entries[index].clone()
+        index += 1
+        if entry.len() == 0 { continue }
+        paths.push(entry[3..entry.len()].clone())
+        let kind = entry[0..1].clone()
+        if kind == "R" || kind == "C" {
+            if index < entries.len() { paths.push(entries[index].clone()) }
+            index += 1
+        }
+    }
+    Result.Ok { value: paths }
+}
+
+fn parent_of(path: str) -> str {
+    let parts = path.split("/")
+    let kept: Vec<str> = []
+    for index in 0..parts.len() - 1 { kept.push(parts[index].clone()) }
+    let joined_path = joined(kept, "/")
+    if joined_path.len() == 0 { "/" } else { joined_path }
+}
+
+fn last_change_time(path: str) -> f64 needs { std.sys.Fs } {
+    let current = path.clone()
+    loop {
+        try {
+            let status = std.sys.Fs.lstat(current.clone())?
+            return status.modified.ns.to_f64() / 1000000000.0
+        } catch { _ => {} }
+        if current == "/" || current.len() == 0 { return 0.0 }
+        current = parent_of(current)
+    }
+    0.0
+}
+
+fn stash_when_stale(repository: str, stale_seconds: i64) -> Result<bool, GitFailure> needs { std.sys.Host } {
+    let paths = uncommitted_tracked_paths(repository)?
+    if paths.len() == 0 { return Result.Ok { value: true } }
+    if has_interrupted_operation(repository)? { return Result.Ok { value: true } }
+    let newest: f64 = 0.0
+    for path in paths {
+        let changed = last_change_time("$repository/$path")
+        if changed > newest { newest = changed }
+    }
+    let idle_seconds = (now_seconds() - newest).to_i64()
+    if idle_seconds < stale_seconds { return Result.Ok { value: true } }
+    let _ = git_checked(repository, ["stash", "push", "--message", "rebuild set aside uncommitted work idle for $idle_seconds seconds"])?
+    warn(":: Stashed uncommitted work idle for $idle_seconds seconds in $repository; find it with: git -C $repository stash list")
+    Result.Ok { value: true }
+}
+
+pub fn set_stale_checkout_changes_aside(checkout: str, stale_seconds: i64) -> i64 needs { std.sys.Host } {
+    let nested = match nested_repositories(checkout) {
+        Result.Ok { value } => value
+        Result.Err { error } => { warn(error.message); return 1 }
+    }
+    let repositories: Vec<str> = []
+    let index = nested.len()
+    while index > 0 {
+        index -= 1
+        repositories.push(nested[index].clone())
+    }
+    repositories.push(checkout.clone())
+    for repository in repositories {
+        match stash_when_stale(repository, stale_seconds) {
+            Result.Ok { value } => {}
+            Result.Err { error } => { warn(error.message); return 1 }
+        }
+    }
+    0
+}
