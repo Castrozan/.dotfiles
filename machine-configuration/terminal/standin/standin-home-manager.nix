@@ -10,10 +10,10 @@ let
 
   standin = inputs.standin.packages.${system}.default;
 
-  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_29;
+  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_30;
   linuxOnlyProgram =
     package:
-    pkgs.callPackage package { blood = inputs.blood-nix.legacyPackages.${system}.blood_0_0_28; };
+    pkgs.callPackage package { blood = inputs.blood-nix.legacyPackages.${system}.blood_0_0_30; };
 
   bloodProgram =
     name:

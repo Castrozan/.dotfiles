@@ -21,7 +21,7 @@ let
     else
       "";
   memoryReporter = import ../../memory-metrics-package.nix { inherit pkgs; };
-  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_29;
+  release = inputs.blood-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.blood_0_0_30;
   rebuild = release.buildBloodPackage {
     pname = "rebuild";
     version = "0.1.0";

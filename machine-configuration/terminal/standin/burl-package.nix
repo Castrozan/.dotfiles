@@ -82,6 +82,7 @@ in
     patches = [ ./burl-behind-standin.patch ];
     dontStrip = true;
     postPatch = ''
+      substituteInPlace package.blood --replace-fail 'toolchain: "0.0.28"' 'toolchain: "0.0.30"'
       substituteInPlace build.sh \
         --replace-fail 'blood pkg fetch > /dev/null' "" \
         --replace-fail '(static/musl.sh "$c" && MUSL_INCLUDE=$(realpath "$c/include") tls/build.sh "$t") & tls=$!' "" \

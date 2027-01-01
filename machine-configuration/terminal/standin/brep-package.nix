@@ -32,15 +32,17 @@ in
   entry = "gnugrep.main";
   doCheck = false;
   nativeBuildInputs = [ llvmPackages.lld ];
+  postPatch = ''
+    substituteInPlace build --replace-fail 'blood pkg fetch > /dev/null' ""
+    substituteInPlace grep/package.blood rg/package.blood --replace-fail 'tag: "v0.0.28"' 'tag: "v0.0.30"'
+    substituteInPlace workspace.blood --replace-fail 'toolchain: "0.0.28"' 'toolchain: "0.0.30"'
+  '';
   hardeningDisable = [ "all" ];
 }).overrideAttrs
   {
     patches = [ ./brep-behind-standin.patch ];
     MUSL = "${musl}/lib";
     dontStrip = true;
-    postPatch = ''
-      substituteInPlace build --replace-fail 'blood pkg fetch > /dev/null' ""
-    '';
     buildPhase = ''
       runHook preBuild
       ONLY=grep bash build
