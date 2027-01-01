@@ -145,6 +145,17 @@ rejection = bgit:
 rejection = error:
 rejection = fatal:
 
+[git worktree]
+program = git-warm-worktree
+only-with-argument = add
+option-with-value = -C
+option-with-value = -c
+option-with-value = --git-dir
+option-with-value = --work-tree
+option-with-value = --namespace
+option-with-value = --config-env
+option-with-value = --attr-source
+
 [grep]
 program = brep
 original-for = -P*
