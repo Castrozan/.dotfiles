@@ -1,1 +1,0 @@
-{"does":"Letting go of a held Space in a Claude Code prompt stops the recording and sends what was said, even in a session where Space was pressed while Blood Hex was down, because one unread error line there once left every later release unnoticed.","paths":["machine-configuration/voice/start-while-space-held","agent-harness/harnesses/claude-code/plugins/mods/hex-dictation"]}
