@@ -1,0 +1,64 @@
+namespace rebuild
+
+pub struct Acquired {
+    descriptor: i32
+    status: i64
+}
+
+fn lock_python() -> str needs { std.sys.Env } {
+    env_or("EXCLUSIVE_RUN_SCOPE_PYTHON", "python3")
+}
+
+pub fn lock_directory() -> str needs { std.sys.Env } {
+    env_or("REBUILD_EXCLUSIVE_RUN_LOCK_DIRECTORY", "")
+}
+
+pub fn lock_helper_problem() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let directory = lock_directory()
+    if !file_exists("$directory/exclusive-run-lock.sh") { return .Some("exclusive rebuild lock helper not found at $directory/exclusive-run-lock.sh") }
+    if !file_exists("$directory/exclusive_run_scope.py") { return .Some("exclusive rebuild lock scope is missing") }
+    if !file_exists("$directory/exclusive_run_lock.py") { return .Some("exclusive rebuild lock driver is missing") }
+    .None
+}
+
+pub fn capture_exclusive_run_owner(environment: Vec<str>) -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    let ran = capture([lock_python(), "${lock_directory()}/exclusive_run_owner.py", "${std.sys.Process.pid()}"], .Some(environment.clone()))
+    if ran.code != 0 { return .None }
+    .Some(ran.out.trim_end().clone())
+}
+
+pub fn acquire_exclusive_run_lock(name: str, typical_duration_seconds: u64, log_path: str, environment: Vec<str>) -> Acquired needs { std.sys.Host, std.os.Libc } {
+    let driver = "${lock_directory()}/exclusive_run_lock.py"
+    let metadata_path = "/tmp/dotfiles-$name.lock"
+    if capture([lock_python(), driver.clone(), "prepare", metadata_path.clone()], .Some(environment.clone())).code != 0 {
+        return Acquired { descriptor: 0 - 1, status: 1 }
+    }
+    let opened: Option<std.os.Fd> = try { Option.Some(std.sys.Fs.open(metadata_path, std.sys.OpenHow.Read)?) } catch { _ => Option.None }
+    let descriptor: i32 = match opened {
+        .Some(fd) => std.os.into_raw(move fd)
+        .None => {
+            warn("error: cannot open exclusive run lock")
+            return Acquired { descriptor: 0 - 1, status: 1 }
+        }
+    }
+    let _ = std.os.Libc.fcntl(descriptor, 2, 0) ?? 0
+    let acquisition = run_attached([lock_python(), driver.clone(), "acquire", metadata_path.clone(), "$descriptor"], .Some(environment.clone()))
+    if acquisition != 0 {
+        let _ = try { std.os.close(std.os.from_raw(descriptor))? } catch { _ => {} }
+        if acquisition == 99 {
+            let _ = run_attached([lock_python(), "${lock_directory()}/exclusive_run_diagnostics.py", name, metadata_path.clone()], .Some(environment.clone()))
+        }
+        return Acquired { descriptor: 0 - 1, status: acquisition }
+    }
+    let metadata = "pid=${std.sys.Process.pid()}\nstarted_epoch=${std.time.wall_ns() / 1000000000}\nscript=$name\ntypical_duration_seconds=$typical_duration_seconds\nlog_path=$log_path\n"
+    if run_with_input([lock_python(), driver, "write", metadata_path, "$descriptor"], .Some(environment), metadata) != 0 {
+        return Acquired { descriptor, status: 1 }
+    }
+    Acquired { descriptor, status: 0 }
+}
+
+pub fn release_exclusive_run_lock(descriptor: i32) needs { std.os.Libc } {
+    if descriptor >= 0 {
+        let _ = try { std.os.close(std.os.from_raw(descriptor))? } catch { _ => {} }
+    }
+}
