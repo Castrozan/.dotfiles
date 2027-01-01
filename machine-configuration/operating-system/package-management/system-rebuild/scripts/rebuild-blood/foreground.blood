@@ -1,0 +1,621 @@
+namespace rebuild
+
+pub const TYPICAL_REBUILD_DURATION_SECONDS: u64 = 420
+pub const NIX_DAEMON_PROFILE: str = "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh"
+pub const HOME_MANAGER_BACKUP_SUFFIX: str = "backup"
+pub const STALE_UNCOMMITTED_WORK_SECONDS: i64 = 60
+pub const MACHINE_LOCAL_ENTRYPOINT_OWNER: str = "chise"
+pub const AFTER_SWITCH_FLAG: str = "--darwin-after-switch"
+
+pub struct Run {
+    machine: str
+    backend: str
+    dotfiles: str
+    path: Option<str>
+    switch_log_path: str
+    measure_memory: bool
+    memory_action: str
+    held_lock: str
+    packages_root: str
+    source_revision: str
+    memory_records: Option<str>
+    memory_directory: Option<str>
+    memory_started_at: str
+    exclusive_owner: Option<str>
+    lock_descriptor: i32
+    symlink_target_before: str
+    symlink_mtime_before: str
+}
+
+fn detect_backend() -> str needs { std.sys.Fs } {
+    if std.os.macos() { "darwin" } else if file_exists("/etc/NIXOS") { "nixos" } else { "home-manager" }
+}
+
+fn new_run() -> Run needs { std.sys.Host, std.os.Libc } {
+    Run {
+        machine: env_or("REBUILD_MACHINE_ALIAS", "")
+        backend: detect_backend()
+        dotfiles: dotfiles_checkout()
+        path: .None
+        switch_log_path: ""
+        measure_memory: false
+        memory_action: "switch"
+        held_lock: ""
+        packages_root: ""
+        source_revision: env_or("REBUILD_SOURCE_REVISION", "")
+        memory_records: .None
+        memory_directory: .None
+        memory_started_at: ""
+        exclusive_owner: .None
+        lock_descriptor: 0 - 1
+        symlink_target_before: ""
+        symlink_mtime_before: ""
+    }
+}
+
+fn environment_of(run: Run) -> Vec<str> needs { std.sys.Env } {
+    let changes: Vec<str> = [
+        "REBUILD_MACHINE_ALIAS=${run.machine}",
+        "REBUILD_HELD_LOCK=${run.held_lock}",
+        "REBUILD_PACKAGES_ROOT=${run.packages_root}",
+        "REBUILD_SOURCE_REVISION=${run.source_revision}",
+        "REBUILD_MEASURE_MEMORY=${if run.measure_memory { "1" } else { "0" }}",
+    ]
+    match run.memory_records.clone() {
+        .Some(records) => changes.push("REBUILD_MEMORY_RECORDS=$records")
+        .None => {}
+    }
+    match run.exclusive_owner.clone() {
+        .Some(owner) => changes.push("DOTFILES_EXCLUSIVE_RUN_OWNER=$owner")
+        .None => {}
+    }
+    match run.path.clone() {
+        .Some(path) => changes.push("PATH=$path")
+        .None => {}
+    }
+    if run.backend == "home-manager" { changes.push("HOME_MANAGER_BACKUP_OVERWRITE=1") }
+    environment_with(changes, [])
+}
+
+fn metrics_directory() -> str needs { std.sys.Env } {
+    "${env_nonempty("XDG_STATE_HOME") ?? "${home_directory()}/.local/state"}/dotfiles/rebuild-memory"
+}
+
+fn leave(run: Run, status: i64) needs { std.sys.Host, std.os.Libc } {
+    match run.memory_directory.clone() {
+        .Some(directory) => {
+            match run.memory_records.clone() {
+                .Some(records) => {
+                    if file_exists(records) {
+                        let published = run_attached([env_or("REBUILD_MEMORY_REPORTER", ""), "publish", records, metrics_directory(), run.memory_action.clone(), run.machine.clone(), run.memory_started_at.clone(), "$status"], .Some(environment_of(run)))
+                        if published != 0 { warn("error: could not persist rebuild memory metrics") }
+                    }
+                }
+                .None => {}
+            }
+            try { std.sys.Fs.remove_tree(directory)? } catch { _ => {} }
+        }
+        .None => {}
+    }
+    release_exclusive_run_lock(run.lock_descriptor)
+    finish(status)
+}
+
+fn abort_with(run: Run, message: str) needs { std.sys.Host, std.os.Libc } {
+    warn("error: $message")
+    leave(run, 1)
+}
+
+fn low_priority_prefix(run: Run) -> Vec<str> needs { std.sys.Env, std.sys.Fs } {
+    let prefix: Vec<str> = ["nice", "-n", "19"]
+    if find_on_path("ionice", run.path.clone() ?? env_or("PATH", "")).is_some() {
+        prefix.push("ionice")
+        prefix.push("-c")
+        prefix.push("3")
+    }
+    prefix
+}
+
+fn command_on_path(run: Run, name: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    find_on_path(name, run.path.clone() ?? env_or("PATH", "")).is_some()
+}
+
+fn ensure_nix_is_on_the_path(mut run: Run) needs { std.sys.Host, std.os.Libc } {
+    if command_on_path(run, "nix") { return }
+    if !file_exists(NIX_DAEMON_PROFILE) { abort_with(run, "nix is not on PATH and $NIX_DAEMON_PROFILE does not exist") }
+    let sourced = capture(["bash", "-c", ". \"$$1\" >/dev/null 2>&1; printf %s \"$$PATH\"", "rebuild", NIX_DAEMON_PROFILE], .Some(environment_of(run)))
+    if sourced.code != 0 { leave(run, sourced.code) }
+    run.path = .Some(sourced.out.clone())
+}
+
+fn mktemp(run: Run, arguments: Vec<str>) -> str needs { std.sys.Host, std.os.Libc } {
+    let argv: Vec<str> = ["mktemp"]
+    for argument in arguments { argv.push(argument.clone()) }
+    let ran = capture(argv, .Some(environment_of(run)))
+    if ran.code != 0 { leave(run, ran.code) }
+    ran.out.trim_end().clone()
+}
+
+fn privileged_sudo(run: Run) -> str needs { std.sys.Fs } {
+    if file_exists("/run/wrappers/bin/sudo") { "/run/wrappers/bin/sudo" } else { "sudo" }
+}
+
+fn supersedable(run: Run) needs { std.sys.Host } {
+    match env_nonempty("REBUILD_PHASE_FILE") {
+        .Some(phase_file) => { try { write_file(phase_file, "building")? } catch { _ => {} } }
+        .None => {}
+    }
+}
+
+fn flake_reference_for(run: Run, alias: str) -> str needs { std.sys.Env, std.sys.Fs } {
+    if run.backend == "nixos" && nixos_layers_onto(alias) {
+        return "git+file://${machine_local_entrypoint_directory()}#$alias"
+    }
+    if run.backend == "darwin" { "git+file://${run.dotfiles}?submodules=1#$alias" } else { "${run.dotfiles}?submodules=1#$alias" }
+}
+
+fn machine_local_entrypoint_directory() -> str needs { std.sys.Env } {
+    env_nonempty("MACHINE_LOCAL_ENTRYPOINT_DIRECTORY") ?? "${home_directory()}/zanoni-system"
+}
+
+fn nixos_layers_onto(alias: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    alias == MACHINE_LOCAL_ENTRYPOINT_OWNER && file_exists("${machine_local_entrypoint_directory()}/flake.nix")
+}
+
+fn before_hash(reference: str) -> str {
+    let parts = reference.split("#")
+    let kept: Vec<str> = []
+    for index in 0..parts.len() - 1 { kept.push(parts[index].clone()) }
+    joined(kept, "#")
+}
+
+fn before_first_hash(reference: str) -> str {
+    reference.split("#")[0].clone()
+}
+
+fn backend_prepare_environment(mut run: Run) needs { std.sys.Host, std.os.Libc } {
+    if run.backend == "darwin" {
+        run.switch_log_path = mktemp(run, ["-t", "darwin-rebuild-output.XXXXXX"])
+        if command_on_path(run, "theme-regenerate-wallpaper-derived-colors") {
+            let _ = run_attached(["theme-regenerate-wallpaper-derived-colors", run.dotfiles.clone()], .Some(environment_of(run)))
+        }
+    } else if run.backend == "nixos" {
+        if file_exists("/run/wrappers/bin") {
+            let current = run.path.clone() ?? env_or("PATH", "")
+            let padded = ":$current:"
+            if !padded.contains(":/run/wrappers/bin:") { run.path = .Some("/run/wrappers/bin:$current") }
+        }
+        take_ownership_of_the_agenix_identity_key(run)
+    }
+}
+
+fn take_ownership_of_the_agenix_identity_key(run: Run) needs { std.sys.Host, std.os.Libc } {
+    let key = "${home_directory()}/.ssh/id_ed25519"
+    if !file_exists(key) { return }
+    let owner = capture(["stat", "-c", "%U", key.clone()], .Some(environment_of(run)))
+    if owner.code != 0 { leave(run, owner.code) }
+    let current_owner = owner.out.trim_end().clone()
+    let expected = capture(["id", "-un"], .Some(environment_of(run)))
+    let expected_owner = expected.out.trim_end().clone()
+    if current_owner == expected_owner { return }
+    say(":: Fixing agenix identity key ownership ($current_owner -> $expected_owner)...")
+    let steps: Vec<Vec<str>> = [
+        ["chown", expected_owner.clone(), key.clone()],
+        ["chmod", "600", key.clone()],
+    ]
+    for step in steps {
+        let argv: Vec<str> = [privileged_sudo(run), "-n"]
+        for word in step { argv.push(word.clone()) }
+        let status = run_attached(argv, .Some(environment_of(run)))
+        if status != 0 { leave(run, status) }
+    }
+    if !file_exists("$key.pub") { return }
+    let public_steps: Vec<Vec<str>> = [
+        ["chown", expected_owner.clone(), "$key.pub"],
+        ["chmod", "644", "$key.pub"],
+    ]
+    for step in public_steps {
+        let argv: Vec<str> = [privileged_sudo(run), "-n"]
+        for word in step { argv.push(word.clone()) }
+        let status = run_attached(argv, .Some(environment_of(run)))
+        if status != 0 { leave(run, status) }
+    }
+}
+
+fn prepare_exclusive_rebuild_lock(mut run: Run) needs { std.sys.Host, std.os.Libc } {
+    match lock_helper_problem() {
+        .Some(problem) => abort_with(run, problem)
+        .None => {}
+    }
+    match capture_exclusive_run_owner(environment_of(run)) {
+        .Some(owner) => { run.exclusive_owner = .Some(owner) }
+        .None => abort_with(run, "cannot identify rebuild owner")
+    }
+    if run.backend != "home-manager" { return }
+    let acquired = acquire_exclusive_run_lock("rebuild", TYPICAL_REBUILD_DURATION_SECONDS, run.switch_log_path.clone(), environment_of(run))
+    if acquired.status != 0 { leave(run, acquired.status) }
+    run.lock_descriptor = acquired.descriptor
+}
+
+fn prepare_rebuild_memory_metrics(mut run: Run) needs { std.sys.Host, std.os.Libc } {
+    let directory = mktemp(run, ["-d", "-t", "dotfiles-rebuild-memory.XXXXXXXX"])
+    run.memory_directory = .Some(directory.clone())
+    run.memory_records = .Some("$directory/records.jsonl")
+    let stamp = capture(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], .Some(environment_of(run)))
+    run.memory_started_at = stamp.out.trim_end().clone()
+}
+
+fn submodules_match_their_pins(run: Run) -> bool needs { std.sys.Process } {
+    match git_output(run.dotfiles.clone(), ["submodule", "status", "--recursive"]) {
+        .None => false
+        .Some(states) => {
+            for line in lines_of(states) {
+                if line.len() > 0 && !line.starts_with(" ") { return false }
+            }
+            true
+        }
+    }
+}
+
+fn initialize_git_submodules(run: Run) needs { std.sys.Host } {
+    if !file_exists("${run.dotfiles}/.gitmodules") { return }
+    if submodules_match_their_pins(run) { return }
+    let listing = capture(["git", "config", "--file", "${run.dotfiles}/.gitmodules", "--get-regexp", "^submodule\\..*\\.path$"], .Some(environment_of(run)))
+    for line in lines_of(listing.out) {
+        let space: u64 = try { line.find(" ")? } catch { _ => { continue } }
+        let submodule_path = line[space + 1..line.len()].trim().clone()
+        let status = run_silenced_inheriting(["git", "-C", run.dotfiles.clone(), "-c", "merge.ff=only", "-c", "advice.diverging=false", "submodule", "--quiet", "update", "--init", "--recursive", "--merge", "--", submodule_path.clone()], environment_of(run))
+        if status != 0 { say(":: $submodule_path was left where it is; the build still uses its pinned commit") }
+    }
+}
+
+fn run_silenced_inheriting(argv: Vec<str>, environment: Vec<str>) -> i64 needs { std.sys.Process } {
+    let command = std.sys.command(argv[0].clone())
+    for index in 1..argv.len() { std.sys.arg(mut command, argv[index].clone()) }
+    command.env = .Some(environment.clone())
+    command.stdout = .Inherit
+    command.stderr = .Inherit
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: false, detached: false }
+    try {
+        let child = std.sys.spawn_io(command, options)?
+        status_code(std.sys.IoChild.wait(move child)?)
+    } catch { _ => 127 }
+}
+
+fn keep_packages_that_are_already_built(mut run: Run) needs { std.sys.Host, std.os.Libc } {
+    run.held_lock = hold(run.packages_root.clone(), run.source_revision.clone())
+}
+
+fn measure_darwin_components(run: Run, reference: str) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let acquired = acquire_exclusive_run_lock("rebuild", 420, "", environment_of(run))
+    if acquired.status != 0 { return acquired.status }
+    let argv: Vec<str> = [env_or("EXCLUSIVE_RUN_SCOPE_PYTHON", "python3"), "${lock_directory()}/exclusive_run_scope.py", "${acquired.descriptor}"]
+    for word in low_priority_prefix(run) { argv.push(word.clone()) }
+    argv.push(env_or("REBUILD_MEMORY_REPORTER", ""))
+    argv.push("components")
+    argv.push(reference.clone())
+    argv.push("$reference#darwinConfigurations.\"${run.machine}\".config")
+    argv.push(env_or("REBUILD_MEMORY_SYSTEM", ""))
+    let status = run_attached(argv, .Some(environment_of(run)))
+    release_exclusive_run_lock(acquired.descriptor)
+    status
+}
+
+fn read_symlink_target() -> str needs { std.sys.Process } {
+    let ran = capture(["readlink", "/run/current-system"], .None)
+    if ran.code == 0 { ran.out.trim_end().clone() } else { "" }
+}
+
+fn read_symlink_mtime() -> str needs { std.sys.Process } {
+    let ran = capture(["stat", "-f", "%Sm", "-t", "%s", "/run/current-system"], .None)
+    if ran.code == 0 { ran.out.trim_end().clone() } else { "0" }
+}
+
+fn activation_failure_hint(run: Run) -> str needs { std.sys.Fs } {
+    let hints: Vec<str> = []
+    for line in lines_of(read_file(run.switch_log_path) ?? "") {
+        if line.contains("brew bundle failed") || line.contains("Homebrew bundle") || line.contains("error:") { hints.push(line.clone()) }
+    }
+    let tail = last_lines(hints, 5)
+    if tail.len() == 0 { "(no obvious failure cue found in rebuild output)" } else { joined(tail, "\n") }
+}
+
+fn abort_because_the_current_system_symlink_is_stale(run: Run) needs { std.sys.Host, std.os.Libc } {
+    let escape = std.text.from_utf8_lossy([27u8])
+    let message = "$escape[1;31merror: /run/current-system was not refreshed by the switch\n       target:       ${run.symlink_target_before}\n       mtime:        ${run.symlink_mtime_before} (unchanged)\n\nthe activate script aborted before updating /run/current-system,\nso you are still running the previous system generation.\n\nlikely culprit (from rebuild output):\n${activation_failure_hint(run)}\n\nfull rebuild log: ${run.switch_log_path}\nto re-run activation manually: sudo /run/current-system/activate\n$escape[0m"
+    warn(message)
+    leave(run, 1)
+}
+
+fn darwin_switch(mut run: Run, arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    run.symlink_target_before = read_symlink_target()
+    run.symlink_mtime_before = read_symlink_mtime()
+    let flake_reference = "git+file://${run.dotfiles}?submodules=1#${run.machine}"
+    let held: Vec<str> = []
+    if run.source_revision.len() > 0 { flake_reference = "${before_first_hash(flake_reference)}&rev=${run.source_revision}#${run.machine}" }
+    if run.held_lock.len() > 0 {
+        held.push("--reference-lock-file")
+        held.push(run.held_lock.clone())
+        held.push("--no-write-lock-file")
+    }
+    if run.measure_memory {
+        let pinned_reference = before_hash(flake_reference)
+        if run.source_revision.len() == 0 {
+            let head = git_output(run.dotfiles.clone(), ["rev-parse", "HEAD"])
+            if head.is_none() { return 1 }
+            pinned_reference = "$pinned_reference&rev=${head ?? ""}"
+        }
+        let measured = measure_darwin_components(run, pinned_reference)
+        if measured != 0 { return measured }
+    }
+    say(":: Rebuilding darwin from $flake_reference...")
+    say(":: Rebuild output is logged to ${run.switch_log_path}")
+    supersedable(run)
+    let argv: Vec<str> = [
+        "sudo", "env",
+        "REBUILD_MEMORY_RECORDS=${run.memory_records ?? ""}",
+        "REBUILD_PACKAGES_ROOT=${run.packages_root}",
+        "REBUILD_PHASE_FILE=${env_or("REBUILD_PHASE_FILE", "")}",
+        env_or("DARWIN_ROLLBACK_SWITCH", ""),
+        "${before_hash(flake_reference)}#darwinConfigurations.\"${run.machine}\".config.system.build.deployRsActivatableSystem",
+    ]
+    for word in held { argv.push(word.clone()) }
+    for argument in arguments { argv.push(argument.clone()) }
+    run_teed(argv, .Some(environment_of(run)), run.switch_log_path.clone())
+}
+
+fn darwin_verify_switch_landed(run: Run) needs { std.sys.Host, std.os.Libc } {
+    let after = read_symlink_mtime()
+    if run.symlink_mtime_before != after { return }
+    abort_because_the_current_system_symlink_is_stale(run)
+}
+
+fn darwin_after_switch(run: Run) needs { std.sys.Host } {
+    let _ = spawn_detached(
+        [std.sys.Process.self_path() ?? "rebuild", AFTER_SWITCH_FLAG],
+        .Some(environment_of(run)),
+        std.sys.Stream.File { path: "${run.switch_log_path}.after-switch", append: false },
+        .MergeStdout,
+    )
+}
+
+pub fn run_after_switch() -> i64 needs { std.sys.Host, std.os.Libc } {
+    let environment = process_environment()
+    if find_on_path("apply-macos-theme-appearance", env_or("PATH", "")).is_some() {
+        let _ = run_attached(["apply-macos-theme-appearance"], .None)
+    }
+    reload_hammerspoon_config()
+    delete_unused_application_bundles_once_a_day()
+    0
+}
+
+fn reload_hammerspoon_config() needs { std.sys.Host } {
+    let cli = find_on_path("hs", env_or("PATH", "")) ?? "/opt/homebrew/bin/hs"
+    let usable = try { std.sys.Fs.stat(cli.clone())?.mode.to_u64() & 73 } catch { _ => 0 }
+    if usable == 0 { return }
+    let _ = run_silenced([cli, "-c", "hs.reload()"], 5)
+}
+
+fn delete_unused_application_bundles_once_a_day() needs { std.sys.Host } {
+    let state_home = env_nonempty("XDG_STATE_HOME") ?? "${home_directory()}/.local/state"
+    let last_deletion = "$state_home/dotfiles/unused-application-bundles-deleted"
+    try {
+        let status = std.sys.Fs.stat(last_deletion.clone())?
+        let age_ns = std.time.wall_ns() - status.modified.ns
+        if age_ns < 86400000000000 { return }
+    } catch { _ => {} }
+    try { std.sys.Fs.make_dir_all("$state_home/dotfiles")? } catch { _ => {} }
+    try { write_file(last_deletion.clone(), "")? } catch { _ => {} }
+    let dead = capture(["sudo", "env", "REBUILD_MEMORY_RECORDS=${env_or("REBUILD_MEMORY_RECORDS", "")}", "REBUILD_PACKAGES_ROOT=${env_or("REBUILD_PACKAGES_ROOT", "")}", "REBUILD_PHASE_FILE=${env_or("REBUILD_PHASE_FILE", "")}", "nix-store", "--gc", "--print-dead"], .None)
+    let unused: Vec<str> = []
+    for store_path in lines_of(dead.out) {
+        try {
+            for entry in std.sys.Fs.list("$store_path/Applications")? {
+                let bundle = "$store_path/Applications/${entry.name}"
+                if entry.name.ends_with(".app") {
+                    let status = std.sys.Fs.lstat(bundle.clone())?
+                    if status.kind == std.sys.FileKind.Dir { unused.push(store_path.clone()); break }
+                }
+            }
+        } catch { _ => {} }
+    }
+    if unused.len() == 0 { return }
+    let query: Vec<str> = ["nix-store", "--query", "--referrers-closure"]
+    for path in unused { query.push(path.clone()) }
+    let deletable = capture(query, .None)
+    say(":: Deleting ${unused.len()} unused application bundles from the Nix store...")
+    let removal: Vec<str> = ["sudo", "env", "REBUILD_MEMORY_RECORDS=${env_or("REBUILD_MEMORY_RECORDS", "")}", "REBUILD_PACKAGES_ROOT=${env_or("REBUILD_PACKAGES_ROOT", "")}", "REBUILD_PHASE_FILE=${env_or("REBUILD_PHASE_FILE", "")}", "nix-store", "--delete"]
+    for path in lines_of(deletable.out) { removal.push(path.clone()) }
+    let _ = run_attached(removal, .None)
+}
+
+fn run_home_manager_under_rebuild_lock(run: Run, command: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let argv: Vec<str> = [env_or("EXCLUSIVE_RUN_SCOPE_PYTHON", "python3"), "${lock_directory()}/exclusive_run_scope.py", if run.lock_descriptor >= 0 { "${run.lock_descriptor}" } else { "" }]
+    for word in low_priority_prefix(run) { argv.push(word.clone()) }
+    for word in command { argv.push(word.clone()) }
+    run_attached(argv, .Some(environment_of(run)))
+}
+
+fn home_manager_switch(run: Run, arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let flake_reference = "${run.dotfiles}?submodules=1#${run.machine}"
+    say(":: Rebuilding home-manager from $flake_reference...")
+    if command_on_path(run, "home-manager") {
+        return run_home_manager_under_rebuild_lock(run, ["home-manager", "switch", "--flake", flake_reference.clone(), "-b", HOME_MANAGER_BACKUP_SUFFIX])
+    }
+    let silenced = silenced_home_manager(run, ["nix", "run", "nixpkgs#home-manager", "--", "switch", "--flake", flake_reference.clone(), "-b", HOME_MANAGER_BACKUP_SUFFIX])
+    if silenced == 0 { return 0 }
+    warn("Falling back to the GitHub source, which may hit rate limits.")
+    warn("Install home-manager to avoid this: nix profile install nixpkgs#home-manager")
+    run_home_manager_under_rebuild_lock(run, ["nix", "run", "home-manager/master", "--", "switch", "--flake", flake_reference.clone(), "-b", HOME_MANAGER_BACKUP_SUFFIX])
+}
+
+fn silenced_home_manager(run: Run, command: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let argv: Vec<str> = [env_or("EXCLUSIVE_RUN_SCOPE_PYTHON", "python3"), "${lock_directory()}/exclusive_run_scope.py", if run.lock_descriptor >= 0 { "${run.lock_descriptor}" } else { "" }]
+    for word in low_priority_prefix(run) { argv.push(word.clone()) }
+    for word in command { argv.push(word.clone()) }
+    let command_line = std.sys.command(argv[0].clone())
+    for index in 1..argv.len() { std.sys.arg(mut command_line, argv[index].clone()) }
+    command_line.env = .Some(environment_of(run))
+    command_line.stdout = .Inherit
+    command_line.stderr = .Null
+    let options = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Null, own_group: false, reset_sigpipe: false, detached: false }
+    try {
+        let child = std.sys.spawn_io(command_line, options)?
+        status_code(std.sys.IoChild.wait(move child)?)
+    } catch { _ => 127 }
+}
+
+fn run_nixos_rebuild(run: Run, action: str, arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let prefetch = env_or("NIXOS_REBUILD_PREFETCH", "")
+    let staged = env_or("NIXOS_STAGED_REBUILD", "")
+    if !is_executable(prefetch) { abort_with(run, "NixOS rebuild prefetch infrastructure is missing") }
+    if !is_executable(staged) { abort_with(run, "NixOS staged rebuild infrastructure is missing") }
+    let state_home = env_nonempty("XDG_STATE_HOME") ?? "${home_directory()}/.local/state"
+    let source_roots_directory = "$state_home/dotfiles/rebuild-source-roots"
+    if run.packages_root.len() > 0 { source_roots_directory = "$source_roots_directory-packages" }
+    let forwarded = arguments.clone()
+    if run.source_revision.len() > 0 {
+        forwarded.push("--override-input")
+        forwarded.push("dotfiles")
+        forwarded.push("git+file://${run.dotfiles}?submodules=1&rev=${run.source_revision}")
+    } else {
+        let stale = set_stale_checkout_changes_aside(run.dotfiles.clone(), STALE_UNCOMMITTED_WORK_SECONDS)
+        if stale != 0 { warn(":: Could not set stale uncommitted work aside in ${run.dotfiles}.") }
+    }
+    let flake_reference = flake_reference_for(run, run.machine)
+    let lock_flags: Vec<str> = []
+    if nixos_layers_onto(run.machine) { lock_flags.push("--no-write-lock-file") }
+    say(":: Rebuilding NixOS from $flake_reference...")
+    let preparation_directory = mktemp(run, ["-d", "-t", "dotfiles-rebuild-prefetch.XXXXXXXX"])
+    supersedable(run)
+    let prefetch_command: Vec<str> = [prefetch, "$preparation_directory/request.json", run.dotfiles.clone(), action.clone(), "--flake", flake_reference.clone()]
+    for flag in lock_flags { prefetch_command.push(flag.clone()) }
+    for word in forwarded { prefetch_command.push(word.clone()) }
+    let prefetch_environment = environment_with(["REBUILD_SOURCE_ROOTS_DIRECTORY=$source_roots_directory"], [])
+    let prefetched = run_attached(prefetch_command, .Some(merged_environment(environment_of(run), prefetch_environment)))
+    if prefetched != 0 {
+        try { std.sys.Fs.remove_tree(preparation_directory.clone())? } catch { _ => {} }
+        return prefetched
+    }
+    let path_value = "/run/wrappers/bin:${run.path.clone() ?? env_or("PATH", "")}"
+    let staged_command: Vec<str> = [
+        privileged_sudo(run), "-n", "env",
+        "PATH=$path_value",
+        "DOTFILES_EXCLUSIVE_RUN_OWNER=${run.exclusive_owner.clone() ?? env_or("DOTFILES_EXCLUSIVE_RUN_OWNER", "")}",
+        "REBUILD_PACKAGES_ROOT=${run.packages_root}",
+        "REBUILD_MEMORY_RECORDS=${run.memory_records.clone() ?? ""}",
+        "REBUILD_PHASE_FILE=${env_or("REBUILD_PHASE_FILE", "")}",
+        "REBUILD_MEASURE_MEMORY=${if run.measure_memory { "1" } else { "0" }}",
+        "REBUILD_MEMORY_SYSTEM=${env_or("REBUILD_MEMORY_SYSTEM", "")}",
+        "NIXPKGS_ALLOW_UNFREE=1",
+        "DOTFILES_REBUILD_WRAPPER=1",
+        staged, action.clone(), "$preparation_directory/request.json",
+    ]
+    let status = run_attached(staged_command, .Some(environment_of(run)))
+    try { std.sys.Fs.remove_tree(preparation_directory.clone())? } catch { _ => {} }
+    status
+}
+
+fn merged_environment(base: Vec<str>, overrides: Vec<str>) -> Vec<str> {
+    let merged: Vec<str> = []
+    for entry in base {
+        let name = entry.split("=")[0].clone()
+        let replaced = false
+        for override in overrides { if override.split("=")[0] == name { replaced = true } }
+        if !replaced { merged.push(entry.clone()) }
+    }
+    for override in overrides { merged.push(override.clone()) }
+    merged
+}
+
+fn is_executable(path: str) -> bool needs { std.sys.Fs } {
+    if path.len() == 0 { return false }
+    try {
+        let status = std.sys.Fs.stat(path)?
+        status.kind == std.sys.FileKind.File && (status.mode.to_u64() & 73) != 0
+    } catch { _ => false }
+}
+
+fn backend_switch(mut run: Run, action: str, arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    if run.backend == "darwin" { return darwin_switch(mut run, arguments) }
+    if run.backend == "nixos" { return run_nixos_rebuild(run, action, arguments) }
+    home_manager_switch(run, arguments)
+}
+
+fn backend_verify_switch_landed(run: Run) needs { std.sys.Host, std.os.Libc } {
+    if run.backend == "darwin" { darwin_verify_switch_landed(run) }
+}
+
+fn backend_after_switch(run: Run) -> i64 needs { std.sys.Host } {
+    if run.backend == "darwin" {
+        darwin_after_switch(run)
+        return 0
+    }
+    if run.backend == "nixos" {
+        if !command_on_path(run, "hyprctl") { return 0 }
+        if env_nonempty("HYPRLAND_INSTANCE_SIGNATURE").is_none() { return 0 }
+        say(":: Reloading Hyprland config...")
+        let reloaded = run_attached(["hyprctl", "reload", "config-only"], .Some(environment_of(run)))
+        if reloaded != 0 { return reloaded }
+        return run_attached(["hypr-apply-theme-colors"], .Some(environment_of(run)))
+    }
+    0
+}
+
+pub fn build_packages_without_switching(rebuild_executable: str) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let run = new_run()
+    let state_home = env_nonempty("XDG_STATE_HOME") ?? "${home_directory()}/.local/state"
+    run.packages_root = "$state_home/dotfiles/rebuild-job/built-packages"
+    ensure_nix_is_on_the_path(mut run)
+    backend_prepare_environment(mut run)
+    if run.source_revision.len() > 0 {
+        keep_packages_that_are_already_built(mut run)
+    } else {
+        match git_output(run.dotfiles.clone(), ["rev-parse", "HEAD"]) {
+            .Some(head) => { run.source_revision = head }
+            .None => return 1
+        }
+    }
+    let status = backend_switch(mut run, "switch", [])
+    status
+}
+
+pub fn run_foreground(arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let run = new_run()
+    let forwarded: Vec<str> = []
+    for argument in arguments {
+        if argument == "--measure-memory" { run.measure_memory = true } else { forwarded.push(argument.clone()) }
+    }
+    let action = "switch"
+    if forwarded.len() > 0 && forwarded[0] == "boot" {
+        if run.backend != "nixos" { abort_with(run, "rebuild boot is supported only on NixOS") }
+        action = "boot"
+        let rest: Vec<str> = []
+        for index in 1..forwarded.len() { rest.push(forwarded[index].clone()) }
+        forwarded = rest
+    }
+    run.memory_action = action.clone()
+    if !file_exists(run.dotfiles) { abort_with(run, "dotfiles directory not found at ${run.dotfiles}") }
+    ensure_nix_is_on_the_path(mut run)
+    backend_prepare_environment(mut run)
+    prepare_exclusive_rebuild_lock(mut run)
+    prepare_rebuild_memory_metrics(mut run)
+    initialize_git_submodules(run)
+    keep_packages_that_are_already_built(mut run)
+    if action == "boot" {
+        let booted = backend_switch(mut run, "boot", forwarded.clone())
+        if booted != 0 { leave(run, booted) }
+        say(":: Boot generation staged on ${run.machine}; reboot to activate.")
+        leave(run, 0)
+        return 0
+    }
+    let switched = backend_switch(mut run, "switch", forwarded.clone())
+    if switched != 0 { leave(run, switched) }
+    backend_verify_switch_landed(run)
+    record_ready()
+    if backend_after_switch(run) != 0 { warn(":: Post-switch desktop refresh did not complete.") }
+    if command_on_path(run, "clawde-redeploy") { let _ = run_attached(["clawde-redeploy"], .Some(environment_of(run))) }
+    say(":: Rebuild complete on ${run.machine}.")
+    leave(run, 0)
+    0
+}
