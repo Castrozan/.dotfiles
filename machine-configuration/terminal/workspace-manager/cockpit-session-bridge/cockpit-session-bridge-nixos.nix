@@ -7,7 +7,7 @@
 }:
 let
   cockpitSessionBridgeConfig = config.custom.cockpitSessionBridge;
-  pythonWithWebsockets = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.websockets ]);
+  accessLogin = import ./cockpit-access-login.nix { inherit pkgs; };
 
   bridgeSource = inputs.cockpit-session-bridge + "/scripts/cockpit_session_bridge";
 
@@ -42,7 +42,7 @@ in
     allowedRequestOrigin = lib.mkOption {
       type = lib.types.str;
       default = "https://lucaszanoni.com";
-      description = "Exact browser Origin the bridge accepts; an empty string disables the check and is intended for local testing only.";
+      description = "Exact browser Origin the bridge accepts; an empty string refuses every connection.";
     };
 
     serviceUser = lib.mkOption {
@@ -79,7 +79,7 @@ in
         "network.target"
       ];
       path = [ pkgs.openssh ];
-      environment = {
+      environment = accessLogin.environment // {
         COCKPIT_SESSION_BRIDGE_LISTEN_ADDRESS = cockpitSessionBridgeConfig.listenAddress;
         COCKPIT_SESSION_BRIDGE_LISTEN_PORT = toString cockpitSessionBridgeConfig.listenPort;
         COCKPIT_SESSION_BRIDGE_COMMAND_JSON = builtins.toJSON cockpitSessionBridgeConfig.sessionCommand;
@@ -91,7 +91,7 @@ in
         TMUX_TMPDIR = tmuxTemporaryDirectory;
       };
       serviceConfig = {
-        ExecStart = "${pythonWithWebsockets}/bin/python ${bridgeSource}";
+        ExecStart = "${accessLogin.pythonWithLoginCheck}/bin/python ${bridgeSource}";
         Restart = "on-failure";
         RestartSec = 2;
         User = cockpitSessionBridgeConfig.serviceUser;
