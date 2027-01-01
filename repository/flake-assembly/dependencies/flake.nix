@@ -38,7 +38,7 @@
     };
 
     quickshell-workspace-tools = {
-      url = "github:Castrozan/quickshell-workspace-tools/83304727985fab09cb4b4a687e315a1b815275c8";
+      url = "github:Castrozan/quickshell-workspace-tools/eca6da3eabf4bef20fca2baf48c5eb55fad8d19f";
       flake = false;
     };
 

@@ -1762,17 +1762,17 @@
     "quickshell-workspace-tools": {
       "flake": false,
       "locked": {
-        "lastModified": 1795900280,
-        "narHash": "sha256-ojLFsF1W+KvcfBcPoxsX5NeirEqM63ygYXBrscUa36c=",
+        "lastModified": 1798487999,
+        "narHash": "sha256-XwOeCKZjH0RswhwZsZ9eWHE5BDfopYRP9VZLc80eS3k=",
         "owner": "Castrozan",
         "repo": "quickshell-workspace-tools",
-        "rev": "83304727985fab09cb4b4a687e315a1b815275c8",
+        "rev": "eca6da3eabf4bef20fca2baf48c5eb55fad8d19f",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "quickshell-workspace-tools",
-        "rev": "83304727985fab09cb4b4a687e315a1b815275c8",
+        "rev": "eca6da3eabf4bef20fca2baf48c5eb55fad8d19f",
         "type": "github"
       }
     },
