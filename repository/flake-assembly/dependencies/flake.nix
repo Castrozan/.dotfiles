@@ -67,7 +67,7 @@
       };
     };
 
-    blood-nix.url = "github:grisetio/blood-nix/c124a2a3b0edd6a72fd8c45dd3cbafe2fd212796";
+    blood-nix.url = "github:grisetio/blood-nix/28e4247bfe367d225315dd5565651252f2b84827";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     standin.url = "github:Castrozan/standin/902b44c844ede7669c777b7557ec25ea6bec46b8";
