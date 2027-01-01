@@ -48,7 +48,7 @@
     };
 
     karabiner-recovery = {
-      url = "github:Castrozan/karabiner-recovery/2653c550184e598b5cf0dc505ccc54a81d4d121d";
+      url = "github:Castrozan/karabiner-recovery/0715f2c02a15d1cfaf0fe64a78ba06761a34aa3c";
       flake = false;
     };
 

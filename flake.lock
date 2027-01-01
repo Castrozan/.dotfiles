@@ -1252,17 +1252,17 @@
     "karabiner-recovery": {
       "flake": false,
       "locked": {
-        "lastModified": 1795903402,
-        "narHash": "sha256-QKuISU/eBxOp0yNEEIE9nl2+82Q4MCggn7J5uyqyMt0=",
+        "lastModified": 1798487994,
+        "narHash": "sha256-EEJPcawCkx2n5QMijC409Z4mG65pgc5LEEkdbkkLvD4=",
         "owner": "Castrozan",
         "repo": "karabiner-recovery",
-        "rev": "2653c550184e598b5cf0dc505ccc54a81d4d121d",
+        "rev": "0715f2c02a15d1cfaf0fe64a78ba06761a34aa3c",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "karabiner-recovery",
-        "rev": "2653c550184e598b5cf0dc505ccc54a81d4d121d",
+        "rev": "0715f2c02a15d1cfaf0fe64a78ba06761a34aa3c",
         "type": "github"
       }
     },
