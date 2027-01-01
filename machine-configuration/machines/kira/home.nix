@@ -15,7 +15,6 @@ in
 
 
     ../../../machine-configuration/development/cloud-services/aws-home-manager.nix
-    ../../../machine-configuration/operating-system/storage-maintenance/agent-logs/agent-log-compression-home-manager.nix
     ../../../machine-configuration/development/local-language-models/claude-gemma-home-manager.nix
     ../../../machine-configuration/development/kubernetes/kubeconfig-private-home-manager.nix
   ]

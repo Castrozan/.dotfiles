@@ -54,6 +54,7 @@
     ../development/version-control/sap-home-manager.nix
 
     ../operating-system/resource-monitoring/btop-home-manager.nix
+    ../operating-system/storage-maintenance/agent-logs/agent-log-compression-home-manager.nix
     ../operating-system/storage-maintenance/temporary-directory/temporary-directory-cleanup-home-manager.nix
 
     ../devices/mice/corsair-mouse/corsair-mouse-home-manager.nix

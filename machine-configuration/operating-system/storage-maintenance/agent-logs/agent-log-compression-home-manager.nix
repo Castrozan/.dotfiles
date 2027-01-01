@@ -7,7 +7,12 @@ let
       export LC_ALL=C
       work="$(/usr/bin/mktemp -d)"
       trap '/bin/rm -rf "$work"' EXIT
-      /usr/bin/find "$HOME/.claude/projects" -type f -name '*.jsonl' -size +8 -mtime +1 ! -flags +compressed -print \
+      roots=()
+      for root in "$HOME/.claude/projects" "$HOME/.codex/sessions" "$HOME/clawde/harness-home"; do
+        [ ! -d "$root" ] || roots+=("$root")
+      done
+      [ "''${#roots[@]}" -gt 0 ] || exit 0
+      /usr/bin/find "''${roots[@]}" -type f -name '*.jsonl' -size +8 -mtime +1 ! -flags +compressed -print \
         | /usr/bin/sort >"$work/settled"
       /usr/sbin/lsof -u "$(/usr/bin/id -u)" -Fn >"$work/lsof" 2>/dev/null || true
       [ -s "$work/lsof" ] || { echo "cannot tell which logs are open; compressed nothing" >&2; exit 1; }
