@@ -1,0 +1,224 @@
+namespace rebuild
+
+pub const LOG_TAIL_LINE_COUNT: u64 = 40
+pub const STILL_SWITCHING_EXIT_STATUS: i64 = 4
+pub const NO_JOB_EXIT_STATUS: i64 = 3
+
+pub struct StartOptions {
+    if_new: bool
+    tell_me: bool
+    watcher: Option<str>
+    backend_arguments: Vec<str>
+}
+
+const START_USAGE: str = "usage: rebuild [--if-new] [--tell-me] [--watcher WATCHER]"
+
+fn requester(options: StartOptions) -> Option<str> needs { std.sys.Env } {
+    match options.watcher.clone() {
+        .Some(watcher) => return .Some("${rebuild_job_state.WATCHING_PREFIX}$watcher")
+        .None => {}
+    }
+    match caller() {
+        .Some(session) => if options.tell_me { .Some("${rebuild_job_state.EVERY_OUTCOME_PREFIX}$session") } else { .Some(session) }
+        .None => .None
+    }
+}
+
+fn was_already_tried(job: rebuild_job_state.State, arguments: Vec<str>) -> bool needs { std.sys.Host } {
+    job.exit_status.is_some() && is_being_built(arguments)
+}
+
+pub fn parse_start_options(arguments: Vec<str>) -> StartOptions needs { std.sys.Host, std.os.Libc } {
+    let options = StartOptions { if_new: false, tell_me: false, watcher: .None, backend_arguments: [] }
+    let index: u64 = 0
+    while index < arguments.len() {
+        let argument = arguments[index].clone()
+        if argument == "--if-new" { options.if_new = true }
+        else if argument == "--tell-me" { options.tell_me = true }
+        else if argument == "--watcher" {
+            if index + 1 >= arguments.len() || arguments[index + 1].starts_with("-") {
+                warn("$START_USAGE\nrebuild: error: argument --watcher: expected one argument")
+                finish(2)
+            } else {
+                options.watcher = .Some(arguments[index + 1].clone())
+                index += 1
+            }
+        }
+        else if argument.starts_with("--watcher=") { options.watcher = .Some(argument[10..argument.len()].clone()) }
+        else { options.backend_arguments.push(argument.clone()) }
+        index += 1
+    }
+    options
+}
+
+fn request_rebuild(rebuild_executable: str, options: StartOptions) -> Option<i64> needs { std.sys.Host, std.os.Libc } {
+    let lock = try { hold_job_record()? } catch { _ => { warn("error: cannot lock the job record"); finish(1); return .None } }
+    let arguments = options.backend_arguments.clone()
+    let job = current_job()
+    let request: i64 = 0
+    if job_is_running(job) {
+        if is_being_built(arguments.clone()) {
+            request = job.covered_request
+            say("a rebuild with your change is already running.")
+        } else {
+            job = stepped(job, rebuild_job_state.Event.Joined { now: now_seconds(), arguments: arguments.clone() })
+            request = job.latest_request
+            say("your change joined the running rebuild.")
+        }
+    } else if options.if_new && was_already_tried(job, arguments.clone()) {
+        say("nothing new to rebuild.")
+        release_job_record(move lock)
+        return .None
+    } else if job.exit_status == .Some(0) && is_already_live(arguments.clone()) {
+        say(if revision_set_aside().is_none() { "your change is already live." } else { "your change is live, or builds in the background and follows." })
+        launch_package_build(rebuild_executable)
+        release_job_record(move lock)
+        return .None
+    } else {
+        job = launch_supervisor(rebuild_executable, job, arguments.clone())
+        request = job.latest_request
+        say("rebuild started.")
+    }
+    match requester(options) {
+        .Some(name) => { job = stepped(job, rebuild_job_state.Event.Expected { caller: name, request }) }
+        .None => {}
+    }
+    persist(job)
+    release_job_record(move lock)
+    .Some(request)
+}
+
+pub fn wait_for_request(first: rebuild_job_state.State, request: i64) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let job = first.clone()
+    if job_is_running(job) && rebuild_job_state.exit_status_of_request(job, request).is_none() {
+        say("waiting for the first build that contains your request.")
+    }
+    loop {
+        let was_running = job_is_running(job)
+        job = read_job() ?? job.clone()
+        match rebuild_job_state.exit_status_of_request(job, request) {
+            .Some(status) => return status
+            .None => {}
+        }
+        if !was_running && !job_is_running(job) {
+            let status = job.exit_status ?? 0
+            return if status != 0 { status } else { rebuild_job_state.UNRECORDED_EXIT_STATUS }
+        }
+        sleep_seconds(LIVENESS_POLL_SECONDS)
+    }
+    0
+}
+
+pub fn start(rebuild_executable: str, arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let options = parse_start_options(arguments)
+    let tell_me = options.tell_me
+    let watcher = options.watcher.clone()
+    match request_rebuild(rebuild_executable, options) {
+        .None => 0
+        .Some(request) => {
+            match watcher {
+                .Some(_) => return wait_for_request(current_job(), request)
+                .None => {}
+            }
+            let outcome = if tell_me { "how it ends" } else { "only if it fails" }
+            say("You are done: it goes live by itself, and you are messaged $outcome.")
+            0
+        }
+    }
+}
+
+pub fn status() -> i64 needs { std.sys.Host, std.os.Libc } {
+    match describe_packages() {
+        .Some(packages) => say(packages)
+        .None => {}
+    }
+    match read_job() {
+        .None => {
+            say("no rebuild has been started through this command.")
+            NO_JOB_EXIT_STATUS
+        }
+        .Some(job) => {
+            say("rebuild ${rebuild_job_state.describe(job, job_is_running(job), now_seconds())}.")
+            0
+        }
+    }
+}
+
+fn log_tail() -> str needs { std.sys.Host } {
+    joined(last_lines(lines_of(read_file(job_log_path()) ?? ""), LOG_TAIL_LINE_COUNT), "\n")
+}
+
+fn log_is_complete(job: rebuild_job_state.State) -> bool needs { std.sys.Host, std.os.Libc } {
+    let latest = read_job() ?? job.clone()
+    latest.started_at_epoch_seconds != job.started_at_epoch_seconds || !job_is_running(latest)
+}
+
+fn stream_log_until_finished(job: rebuild_job_state.State) needs { std.sys.Host, std.os.Libc } {
+    let offset: u64 = 0
+    loop {
+        let content = try { std.sys.Fs.read(job_log_path())? } catch { _ => { warn("error: no log at ${job_log_path()}"); finish(1); return } }
+        let fresh: Vec<u8> = []
+        for index in offset..content.len() { fresh.push(content[index]) }
+        offset = content.len()
+        if fresh.len() > 0 { try { std.sys.Stdio.write_out(fresh)? } catch { _ => {} } }
+        if fresh.len() == 0 {
+            if log_is_complete(job) { return }
+            sleep_seconds(LIVENESS_POLL_SECONDS)
+        }
+    }
+}
+
+pub fn log(follow: bool) -> i64 needs { std.sys.Host, std.os.Libc } {
+    match read_job() {
+        .None => status()
+        .Some(job) => {
+            if follow {
+                stream_log_until_finished(job)
+                return 0
+            }
+            say(log_tail())
+            0
+        }
+    }
+}
+
+pub fn cancel() -> i64 needs { std.sys.Host, std.os.Libc } {
+    let lock = try { hold_job_record()? } catch { _ => { warn("error: cannot lock the job record"); finish(1); return 1 } }
+    let recorded = read_job()
+    let job = recorded ?? rebuild_job_state.empty()
+    let rebuild_is_running = recorded.is_some() && job_is_running(job)
+    let hold = try { hold_activation()? } catch { _ => { release_job_record(move lock); warn("error: cannot hold the phase file"); finish(1); return 1 } }
+    if rebuild_is_running && !hold.may_stop {
+        say("the rebuild is already switching and ends in seconds.")
+        release_activation(move hold)
+        release_job_record(move lock)
+        return STILL_SWITCHING_EXIT_STATUS
+    }
+    let stopped: Vec<i64> = if rebuild_is_running { descendants(job.supervisor_process_id) } else { [] }
+    match running_process_id() {
+        .Some(process_id) => { for id in descendants(process_id) { stopped.push(id) } }
+        .None => {}
+    }
+    if stopped.len() > 0 { stop_processes(stopped.clone()) }
+    let leftovers = system_lock_holders()
+    if leftovers.len() > 0 { stop_processes(leftovers.clone()) }
+    release_activation(move hold)
+    let served: Vec<str> = []
+    if rebuild_is_running {
+        served = rebuild_job_state.served_callers(job, job.latest_request)
+        let ended = stepped(job, rebuild_job_state.Event.Ended { now: now_seconds(), exit_status: rebuild_job_state.CANCELLED_EXIT_STATUS })
+        persist(stepped(ended, rebuild_job_state.Event.LeftOut { names: served.clone() }))
+    }
+    release_job_record(move lock)
+    if stopped.len() == 0 && leftovers.len() == 0 {
+        say("no rebuild is running.")
+        return NO_JOB_EXIT_STATUS
+    }
+    if system_lock_holders().len() > 0 {
+        say("something still holds the rebuild lock; run this again.")
+        return rebuild_job_state.UNRECORDED_EXIT_STATUS
+    }
+    tell_of_cancellation(served)
+    say("rebuild cancelled; the lock is free.")
+    0
+}
