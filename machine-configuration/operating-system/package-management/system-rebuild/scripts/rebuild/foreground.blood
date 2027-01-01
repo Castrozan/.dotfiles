@@ -391,7 +391,7 @@ pub fn run_after_switch() -> i64 needs { std.sys.Host, std.os.Libc } {
 
 fn reload_hammerspoon_config() needs { std.sys.Host } {
     let cli = find_on_path("hs", env_or("PATH", "")) ?? "/opt/homebrew/bin/hs"
-    let usable = try { std.sys.Fs.stat(cli.clone())?.mode.to_u64() & 73 } catch { _ => 0 }
+    let usable = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(cli.clone()))?.mode.to_u64() & 73 } catch { _ => 0 }
     if usable == 0 { return }
     let _ = run_silenced([cli, "-c", "hs.reload()"], 5)
 }
@@ -531,7 +531,7 @@ fn merged_environment(base: Vec<str>, overrides: Vec<str>) -> Vec<str> {
 fn is_executable(path: str) -> bool needs { std.sys.Fs } {
     if path.len() == 0 { return false }
     try {
-        let status = std.sys.Fs.stat(path)?
+        let status = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?
         status.kind == std.sys.FileKind.File && (status.mode.to_u64() & 73) != 0
     } catch { _ => false }
 }

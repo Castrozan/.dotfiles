@@ -20,7 +20,7 @@ pub fn find_on_path(name: str, path: str) -> Option<str> needs { std.sys.Fs } {
     for directory in path.split(":") {
         let candidate = "${directory}/$name"
         try {
-            let status = std.sys.Fs.stat(candidate)?
+            let status = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(candidate))?
             if status.kind == std.sys.FileKind.File && (status.mode.to_u64() & 73) != 0 { return .Some(candidate) }
         } catch { _ => {} }
     }
