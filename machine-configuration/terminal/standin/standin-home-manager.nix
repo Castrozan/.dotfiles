@@ -60,6 +60,6 @@ in
   '';
 
   home.activation.linkReplacedCommands = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    run ${standin}/bin/standin link || echo "standin could not link its commands, so the originals run" >&2
+    run env PATH="${config.home.path}/bin:$PATH" ${standin}/bin/standin link || echo "standin could not link its commands, so the originals run" >&2
   '';
 }
