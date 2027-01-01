@@ -1,0 +1,268 @@
+namespace rebuild
+
+pub const READY_LOCK_NAME: str = "ready-packages.lock"
+pub const HELD_LOCK_NAME: str = "held-packages.lock"
+pub const SET_ASIDE_HELD_LOCK_NAME: str = "held-packages-set-aside.lock"
+pub const ATTEMPTED_LOCK_NAME: str = "attempted-packages.lock"
+pub const BUILT_PACKAGES_ROOT_NAME: str = "built-packages"
+pub const PACKAGE_BUILD_RECORD_NAME: str = "package-build.json"
+
+pub fn field(value: Json, key: str) -> Json {
+    member_of(value, key) ?? Json.Null
+}
+
+pub fn hex_of(bytes: [u8]) -> str {
+    let digits = "0123456789abcdef"
+    let out = ""
+    for index in 0..bytes.len() {
+        let byte = bytes[index].to_u64()
+        out.push(digits[byte >> 4..(byte >> 4) + 1].clone())
+        out.push(digits[byte & 15..(byte & 15) + 1].clone())
+    }
+    out
+}
+
+pub fn sha256_hex(pieces: Vec<Vec<u8>>) -> str {
+    let hasher = std.crypto.Sha256.new()
+    for piece in pieces { hasher.update(piece) }
+    let digest = hasher.finish()
+    hex_of(digest)
+}
+
+pub fn bytes_of_text(text: str) -> Vec<u8> {
+    let raw: Vec<u8> = []
+    for index in 0..text.len() { raw.push(text.byte(index)) }
+    raw
+}
+
+pub fn read_lock(name: str) -> Option<Json> needs { std.sys.Env, std.sys.Fs } {
+    read_json_record(state_path(name))
+}
+
+pub fn write_lock(name: str, lock: Json) -> str needs { std.sys.Env, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+    let written = try {
+        write_record_text(name, dumps_indented(lock, 2))?
+        true
+    } catch { _ => false }
+    if !written {
+        warn("error: could not write ${state_path(name)}")
+        finish(1)
+    }
+    state_path(name)
+}
+
+pub fn committed_lock(revision: str) -> Option<Json> needs { std.sys.Env, std.sys.Process } {
+    match git_here(["show", "$revision:flake.lock"]) {
+        .None => .None
+        .Some(text) => try { Option.Some(loads(text)?) } catch { _ => Option.None }
+    }
+}
+
+fn node_of(lock: Json, name: str) -> Json {
+    field(field(lock, "nodes"), name)
+}
+
+pub fn dependency_inputs(lock: Json) -> Json {
+    let root = text_of(member_of(lock, "root")) ?? ""
+    let name = match field(field(node_of(lock, root), "inputs"), "dependencies") {
+        Json.Text { value } => value.clone()
+        _ => ""
+    }
+    field(node_of(lock, name), "inputs")
+}
+
+pub fn resolved_input(lock: Json, name: str) -> Json {
+    let node = node_of(lock, name)
+    let inputs: Vec<Member> = []
+    match field(node, "inputs") {
+        Json.Object { members } => {
+            for member in members {
+                match member.value {
+                    Json.Text { value } => inputs.push(Member { key: member.key.clone(), value: resolved_input(lock, value) })
+                    _ => inputs.push(Member { key: member.key.clone(), value: member.value.clone() })
+                }
+            }
+        }
+        _ => {}
+    }
+    Json.Object { members: [
+        Member { key: "locked", value: field(node, "locked") },
+        Member { key: "inputs", value: Json.Object { members: inputs } },
+    ] }
+}
+
+fn moves_with_package_updates(node: Json) -> bool {
+    let original = field(node, "original")
+    let kind = text_of(member_of(original, "type")) ?? ""
+    (kind == "github" || kind == "tarball") && member_of(original, "rev").is_none()
+}
+
+fn may_be_held(wanted_node: Json, ready_node: Json) -> bool {
+    json_equal(field(wanted_node, "original"), field(ready_node, "original")) && (moves_with_package_updates(wanted_node) || json_equal(field(wanted_node, "locked"), field(ready_node, "locked")))
+}
+
+pub fn held_inputs(wanted: Json, ready: Option<Json>) -> Vec<Member> {
+    let held: Vec<Member> = []
+    match ready {
+        .None => {}
+        .Some(ready_lock) => {
+            let ready_inputs = dependency_inputs(ready_lock)
+            match dependency_inputs(wanted) {
+                Json.Object { members } => {
+                    for member in members {
+                        match member.value {
+                            Json.Text { value: wanted_target } => match member_of(ready_inputs, member.key) {
+                                .Some(Json.Text { value: ready_target }) => {
+                                    if may_be_held(node_of(wanted, wanted_target), node_of(ready_lock, ready_target)) {
+                                        if !json_equal(resolved_input(wanted, wanted_target), resolved_input(ready_lock, ready_target)) {
+                                            held.push(Member { key: member.key.clone(), value: Json.Text { value: ready_target.clone() } })
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    held
+}
+
+fn has_node(nodes: Vec<Member>, name: str) -> Option<u64> {
+    for index in 0..nodes.len() {
+        if nodes[index].key == name { return .Some(index) }
+    }
+    .None
+}
+
+fn adopt_node(mut nodes: Vec<Member>, ready: Json, name: str) -> str {
+    let adopted_name = "ready-$name"
+    if has_node(nodes, adopted_name).is_some() { return adopted_name }
+    let node = node_of(ready, name)
+    nodes.push(Member { key: adopted_name.clone(), value: node.clone() })
+    let position = nodes.len() - 1
+    match field(node, "inputs") {
+        Json.Object { members } => {
+            let adopted_inputs: Vec<Member> = []
+            for member in members {
+                match member.value {
+                    Json.Text { value } => adopted_inputs.push(Member { key: member.key.clone(), value: Json.Text { value: adopt_node(mut nodes, ready, value) } })
+                    _ => adopted_inputs.push(Member { key: member.key.clone(), value: member.value.clone() })
+                }
+            }
+            nodes[position] = Member { key: adopted_name.clone(), value: set_member(node, "inputs", Json.Object { members: adopted_inputs }) }
+        }
+        _ => {}
+    }
+    adopted_name
+}
+
+pub fn lock_with_held_packages(wanted: Json, ready: Json, held: Vec<Member>) -> Json {
+    let nodes: Vec<Member> = match field(wanted, "nodes") {
+        Json.Object { members } => members.clone()
+        _ => []
+    }
+    let adopted: Vec<Member> = []
+    for entry in held {
+        let target = text_of(.Some(entry.value.clone())) ?? ""
+        adopted.push(Member { key: entry.key.clone(), value: Json.Text { value: adopt_node(mut nodes, ready, target) } })
+    }
+    let root = text_of(member_of(wanted, "root")) ?? ""
+    let dependencies_name = match field(field(node_of(wanted, root), "inputs"), "dependencies") {
+        Json.Text { value } => value.clone()
+        _ => ""
+    }
+    match has_node(nodes, dependencies_name) {
+        .Some(position) => {
+            let node = nodes[position].value.clone()
+            let inputs = field(node, "inputs")
+            for entry in adopted { inputs = set_member(inputs, entry.key, entry.value) }
+            nodes[position] = Member { key: dependencies_name.clone(), value: set_member(node, "inputs", inputs) }
+        }
+        .None => {}
+    }
+    set_member(wanted, "nodes", Json.Object { members: nodes })
+}
+
+pub fn package_set_identity(lock: Json) -> str {
+    let moving: Vec<Member> = []
+    match dependency_inputs(lock) {
+        Json.Object { members } => {
+            for member in members {
+                match member.value {
+                    Json.Text { value } => {
+                        if moves_with_package_updates(node_of(lock, value)) {
+                            moving.push(Member { key: member.key.clone(), value: resolved_input(lock, value) })
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
+    }
+    sha256_hex([bytes_of_text(dumps_sorted(Json.Object { members: moving }))])
+}
+
+pub fn held_package_names() -> Option<Vec<str>> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match committed_lock("HEAD") {
+        .None => .None
+        .Some(wanted) => {
+            let names: Vec<str> = []
+            for entry in held_inputs(wanted, read_lock(READY_LOCK_NAME)) { names.push(entry.key.clone()) }
+            .Some(names)
+        }
+    }
+}
+
+pub fn pending_update() -> Option<Json> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match committed_lock("HEAD") {
+        .None => .None
+        .Some(wanted) => if held_inputs(wanted, read_lock(READY_LOCK_NAME)).len() > 0 { .Some(wanted) } else { .None }
+    }
+}
+
+fn wanted_lock() -> Option<Json> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match env_nonempty("REBUILD_SOURCE_REVISION") {
+        .Some(revision) => committed_lock(revision)
+        .None => read_json_record("${dotfiles_checkout()}/flake.lock")
+    }
+}
+
+pub fn hold() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let is_background_build = env_nonempty("REBUILD_PACKAGES_ROOT").is_some()
+    if !is_background_build { remove_file(state_path(ATTEMPTED_LOCK_NAME)) }
+    let wanted = match wanted_lock() {
+        .Some(lock) => lock
+        .None => {
+            warn("error: could not read the wanted flake.lock")
+            finish(1)
+            Json.Null
+        }
+    }
+    let ready = read_lock(READY_LOCK_NAME)
+    let held = held_inputs(wanted, ready.clone())
+    if held.len() == 0 {
+        if !is_background_build { let _ = write_lock(ATTEMPTED_LOCK_NAME, wanted) }
+        return ""
+    }
+    let names: Vec<str> = []
+    for entry in held { names.push(entry.key.clone()) }
+    warn(":: Changed packages are not built yet, so this keeps: ${joined(names, ", ")}")
+    let held_lock_name = if is_background_build { SET_ASIDE_HELD_LOCK_NAME } else { HELD_LOCK_NAME }
+    write_lock(held_lock_name, lock_with_held_packages(wanted, ready ?? Json.Null, held))
+}
+
+pub fn record_ready() needs { std.sys.Env, std.sys.Fs } {
+    let attempted = state_path(ATTEMPTED_LOCK_NAME)
+    if file_exists(attempted) {
+        try { replace_file(attempted, state_path(READY_LOCK_NAME))? } catch { _ => {} }
+        if revision_set_aside().is_some() { return }
+        remove_file(state_path(BUILT_PACKAGES_ROOT_NAME))
+        remove_file(state_path(PACKAGE_BUILD_RECORD_NAME))
+    }
+}
