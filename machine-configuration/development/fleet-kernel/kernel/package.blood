@@ -1,4 +1,0 @@
-Package {
-    name: "fleet_kernel"
-    entry: "fleet_kernel.main"
-}

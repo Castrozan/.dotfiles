@@ -367,6 +367,7 @@
         "cockpit-session-bridge": "cockpit-session-bridge",
         "deploy-rs": "deploy-rs",
         "devenv": "devenv",
+        "fleet-kernel": "fleet-kernel",
         "google-workspace-cli": "google-workspace-cli",
         "hex": "hex",
         "home-assistant": "home-assistant",
@@ -661,6 +662,23 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "fleet-kernel": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798772521,
+        "narHash": "sha256-kmS4LePXPEvZjbIIDYwAZZSlGBR+vdJCaSfkcgtsYtg=",
+        "owner": "Castrozan",
+        "repo": "fleet-kernel",
+        "rev": "8b7540d1f3b673d9a9f372c43ac15a6bfb97eaea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Castrozan",
+        "repo": "fleet-kernel",
+        "rev": "8b7540d1f3b673d9a9f372c43ac15a6bfb97eaea",
         "type": "github"
       }
     },

@@ -7,7 +7,7 @@ let
   kernel = inputs.blood-nix.lib.${pkgs.stdenv.hostPlatform.system}.buildBloodPackage {
     pname = "fleet-kernel";
     version = "0.1.0";
-    src = ./kernel;
+    src = "${inputs.fleet-kernel}/kernel";
     extraTestFlags = [ "--timeout=120" ];
   };
   settings = (pkgs.formats.json { }).generate "fleet-kernel.json" {

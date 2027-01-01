@@ -1,28 +1,6 @@
 {
   "surfaces": [
     {
-      "name": "fleet-kernel-command",
-      "paths": [
-        "machine-configuration/development/fleet-kernel/kernel",
-        "machine-configuration/development/fleet-kernel/replay"
-      ],
-      "inputs": [
-        "replay",
-        "transcripts",
-        "--tools",
-        "Bash"
-      ],
-      "prepare": [
-        "sh",
-        "-c",
-        "export BLOOD_CACHE_DIR=$REPLAY_CACHE/$(basename $PWD)-$(blood --version | cut -d' ' -f2); mkdir -p -m 700 $BLOOD_CACHE_DIR; cd machine-configuration/development/fleet-kernel/kernel && sed -i.whole /test_deps/d package.blood && rm package.lock && exec blood --db $BLOOD_CACHE_DIR/store build --dev --frozen -o $OLDPWD/fleet-kernel ."
-      ],
-      "runner": [
-        "python3",
-        "machine-configuration/development/fleet-kernel/replay/run_command_judgements.py"
-      ]
-    },
-    {
       "name": "standin",
       "paths": [
         "machine-configuration/terminal/standin/config",

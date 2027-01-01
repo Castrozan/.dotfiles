@@ -73,6 +73,10 @@
     standin.url = "github:Castrozan/standin/902b44c844ede7669c777b7557ec25ea6bec46b8";
     standin.inputs.nixpkgs.follows = "nixpkgs";
 
+    fleet-kernel = {
+      url = "github:Castrozan/fleet-kernel/8b7540d1f3b673d9a9f372c43ac15a6bfb97eaea";
+      flake = false;
+    };
     sap = {
       url = "github:Castrozan/sap/ff862c03489b2d43a15f811bc0728f426bc348c1";
       flake = false;
