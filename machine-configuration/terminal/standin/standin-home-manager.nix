@@ -11,6 +11,9 @@ let
   standin = inputs.standin.packages.${system}.default;
 
   release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_29;
+  linuxOnlyProgram =
+    package:
+    pkgs.callPackage package { blood = inputs.blood-nix.legacyPackages.${system}.blood_0_0_28; };
 
   bloodProgram =
     name:
@@ -37,6 +40,12 @@ in
     "bgrep"
     "bjq"
   ]
+  ++ lib.optionals (system == "x86_64-linux") (
+    map linuxOnlyProgram [
+      ./brep-package.nix
+      ./burl-package.nix
+    ]
+  )
   ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
     pkgs.ffmpeg
     (pkgs.callPackage ./gsed-package.nix { })

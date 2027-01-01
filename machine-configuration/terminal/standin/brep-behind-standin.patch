@@ -1,0 +1,84 @@
+diff --git a/find/main.blood b/find/main.blood
+index ff004dc..7533c6d 100644
+--- a/find/main.blood
++++ b/find/main.blood
+@@ -19,11 +19,11 @@ pub fn begins_expression(a: [u8]) -> bool { (a.len > 1 && a[0] == '-') || std.by
+ priv fn diagnose(args: Vec<std.bytes.Bytes>) -> u8 needs { std.sys.Env, std.os.Libc, textlib.Sys } {
+     let utf8: bool = match textlib.read_locale() { .Some(l) => l.utf8, .None => true }
+     let f: Fault = find_fault(args, utf8)
+     if f.text.len() > 0 { std.os.write_stderr(f.text); return 1 }
+     std.os.write_stderr("find: unsupported expression, option or locale\n")
+-    1
++    2
+ }
+ 
+ priv struct Plan { roots: Vec<std.bytes.Bytes>, expression: Expression, utf8: bool }
+ 
+ priv fn read_args(args: Vec<std.bytes.Bytes>) -> Plan needs { std.sys.Env, std.os.Libc, textlib.Sys } fails { Defer } {
+diff --git a/lib/locale.blood b/lib/locale.blood
+index 22536ae..7326b69 100644
+--- a/lib/locale.blood
++++ b/lib/locale.blood
+@@ -16,11 +16,11 @@ priv const HOME: str = "/usr/lib/locale/"
+ 
+ /// `.None` for a locale that belongs to the original. When one kind names a locale that isn't
+ /// installed, all of them are plain C.
+ pub fn read_locale() -> Option<Locale> needs { std.sys.Env, std.os.Libc } {
+     // The locales lie somewhere else.
+-    if is_set("LOCPATH") || is_set("LOCALE_ARCHIVE") { return .None }
++    if is_set("LOCPATH") { return .None }
+     let l: Locale = Locale { utf8: false, sorts: false, english: false }
+     let all: std.bytes.Bytes = value_of("LC_ALL")
+     let lang: std.bytes.Bytes = if all.len() > 0 { std.bytes.Bytes.new() } else { value_of("LANG") }
+     // The last name that was found installed.
+     let found: std.bytes.Bytes = std.bytes.Bytes.new()
+@@ -79,11 +79,11 @@ priv fn is_english(list: [u8]) -> bool {
+     }
+     true
+ }
+ 
+ /// Whether glibc finds the locale `name`, or `.None` where it might take a similar one.
+-priv fn is_installed(name: [u8], language: [u8]) -> Option<bool> needs { std.os.Libc } {
++priv fn is_installed(name: [u8], language: [u8]) -> Option<bool> needs { std.sys.Env, std.os.Libc } {
+     let known: std.bytes.Bytes = std.bytes.Bytes.new()
+     known.push_bytes(language)
+     known.push_str(".utf8")
+     for b in known.view_of() { if b == '/' || b == '@' { return .None } }
+     if is_archived(known) || is_folder(known) || is_folder(name) { return .Some(true) }
+@@ -103,12 +103,14 @@ priv fn is_folder(name: [u8]) -> bool needs { std.os.Libc } {
+     path.push_str("/LC_CTYPE")
+     try { let _ = stat_path(path)?; true } catch { std.os.Errno { .. } => false }
+ }
+ 
+ /// Looks `name` up in the table of `locale-archive`, which most systems keep all locales in.
+-priv fn is_archived(name: [u8]) -> bool needs { std.os.Libc } {
+-    let fd: std.os.Fd = std.os.open_bytes("${HOME}locale-archive", 0x80000, 0u32) catch { std.os.Errno { .. } => return false }
++priv fn is_archived(name: [u8]) -> bool needs { std.sys.Env, std.os.Libc } {
++    let path: std.bytes.Bytes = value_of("LOCALE_ARCHIVE")
++    if path.len() == 0 { path.push_str("${HOME}locale-archive") }
++    let fd: std.os.Fd = std.os.open_bytes(path.view_of(), 0x80000, 0u32) catch { std.os.Errno { .. } => return false }
+     let raw: i32 = std.os.into_raw(move fd)
+     let there: bool = find_archived(raw, name)
+     std.os.close_quiet(std.os.from_raw(raw))
+     there
+ }
+diff --git a/run.c b/run.c
+index 3c58724..0e1649f 100644
+--- a/run.c
++++ b/run.c
+@@ -65,14 +65,13 @@ void core_run(char **argv, int folder, int no_input, struct fate *f) {
+   if (got < 0) f->status = 1 << 8;
+   f->why = why;
+ }
+ 
+ /* What this was started as, for messages. */
+-extern char *program_invocation_name;
+ ul core_name(char *out, ul size) {
+   ul n = 0;
+-  for (const char *p = program_invocation_name; p && p[n] && n < size; n++) out[n] = p[n];
++  for (const char *p = TOOL; p[n] && n < size; n++) out[n] = p[n];
+   return n;
+ }
+ 
+ extern int __real_pthread_create(unsigned long *, const void *, void *(*)(void *), void *), pthread_join(unsigned long, void **), usleep(unsigned);
+ extern long write(int, const void *, ul);

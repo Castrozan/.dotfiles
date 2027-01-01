@@ -1,3 +1,29 @@
+[curl]
+program = burl
+original-for = -[!-]*[cdhvEFJKMPQTUVXZ]*
+original-for = -[cdhvEFJKMPQTUVXZ]*
+original-for = --cert*
+original-for = --config*
+original-for = --cookie-jar*
+original-for = --data*
+original-for = --form*
+original-for = --help*
+original-for = --http[23]*
+original-for = --json*
+original-for = --manual
+original-for = --remote-header-name
+original-for = --request*
+original-for = --trace*
+original-for = --upload-file*
+original-for = --url-query*
+original-for = --verbose
+original-for = --version
+original-for = *errormsg*
+original-for = [!hH]*://*
+original-for = *://* *
+rejection = curl: option
+rejection = curl: NTLM and Negotiate
+
 [du]
 program = bdu
 only-with-option = -sh
@@ -56,6 +82,30 @@ original-for = *side_data*
 original-for = *disposition*
 original-for = *packet*
 original-for = *frame=*
+
+[find]
+program = brep-find
+original-for = -delete
+original-for = -exec*
+original-for = -fls
+original-for = -fprint*
+original-for = -ok*
+original-for = --help
+original-for = -help
+original-for = --version
+original-for = -version
+rejection = find: unsupported
+
+[grep]
+program = brep
+original-for = -P*
+original-for = -[!-]*P*
+original-for = --perl-regexp
+original-for = -V
+original-for = --help
+original-for = --version
+original-for = *\\[!][(){}|+?<>bBwWsS'`0-9.*^$\\]*
+rejection = grep: unsupported
 
 [jq]
 program = bjq

@@ -1,0 +1,69 @@
+diff --git a/src/run.blood b/src/run.blood
+index baf4446..f15e70d 100644
+--- a/src/run.blood
++++ b/src/run.blood
+@@ -1357,11 +1357,11 @@ priv fn use_netrc(mut x: Run, t: Target) needs { Exec, std.sys.Env } fails { Sto
+     }
+ }
+ 
+ priv fn unreached(x: Run, host: str, port: u16, begun: u64, e: DialError) -> Stop needs { std.sys.Clock } {
+     let ms = (std.sys.Clock.now() - begun) / 1_000_000
+-    let nobody = if x.o.unix != "" { "Failed to connect to $host port $port over ${x.o.unix} after $ms ms: Could not connect to server" } else { "Failed to connect to $host port $port after $ms ms: Could not connect to server" }
++    let nobody = if x.o.unix != "" { "Failed to connect to $host port $port over ${x.o.unix} after $ms ms: Could not connect to server" } else { "Failed to connect to $host:$port after $ms ms: Could not connect to server" }
+     match e {
+         .Timeout { .. } => failed(28, "Connection timed out after $ms milliseconds"),
+         .Refused => failed(7, nobody),
+         .Unbound { errno } => failed(45, "Couldn't bind to '${x.o.interface}' with errno $errno: ${errno_text(errno)}"),
+         .Failed { code, text } => failed(code, if text == "" { nobody } else { text }),
+diff --git a/src/secure.blood b/src/secure.blood
+index b583349..1b79050 100644
+--- a/src/secure.blood
++++ b/src/secure.blood
+@@ -34,16 +34,16 @@ priv const BUNDLES: [str; 4] = ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/
+ pub fn Trust.load(w: Wanted) -> Trust needs { Exec, std.sys.Env, std.sys.Fs, awslc.Native, std.Unsafe } fails { Stop } {
+     let t = w.tls.clone()
+     if t.ca_file == "" && t.ca_folder == "" && !t.insecure {
+         if std.sys.Env.var("CURL_CA_BUNDLE") is .Some(v) { t.ca_file = v.clone() } else {
+             t.ca_folder = std.sys.Env.var("SSL_CERT_DIR") ?? ""
+-            t.ca_file = std.sys.Env.var("SSL_CERT_FILE") ?? ""
++            t.ca_file = std.sys.Env.var("SSL_CERT_FILE") ?? std.sys.Env.var("NIX_SSL_CERT_FILE") ?? ""
+         }
+     }
+     let file = t.ca_file.clone()
+     let folder = if t.ca_folder != "" { t.ca_folder.clone() } else { FOLDER.clone() }
+-    if file == "" && !t.insecure && facts_of("$folder/ca-certificates.crt", true) is .None && t.ca_folder == "" {
++    if file == "" && !t.insecure && t.ca_folder == "" {
+         for b in BUNDLES { if file == "" && facts_of(b, true) is .Some(_) { file = b.clone() } }
+         if file == "" && facts_of(folder, true) is .None { fail wrong(77, "error setting certificate file: ${BUNDLES[0]}") }
+     }
+     // A folder of one's own comes beside the system's bundle, as in Debian's curl.
+     if t.ca_folder != "" && file == "" { for b in BUNDLES { if file == "" && facts_of(b, true) is .Some(_) { file = b.clone() } } }
+@@ -142,20 +142,27 @@ priv const SAID: [(str, str); 9] = [
+ /// The OpenSSL of Debian 13, which the messages of its curl name.
+ priv const OPENSSL: str = "OpenSSL/3.5.7"
+ 
+ priv fn words_for(code: str) -> Option<str> { .Some("OpenSSL SSL_read: $OPENSSL: error:$code, errno 0") }
+ 
++priv fn verify_result(said: str) -> str {
++    for (words, number) in [("certificate has expired", "10"), ("self-signed certificate", "18"), ("self-signed certificate in certificate chain", "19"), ("unable to get local issuer certificate", "20")] {
++        if said == words { return "SSL certificate OpenSSL verify result: $said ($number)" }
++    }
++    "SSL certificate problem: $said"
++}
++
+ /// The code and the words for a handshake that failed.
+ pub fn handshake_error(why: str, refused: bool, host: str) -> (u8, str) {
+     let said = if why.starts_with("tls: ") { why[5..].clone() } else { why.clone() }
+     if refused {
+         // OpenSSL writes it with a hyphen now.
+         if said.contains("ostname mismatch") || said.contains("IP address mismatch") {
+             let kind = if is_quad(host) { "ipv4 address" } else if host.contains(":") { "ipv6 address" } else { "hostname" }
+             return (60, "SSL: no alternative certificate subject name matches target $kind '$host'")
+         }
+-        return (60, "SSL certificate problem: ${said.replace("self signed", "self-signed")}")
++        return (60, verify_result(said.replace("self signed", "self-signed")))
+     }
+     if said == "cut off" || said == "the connection broke" { return (35, "Recv failure: Connection reset by peer") }
+     if said == "HANDSHAKE_FAILURE_ON_CLIENT_HELLO" { said = "SSLV3_ALERT_HANDSHAKE_FAILURE" }
+     for (name, code) in [("WRONG_VERSION_NUMBER", "0A00010B:SSL routines::wrong version number"), ("TLSV1_ALERT_PROTOCOL_VERSION", "0A00042E:SSL routines::tlsv1 alert protocol version"), ("SSLV3_ALERT_HANDSHAKE_FAILURE", "0A000410:SSL routines::ssl/tls alert handshake failure"), ("UNSUPPORTED_PROTOCOL", "0A000102:SSL routines::unsupported protocol")] {
+         if name == said { return (35, "TLS connect error: error:$code") }
