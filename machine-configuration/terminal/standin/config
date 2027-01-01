@@ -97,7 +97,7 @@ original-for = -version
 rejection = find: unsupported
 
 [git grep]
-program = /usr/bin/git
+program = /etc/profiles/per-user/lucas.zanoni/bin/git
 only-with-argument = *\\[bswBSW]*
 option-with-value = -C
 option-with-value = -c
