@@ -220,3 +220,41 @@ pub fn spawn_detached(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std
         }
     } catch { _ => Option.None }
 }
+
+pub fn run_with_input(argv: Vec<str>, environment: Option<Vec<str>>, input: str) -> i64 needs { std.sys.Process } {
+    let command = command_of(argv, environment, .Capture, .Capture)
+    let options = std.sys.SpawnOptions.piped()
+    let child = try { std.sys.spawn_io(command, options)? } catch { _ => return 127 }
+    let wrote = try { std.sys.IoChild.write_all(mut child, std.bytes.of_str(input))?; true } catch { _ => false }
+    std.sys.IoChild.close_stdin(mut child)
+    try { status_code(std.sys.IoChild.close(move child)?.status) } catch { _ => 127 }
+}
+
+pub fn run_teed(argv: Vec<str>, environment: Option<Vec<str>>, log_path: str) -> i64 needs { std.sys.Host } {
+    let command = command_of(argv, environment, .Capture, .MergeStdout)
+    let options = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Capture, stderr: .MergeStdout, own_group: false, reset_sigpipe: false, detached: false }
+    let log = try { std.sys.Fs.open(log_path, std.sys.OpenHow.ReadWriteCreateTrunc)? } catch { _ => return 127 }
+    let child = try { std.sys.spawn_io(command, options)? } catch { _ => { std.sys.Fs.close_quiet(move log); return 127 } }
+    let buffer = std.bytes.Bytes.new()
+    let finished = false
+    while !finished {
+        buffer.clear()
+        let count = try { std.sys.IoChild.read_stdout_within(mut child, mut buffer, 200000000)? } catch { _ => 0 }
+        if count > 0 {
+            try { std.sys.Stdio.write_out(buffer.view_of())? } catch { _ => {} }
+            try { std.sys.Fs.write_all(log, buffer.view_of())? } catch { _ => {} }
+        }
+        let exit = try { std.sys.IoChild.try_wait(mut child)? } catch { _ => Option.Some(std.sys.Exit.Unknown) }
+        if exit.is_some() {
+            finished = true
+            buffer.clear()
+            let rest = try { std.sys.IoChild.read_stdout_within(mut child, mut buffer, 1000000)? } catch { _ => 0 }
+            if rest > 0 {
+                try { std.sys.Stdio.write_out(buffer.view_of())? } catch { _ => {} }
+                try { std.sys.Fs.write_all(log, buffer.view_of())? } catch { _ => {} }
+            }
+        }
+    }
+    std.sys.Fs.close_quiet(move log)
+    try { status_code(std.sys.IoChild.close_exit(move child)?) } catch { _ => 127 }
+}
