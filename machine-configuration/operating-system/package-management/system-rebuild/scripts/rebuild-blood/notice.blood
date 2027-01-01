@@ -1,0 +1,133 @@
+namespace rebuild
+
+pub const DELIVERY_TIMEOUT_SECONDS: u64 = 30
+pub const QUOTED_ERROR_LINES: u64 = 6
+pub const QUOTED_LINE_CHARACTERS: u64 = 200
+
+pub fn caller() -> Option<str> needs { std.sys.Env } {
+    match env_nonempty("CLAUDE_CODE_SESSION_ID") {
+        .Some(session) => .Some(session)
+        .None => env_nonempty("REX_BLOCK")
+    }
+}
+
+pub fn machine() -> str needs { std.sys.Env, std.sys.Stdio, std.os.Libc } {
+    match env_value("REBUILD_MACHINE_ALIAS") {
+        .Some(alias) => alias
+        .None => {
+            warn("error: REBUILD_MACHINE_ALIAS is not set")
+            finish(1)
+            ""
+        }
+    }
+}
+
+fn user_name() -> str needs { std.sys.Env } {
+    env_nonempty("LOGNAME") ?? (env_nonempty("USER") ?? (env_nonempty("LNAME") ?? (env_nonempty("USERNAME") ?? "")))
+}
+
+pub fn command_path(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    find_on_path(name, "${env_or("PATH", "")}:/etc/profiles/per-user/${user_name()}/bin")
+}
+
+pub fn delivered(command: Vec<str>) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match command_path(command[0]) {
+        .None => false
+        .Some(executable) => {
+            let argv: Vec<str> = [executable]
+            for index in 1..command.len() { argv.push(command[index].clone()) }
+            (run_silenced(argv, DELIVERY_TIMEOUT_SECONDS) ?? 1) == 0
+        }
+    }
+}
+
+pub fn tell_session(session: str, text: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    delivered(["a2a", "notify", session, text, "--sender", "rebuild"])
+}
+
+pub fn tell_lucas(text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if !delivered(["agent-notify", "rebuild", text, "--without-reopen"]) {
+        say("Lucas could not be told on Discord: $text")
+    }
+}
+
+fn is_word_byte(byte: u8) -> bool {
+    (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 95 || byte >= 128
+}
+
+fn lower_byte(byte: u8) -> u8 {
+    if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+}
+
+fn contains_folded(line: str, needle: str, whole_word: bool) -> bool {
+    if needle.len() > line.len() { return false }
+    for start in 0..(line.len() - needle.len() + 1) {
+        let matches = true
+        for offset in 0..needle.len() {
+            if lower_byte(line.byte(start + offset)) != needle.byte(offset) { matches = false; break }
+        }
+        if !matches { continue }
+        if !whole_word { return true }
+        let before_is_word = start > 0 && is_word_byte(line.byte(start - 1))
+        let after = start + needle.len()
+        let after_is_word = after < line.len() && is_word_byte(line.byte(after))
+        if !before_is_word && !after_is_word { return true }
+    }
+    false
+}
+
+pub fn is_error_line(line: str) -> bool {
+    contains_folded(line, "error", true) || contains_folded(line, "cannot build", false) || contains_folded(line, "reason:", false) || contains_folded(line, "locked_by", false)
+}
+
+fn width_of(code: u64) -> u64 {
+    if code < 128 { 1 } else if code < 2048 { 2 } else if code < 65536 { 3 } else { 4 }
+}
+
+fn first_characters(text: str, count: u64) -> str {
+    let taken: u64 = 0
+    let end: u64 = 0
+    for ch in text.chars() {
+        if taken >= count { break }
+        end += width_of(ch.to_u64())
+        taken += 1
+    }
+    text[0..end].clone()
+}
+
+pub fn quoted_errors(log_path: str) -> str needs { std.sys.Fs } {
+    let errors: Vec<str> = []
+    for line in lines_of(read_file(log_path) ?? "") {
+        let shortened = first_characters(line.trim(), QUOTED_LINE_CHARACTERS)
+        if is_error_line(shortened) { errors.push(shortened) }
+    }
+    joined(last_lines(errors, QUOTED_ERROR_LINES), "\n")
+}
+
+pub fn tell_of_failure(callers: Vec<str>, log_path: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let errors = quoted_errors(log_path)
+    let audience = rebuild_job_state.failure_audience(callers)
+    if audience.watched { return true }
+    let text = rebuild_job_state.failure_text(machine(), errors, log_path)
+    let any_told = false
+    for session in audience.sessions {
+        if tell_session(session, text) { any_told = true }
+    }
+    if any_told { return true }
+    tell_lucas(rebuild_job_state.unattended_failure_text(machine(), errors, log_path))
+    false
+}
+
+pub fn tell_of_success(callers: Vec<str>, packages_are_pending: bool) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let text = rebuild_job_state.success_text(machine(), packages_are_pending)
+    for session in rebuild_job_state.success_recipients(callers) {
+        let _ = tell_session(session, text)
+    }
+}
+
+pub fn tell_of_cancellation(callers: Vec<str>) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let text = rebuild_job_state.cancellation_text(machine())
+    for session in rebuild_job_state.cancellation_recipients(callers, caller()) {
+        let _ = tell_session(session, text)
+    }
+}
