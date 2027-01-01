@@ -1,5 +1,84 @@
 namespace rebuild
 
+const USAGE: str = "usage: rebuild [boot] [--tell-me] [--measure-memory] [backend arguments]\n       rebuild status | log [--follow] | cancel\n\nPush, run rebuild once, and end your turn. Your change goes live by itself, joining any\nrebuild already running, and you are messaged only if it fails.\nSlow builds, such as new or changed packages, move to the background and go live when\nbuilt, so they never hold a later change back.\n  --tell-me     message you when it is live too\n  --foreground  for people: block and exit with its status\n  cancel        stop the rebuild and the package build\n"
+const CONTROL_USAGE: str = "usage: rebuild [-h] {start,status,log,cancel} ..."
+
+fn control_refusal(extra: Vec<str>) -> i64 needs { std.sys.Stdio } {
+    warn("$CONTROL_USAGE\nrebuild: error: unrecognized arguments: ${joined(extra, " ")}")
+    2
+}
+
+fn is_prefix_of(argument: str, word: str) -> bool {
+    argument.len() >= 3 && word.starts_with(argument)
+}
+
+fn print_plain(text: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(text)? } catch { _ => {} }
+}
+
+fn control(action: str, rest: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let help = false
+    let follow = false
+    let extra: Vec<str> = []
+    for argument in rest {
+        if argument.starts_with("-") && argument.len() > 1 && argument != "-h" && is_prefix_of(argument, "--help") { help = true }
+        else if argument == "-h" { help = true }
+        else if action == "log" && is_prefix_of(argument, "--follow") { follow = true }
+        else { extra.push(argument.clone()) }
+    }
+    if help {
+        if action == "log" {
+            print_plain("usage: rebuild log [-h] [--follow]\n\noptions:\n  -h, --help  show this help message and exit\n  --follow\n")
+        } else {
+            print_plain("usage: rebuild $action [-h]\n\noptions:\n  -h, --help  show this help message and exit\n")
+        }
+        return 0
+    }
+    if extra.len() > 0 { return control_refusal(extra) }
+    if action == "status" { return status() }
+    if action == "log" { return log(follow) }
+    cancel()
+}
+
+fn own_path() -> str needs { std.sys.Process } {
+    try { std.sys.Process.self_path()? } catch { _ => "rebuild" }
+}
+
+fn dispatch(arguments: Vec<str>) -> i64 needs { std.sys.Host, std.os.Libc } {
+    let first = if arguments.len() > 0 { arguments[0].clone() } else { "" }
+    let rest: Vec<str> = []
+    for index in 1..arguments.len() { rest.push(arguments[index].clone()) }
+    if first == "--help" || first == "-h" || first == "help" {
+        print_plain(USAGE)
+        return 0
+    }
+    if first == "wait" {
+        say("Nothing to wait for: end your turn. You are messaged if the rebuild fails.")
+        return 0
+    }
+    if first == "--build-packages" { return build_packages_without_switching(own_path()) }
+    if first == "status" || first == "log" || first == "cancel" { return control(first, rest) }
+    if first == SUPERVISOR_FLAG {
+        supervise(if rest.len() > 0 { rest[0].clone() } else { own_path() })
+        return 0
+    }
+    if first == BACKGROUND_WORKER_FLAG { return run_package_build_worker(if rest.len() > 0 { rest[0].clone() } else { own_path() }) }
+    if first == AFTER_SWITCH_FLAG { return run_after_switch() }
+    if first == "--foreground" {
+        if env_nonempty("REBUILD_PHASE_FILE").is_none() {
+            let watched: Vec<str> = ["--watcher", "${std.sys.Process.pid()}"]
+            for argument in rest { watched.push(argument.clone()) }
+            return start(own_path(), watched)
+        }
+        return run_foreground(rest)
+    }
+    start(own_path(), arguments)
+}
+
 pub fn main() -> u8 {
-    0
+    let status: i64 = 0
+    provide { std.sys.Host, std.os.Libc } {
+        status = dispatch(std.os.args())
+    }
+    (status & 255).to_u8()
 }
