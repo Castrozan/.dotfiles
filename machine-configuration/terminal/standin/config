@@ -96,6 +96,22 @@ original-for = --version
 original-for = -version
 rejection = find: unsupported
 
+[git status]
+program = bgit
+only-with-argument = --short
+only-with-argument = --porcelain*
+only-with-argument = -s
+only-with-argument = -sb
+only-with-argument = -bs
+option-with-value = -C
+original-for = --verbose
+original-for = -v*
+original-for = */*
+rejection = usage: bgit
+rejection = bgit:
+rejection = error:
+rejection = fatal:
+
 [grep]
 program = brep
 original-for = -P*
