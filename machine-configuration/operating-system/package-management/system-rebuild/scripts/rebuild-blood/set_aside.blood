@@ -1,0 +1,273 @@
+namespace rebuild
+
+pub const LIVE_SOURCE_NAME: str = "live-source.json"
+pub const SET_ASIDE_NAME: str = "set-aside.json"
+pub const KEPT_REVISIONS: str = "refs/rebuild"
+pub const CURRENT_SYSTEM: str = "/run/current-system"
+
+pub fn json_equal(left: Json, right: Json) -> bool {
+    match left {
+        .Null => right is Json.Null
+        .Bool { value } => match right { Json.Bool { value: other } => value == other, _ => false }
+        .Int { value } => match right {
+            Json.Int { value: other } => value == other
+            Json.Float { value: other } => value.to_f64() == other
+            _ => false
+        }
+        .Float { value } => match right {
+            Json.Float { value: other } => value == other
+            Json.Int { value: other } => value == other.to_f64()
+            _ => false
+        }
+        .Text { value } => match right { Json.Text { value: other } => value == other, _ => false }
+        .List { items } => match right {
+            Json.List { items: others } => {
+                if items.len() != others.len() { return false }
+                for index in 0..items.len() {
+                    if !json_equal(items[index], others[index]) { return false }
+                }
+                true
+            }
+            _ => false
+        }
+        .Object { members } => match right {
+            Json.Object { members: others } => {
+                if members.len() != others.len() { return false }
+                for member in members {
+                    match member_of(right, member.key) {
+                        .Some(other) => if !json_equal(member.value, other) { return false }
+                        .None => return false
+                    }
+                }
+                true
+            }
+            _ => false
+        }
+    }
+}
+
+pub fn set_member(object: Json, key: str, value: Json) -> Json {
+    let members: Vec<Member> = []
+    let replaced = false
+    match object {
+        .Object { members: existing } => {
+            for member in existing {
+                if member.key == key {
+                    members.push(Member { key: key.clone(), value: value.clone() })
+                    replaced = true
+                } else {
+                    members.push(Member { key: member.key.clone(), value: member.value.clone() })
+                }
+            }
+        }
+        _ => {}
+    }
+    if !replaced { members.push(Member { key: key.clone(), value: value.clone() }) }
+    Json.Object { members }
+}
+
+pub fn is_empty_object(value: Json) -> bool {
+    match value {
+        .Object { members } => members.len() == 0
+        _ => true
+    }
+}
+
+pub fn empty_object() -> Json {
+    Json.Object { members: [] }
+}
+
+pub fn optional_text(value: Option<str>) -> Json {
+    match value {
+        .Some(text) => Json.Text { value: text.clone() }
+        .None => Json.Null
+    }
+}
+
+pub fn git_here(arguments: Vec<str>) -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    git_output(dotfiles_checkout(), arguments)
+}
+
+pub fn read_record(name: str) -> Json needs { std.sys.Env, std.sys.Fs } {
+    match read_json_record(state_path(name)) {
+        .Some(record) => record
+        .None => empty_object()
+    }
+}
+
+fn pending_name(name: str) -> str {
+    let stem = if name.ends_with(".json") { name[0..name.len() - 5].clone() } else { name.clone() }
+    "$stem.pending"
+}
+
+pub fn write_record_text(name: str, text: str) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let pending_path = state_path(pending_name(name))
+    write_file(pending_path, text)?
+    replace_file(pending_path, state_path(name))?
+}
+
+pub fn write_record(name: str, record: Json) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    write_record_text(name, dumps(record))?
+}
+
+pub fn update_record(name: str, changes: Vec<Member>) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let record = read_record(name)
+    for change in changes { record = set_member(record, change.key, change.value) }
+    write_record(name, record)?
+}
+
+pub fn keep_revision(name: str, revision: str) needs { std.sys.Env, std.sys.Process } {
+    let _ = git_here(["update-ref", "$KEPT_REVISIONS/$name", revision.clone()])
+}
+
+pub fn live_system() -> str needs { std.sys.Fs } {
+    try { std.sys.Fs.resolve(CURRENT_SYSTEM)? } catch { _ => CURRENT_SYSTEM }
+}
+
+pub fn entrypoint_checkout() -> str needs { std.sys.Env } {
+    "${home_directory()}/zanoni-system"
+}
+
+pub fn entrypoint_revision() -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if !file_exists("${entrypoint_checkout()}/.git") { return .None }
+    git_output(entrypoint_checkout(), ["rev-parse", "HEAD"])
+}
+
+fn nonempty(value: Option<str>) -> Option<str> {
+    match value {
+        .Some(text) => if text.len() > 0 { .Some(text) } else { .None }
+        .None => .None
+    }
+}
+
+pub fn snapshot() -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    let revision = match nonempty(git_here(["stash", "create"])) {
+        .Some(created) => .Some(created)
+        .None => nonempty(git_here(["rev-parse", "HEAD"]))
+    }
+    match revision {
+        .None => .None
+        .Some(revision) => {
+            if git_here(["diff", "--quiet", revision.clone()]).is_none() { .None } else { .Some(revision) }
+        }
+    }
+}
+
+pub fn is_committed(revision: Option<str>) -> bool needs { std.sys.Env, std.sys.Process } {
+    match revision {
+        .Some(text) => match git_here(["rev-parse", "HEAD"]) {
+            .Some(head) => head == text
+            .None => false
+        }
+        .None => false
+    }
+}
+
+pub fn record_live_source(included: Option<str>, live: Option<str>) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    match included {
+        .Some(included_revision) => match live {
+            .Some(live_revision) => {
+                keep_revision("included", included_revision)
+                keep_revision("live", live_revision)
+                let members: Vec<Member> = [
+                    Member { key: "included", value: Json.Text { value: included_revision.clone() } },
+                    Member { key: "live", value: Json.Text { value: live_revision.clone() } },
+                    Member { key: "system", value: Json.Text { value: live_system() } },
+                    Member { key: "entrypoint", value: optional_text(entrypoint_revision()) },
+                ]
+                write_record(LIVE_SOURCE_NAME, Json.Object { members })?
+            }
+            .None => remove_file(state_path(LIVE_SOURCE_NAME))
+        }
+        .None => remove_file(state_path(LIVE_SOURCE_NAME))
+    }
+}
+
+pub fn can_leave_out(revision: Option<str>) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if revision.is_none() { return false }
+    let live_source = read_record(LIVE_SOURCE_NAME)
+    if is_empty_object(live_source) { return false }
+    let system = text_of(member_of(live_source, "system"))
+    if system.is_none() || system != .Some(live_system()) { return false }
+    let entrypoint = match member_of(live_source, "entrypoint") {
+        .Some(Json.Text { value }) => Option.Some(value.clone())
+        _ => Option.None
+    }
+    entrypoint == entrypoint_revision()
+}
+
+pub fn leave_out(revision: str, callers: Vec<str>) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    keep_revision("included", revision)
+    keep_revision("set-aside", revision)
+    update_record(LIVE_SOURCE_NAME, [Member { key: "included", value: Json.Text { value: revision.clone() } }])?
+    let names = texts_of(member_of(read_record(SET_ASIDE_NAME), "callers"))
+    for caller in callers { names.push(caller.clone()) }
+    let members: Vec<Member> = [
+        Member { key: "revision", value: Json.Text { value: revision.clone() } },
+        Member { key: "callers", value: text_list(sorted_unique(names)) },
+    ]
+    write_record(SET_ASIDE_NAME, Json.Object { members })?
+}
+
+fn is_truthy(value: Option<Json>) -> bool {
+    match value {
+        .None => false
+        .Some(Json.Null) => false
+        .Some(Json.Bool { value }) => value
+        .Some(Json.Int { value }) => value != 0
+        .Some(Json.Float { value }) => value != 0.0
+        .Some(Json.Text { value }) => value.len() > 0
+        .Some(Json.List { items }) => items.len() > 0
+        .Some(Json.Object { members }) => members.len() > 0
+    }
+}
+
+pub fn revision_set_aside() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let record = read_record(SET_ASIDE_NAME)
+    if is_truthy(member_of(record, "is_built")) { return .None }
+    text_of(member_of(record, "revision"))
+}
+
+pub fn failed_revision() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    text_of(member_of(read_record(SET_ASIDE_NAME), "failed_revision"))
+}
+
+pub fn try_newer_source() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    match snapshot() {
+        .None => false
+        .Some(newer) => {
+            if revision_set_aside() == .Some(newer.clone()) { return false }
+            keep_revision("set-aside", newer)
+            update_record(SET_ASIDE_NAME, [Member { key: "revision", value: Json.Text { value: newer.clone() } }])?
+            true
+        }
+    }
+}
+
+pub fn take_waiting_callers() -> Vec<str> needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let record = read_record(SET_ASIDE_NAME)
+    if !is_empty_object(record) { update_record(SET_ASIDE_NAME, [Member { key: "callers", value: text_list([]) }])? }
+    texts_of(member_of(record, "callers"))
+}
+
+pub fn everything_is_included() needs { std.sys.Env, std.sys.Fs } {
+    remove_file(state_path(SET_ASIDE_NAME))
+}
+
+pub fn source_without_what_is_set_aside(wanted: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let live_source = read_record(LIVE_SOURCE_NAME)
+    let included = text_of(member_of(live_source, "included")) ?? ""
+    let live = text_of(member_of(live_source, "live")) ?? ""
+    let merged = git_here(["merge-tree", "--write-tree", "--merge-base=$included", live, wanted.clone()])
+    match merged {
+        .None => .None
+        .Some(output) => {
+            let revision = git_here(["commit-tree", lines_of(output)[0].clone(), "-p", wanted.clone(), "-m", "rebuild source"])
+            match revision {
+                .Some(commit) => keep_revision("candidate", commit)
+                .None => {}
+            }
+            revision
+        }
+    }
+}

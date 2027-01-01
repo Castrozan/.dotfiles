@@ -167,3 +167,32 @@ pub fn sleep_seconds(seconds: f64) needs { std.sys.Clock } {
 pub fn monotonic_seconds() -> f64 needs { std.sys.Clock } {
     std.sys.Clock.now().to_f64() / 1000000000.0
 }
+
+pub fn git_output(checkout: str, arguments: Vec<str>) -> Option<str> needs { std.sys.Process } {
+    let argv: Vec<str> = ["git", "-C", checkout.clone()]
+    for argument in arguments { argv.push(argument.clone()) }
+    let ran = capture(argv, .None)
+    if ran.code == 0 { .Some(ran.out.trim().clone()) } else { .None }
+}
+
+pub fn git_bytes(checkout: str, arguments: Vec<str>) -> Option<Vec<u8>> needs { std.sys.Process } {
+    let command = std.sys.command("git")
+    std.sys.arg(mut command, "-C")
+    std.sys.arg(mut command, checkout.clone())
+    for argument in arguments { std.sys.arg(mut command, argument.clone()) }
+    try {
+        let output = std.sys.run_bytes(command, 1073741824)?
+        if status_code(output.status) == 0 { Option.Some(output.stdout.clone()) } else { Option.None }
+    } catch { _ => Option.None }
+}
+
+pub fn dotfiles_checkout() -> str needs { std.sys.Env } {
+    "${home_directory()}/.dotfiles"
+}
+
+pub fn sorted_unique(names: Vec<str>) -> Vec<str> {
+    let unique: Vec<str> = []
+    for name in names { if !unique.contains(name) { unique.push(name.clone()) } }
+    unique.sort()
+    unique
+}
