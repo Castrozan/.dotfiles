@@ -226,17 +226,14 @@ pub fn pending_update() -> Option<Json> needs { std.sys.Env, std.sys.Fs, std.sys
     }
 }
 
-fn wanted_lock() -> Option<Json> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    match env_nonempty("REBUILD_SOURCE_REVISION") {
-        .Some(revision) => committed_lock(revision)
-        .None => read_json_record("${dotfiles_checkout()}/flake.lock")
-    }
+fn wanted_lock(source_revision: str) -> Option<Json> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if source_revision.len() > 0 { committed_lock(source_revision) } else { read_json_record("${dotfiles_checkout()}/flake.lock") }
 }
 
-pub fn hold() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
-    let is_background_build = env_nonempty("REBUILD_PACKAGES_ROOT").is_some()
+pub fn hold(packages_root: str, source_revision: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let is_background_build = packages_root.len() > 0
     if !is_background_build { remove_file(state_path(ATTEMPTED_LOCK_NAME)) }
-    let wanted = match wanted_lock() {
+    let wanted = match wanted_lock(source_revision) {
         .Some(lock) => lock
         .None => {
             warn("error: could not read the wanted flake.lock")
