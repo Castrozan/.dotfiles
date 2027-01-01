@@ -104,7 +104,7 @@
     google-workspace-cli.url = "github:googleworkspace/cli/a3768d0e82ad83cca2da97724e46bea4ff0e6dbd";
 
     usage-reporting = {
-      url = "github:Castrozan/usage-reporting/5beb8ea582737ade306cc2c6af4856d74293b34b";
+      url = "github:Castrozan/usage-reporting/1386cd7051610f5c8e6577e13e5093b30abfecb2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
