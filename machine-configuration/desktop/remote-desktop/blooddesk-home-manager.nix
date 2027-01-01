@@ -47,6 +47,5 @@ lib.mkIf (builtins.pathExists hostSettingsSecret) {
       Restart = "always";
       RestartSec = 3;
     };
-    Install.WantedBy = [ "graphical-session.target" ];
   };
 }
