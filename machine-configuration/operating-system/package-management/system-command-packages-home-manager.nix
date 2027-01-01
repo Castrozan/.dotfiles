@@ -1,6 +1,11 @@
-{ pkgs, hostname, ... }:
+{
+  inputs,
+  pkgs,
+  hostname,
+  ...
+}:
 let
-  rebuild = import ./system-rebuild/scripts/rebuild { inherit pkgs hostname; };
+  rebuild = import ./system-rebuild/scripts/rebuild { inherit inputs pkgs hostname; };
   mkSystemPythonScript =
     name: file:
     pkgs.writeShellScriptBin name ''

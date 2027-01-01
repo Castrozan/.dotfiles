@@ -1,4 +1,5 @@
 {
+  inputs,
   pkgs,
   lib,
   config,
@@ -26,7 +27,7 @@ in
   '';
 
   environment.systemPackages = [
-    (import ./scripts/rebuild { inherit pkgs hostname; })
+    (import ./scripts/rebuild { inherit inputs pkgs hostname; })
     (lib.hiPrio guardedDarwinRebuild)
   ];
 }
