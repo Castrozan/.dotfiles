@@ -25,6 +25,9 @@ let
       doCheck = false;
     };
 
+  bgit = pkgs.callPackage ./bgit-package.nix {
+    blood = release;
+  };
   smear = pkgs.callPackage ./smear-package.nix {
     blood = release;
   };
@@ -32,6 +35,7 @@ in
 {
   home.packages = [
     standin
+    bgit
     smear
   ]
   ++ map bloodProgram [
