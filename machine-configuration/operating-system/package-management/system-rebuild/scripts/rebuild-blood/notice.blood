@@ -42,11 +42,11 @@ pub fn delivered(command: Vec<str>) -> bool needs { std.sys.Env, std.sys.Fs, std
 }
 
 pub fn tell_session(session: str, text: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    delivered(["a2a", "notify", session, text, "--sender", "rebuild"])
+    delivered(["a2a", "notify", session.clone(), text.clone(), "--sender", "rebuild"])
 }
 
 pub fn tell_lucas(text: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
-    if !delivered(["agent-notify", "rebuild", text, "--without-reopen"]) {
+    if !delivered(["agent-notify", "rebuild", text.clone(), "--without-reopen"]) {
         say("Lucas could not be told on Discord: $text")
     }
 }
