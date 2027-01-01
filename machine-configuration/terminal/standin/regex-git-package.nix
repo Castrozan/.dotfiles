@@ -5,7 +5,6 @@ let
       substituteInPlace compat/regcomp_enhanced.c \
         --replace-fail 'if (!(cflags & REG_EXTENDED))' ""
     '';
-    doInstallCheck = false;
   });
 in
 runCommandLocal "regex-git" { } ''
