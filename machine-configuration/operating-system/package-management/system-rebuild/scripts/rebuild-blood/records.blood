@@ -27,14 +27,14 @@ pub fn member_of(object: Json, key: str) -> Option<Json> {
             }
             .None
         }
-        else => .None
+        _ => .None
     }
 }
 
 pub fn text_of(value: Option<Json>) -> Option<str> {
     match value {
         .Some(Json.Text { value }) => .Some(value.clone())
-        else => .None
+        _ => .None
     }
 }
 
@@ -42,7 +42,7 @@ pub fn integer_of(value: Option<Json>) -> Option<i64> {
     match value {
         .Some(Json.Int { value }) => .Some(value)
         .Some(Json.Float { value }) => .Some(value.to_i64())
-        else => .None
+        _ => .None
     }
 }
 
@@ -50,7 +50,7 @@ pub fn number_of(value: Option<Json>) -> Option<f64> {
     match value {
         .Some(Json.Float { value }) => .Some(value)
         .Some(Json.Int { value }) => .Some(value.to_f64())
-        else => .None
+        _ => .None
     }
 }
 
@@ -61,11 +61,11 @@ pub fn texts_of(value: Option<Json>) -> Vec<str> {
             for item in items {
                 match item {
                     Json.Text { value } => texts.push(value.clone())
-                    else => {}
+                    _ => {}
                 }
             }
         }
-        else => {}
+        _ => {}
     }
     texts
 }
@@ -140,7 +140,7 @@ pub fn job_from_json(record: Json) -> rebuild_job_state.State {
                 job.request_by_caller.push(rebuild_job_state.Expectation { name: member.key.clone(), request: integer_of(.Some(member.value.clone())) ?? 0 })
             }
         }
-        else => {}
+        _ => {}
     }
     match member_of(record, "finished_builds") {
         .Some(Json.List { items }) => {
@@ -151,7 +151,7 @@ pub fn job_from_json(record: Json) -> rebuild_job_state.State {
                 })
             }
         }
-        else => {}
+        _ => {}
     }
     job
 }
