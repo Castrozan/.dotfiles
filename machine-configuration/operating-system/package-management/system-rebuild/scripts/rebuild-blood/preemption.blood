@@ -1,0 +1,141 @@
+namespace rebuild
+
+pub const PHASE_VARIABLE: str = "REBUILD_PHASE_FILE"
+pub const PREPARING: str = "preparing"
+pub const BUILDING: str = "building"
+pub const ACTIVATING: str = "activating"
+pub const SYSTEM_LOCK_PATH: str = "/tmp/dotfiles-rebuild.lock"
+pub const STOP_GRACE_SECONDS: f64 = 10.0
+pub const SETUID_WRAPPERS_DIRECTORY: str = "/run/wrappers/bin"
+
+pub fn phase_path() -> str needs { std.sys.Env } {
+    state_path("phase")
+}
+
+pub fn begin_preparing() needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    write_file(phase_path(), PREPARING)?
+}
+
+pub fn find_on_path(name: str, path: str) -> Option<str> needs { std.sys.Fs } {
+    for directory in path.split(":") {
+        let candidate = "${directory}/$name"
+        try {
+            let status = std.sys.Fs.stat(candidate)?
+            if status.kind == std.sys.FileKind.File && (status.mode.to_u64() & 73) != 0 { return .Some(candidate) }
+        } catch { _ => {} }
+    }
+    .None
+}
+
+pub fn run_as_root(command: Vec<str>) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let search = "$SETUID_WRAPPERS_DIRECTORY:${env_or("PATH", "")}"
+    match find_on_path("sudo", search) {
+        .None => ""
+        .Some(sudo) => {
+            let argv: Vec<str> = [sudo, "-n"]
+            for word in command { argv.push(word.clone()) }
+            capture(argv, .None).out.clone()
+        }
+    }
+}
+
+pub fn process_ids_of(text: str) -> Vec<i64> {
+    let ids: Vec<i64> = []
+    for word in text.split_whitespace() {
+        try { ids.push(std.num.parse_i64(word)?) } catch { _ => {} }
+    }
+    ids
+}
+
+pub fn descendants(root_process_id: i64) -> Vec<i64> needs { std.sys.Process } {
+    let listing = capture(["ps", "-Ao", "pid=,ppid="], .None).out.clone()
+    let children_of: Map<i64, Vec<i64>> = Map.new()
+    for line in lines_of(listing) {
+        let numbers = process_ids_of(line)
+        if numbers.len() >= 2 {
+            let siblings: Vec<i64> = children_of.get_cloned(numbers[1]) ?? []
+            siblings.push(numbers[0])
+            children_of.insert(numbers[1], siblings)
+        }
+    }
+    let found: Vec<i64> = [root_process_id]
+    let index: u64 = 0
+    while index < found.len() {
+        let below: Vec<i64> = children_of.get_cloned(found[index]) ?? []
+        for child in below { found.push(child) }
+        index += 1
+    }
+    found
+}
+
+fn joined_ids(ids: Vec<i64>) -> str {
+    let texts: Vec<str> = []
+    for id in ids { texts.push("$id") }
+    joined(texts, ",")
+}
+
+pub fn system_lock_holders() -> Vec<i64> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if std.os.macos() {
+        return process_ids_of(run_as_root(["/usr/sbin/lsof", "-t", SYSTEM_LOCK_PATH]))
+    }
+    let listing = run_as_root(["find", "/proc", "-maxdepth", "3", "-path", "/proc/[0-9]*/fd/*", "-lname", SYSTEM_LOCK_PATH])
+    let holders: Vec<i64> = []
+    for path in listing.split_whitespace() {
+        let parts = path.split("/")
+        if parts.len() > 2 {
+            try {
+                let id = std.num.parse_i64(parts[2])?
+                if !holders.contains(id) { holders.push(id) }
+            } catch { _ => {} }
+        }
+    }
+    holders.sort()
+    holders
+}
+
+fn signal_as_root(ids: Vec<i64>, signal_number: i64) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let command: Vec<str> = ["kill", "-$signal_number"]
+    for id in ids { command.push("$id") }
+    run_as_root(command)
+}
+
+fn still_running(ids: Vec<i64>) -> bool needs { std.sys.Process } {
+    let listing = capture(["ps", "-o", "stat=", "-p", joined_ids(ids)], .None).out.clone()
+    for state in lines_of(listing) {
+        if !state.trim().starts_with("Z") { return true }
+    }
+    false
+}
+
+pub fn stop_processes(ids: Vec<i64>) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    signal_as_root(ids, 15)
+    let deadline = monotonic_seconds() + STOP_GRACE_SECONDS
+    while monotonic_seconds() < deadline {
+        if !still_running(ids) { return }
+        sleep_seconds(0.05)
+    }
+    signal_as_root(ids, 9)
+}
+
+pub fn stop_unless_activating(build_process_id: i64) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    try {
+        std.sys.Fs.with_lock(phase_path(), .Exclusive, || {
+            let phase = read_file(phase_path()) ?? ""
+            if phase != BUILDING { false } else {
+                stop_processes(descendants(build_process_id))
+                true
+            }
+        })?
+    } catch { _ => false }
+}
+
+pub fn activation_held_off(body: |bool| -> i64 from { body }) -> i64 needs { std.sys.Env, std.sys.Fs } {
+    let path = phase_path()
+    if !file_exists(path) { try { write_file(path, "")? } catch { _ => {} } }
+    try {
+        std.sys.Fs.with_lock(path, .Exclusive, || {
+            let phase = read_file(path) ?? ""
+            body(phase != ACTIVATING)
+        })?
+    } catch { _ => 1 }
+}
