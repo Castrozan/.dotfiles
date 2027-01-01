@@ -12,5 +12,8 @@ in
       binName = "git-sap";
       doCheck = false;
     })
+    (pkgs.writeShellScriptBin "git-warm-worktree" ''
+      exec ${pkgs.python312}/bin/python3 ${pkgs.liveCheckoutPath ./scripts/git_warm_worktree.py} "$@"
+    '')
   ];
 }
