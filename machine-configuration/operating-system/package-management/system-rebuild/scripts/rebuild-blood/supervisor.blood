@@ -1,0 +1,229 @@
+namespace rebuild
+
+pub const REBUILD_TIMEOUT_SECONDS: f64 = 14400.0
+pub const SET_ASIDE_AFTER_SECONDS: f64 = 90.0
+pub const TIMED_OUT_EXIT_STATUS: i64 = 124
+pub const SUPERVISOR_FLAG: str = "--run-supervisor"
+
+pub fn hold_job_record() -> std.sys.Fs.Lock needs { std.sys.Host } fails { std.sys.IoError } {
+    make_state_directory()?
+    std.sys.Fs.lock_path(state_path(JOB_LOCK_NAME), .Exclusive)?
+}
+
+pub fn release_job_record(move lock: std.sys.Fs.Lock) needs { std.sys.Fs } {
+    std.sys.Fs.Lock.release(move lock)
+}
+
+pub fn current_job() -> rebuild_job_state.State needs { std.sys.Host, std.os.Libc } {
+    read_job() ?? rebuild_job_state.empty()
+}
+
+pub fn stepped(job: rebuild_job_state.State, event: rebuild_job_state.Event) -> rebuild_job_state.State {
+    rebuild_job_state.step(job, event) ?? job.clone()
+}
+
+pub fn persist(job: rebuild_job_state.State) needs { std.sys.Host, std.os.Libc } {
+    let written = try { write_job(job)?; true } catch { _ => false }
+    if !written {
+        warn("error: could not write ${state_path(JOB_RECORD_NAME)}")
+        finish(1)
+    }
+}
+
+fn leave_out_requests(job: rebuild_job_state.State, wanted: str) -> rebuild_job_state.State needs { std.sys.Host, std.os.Libc } {
+    let callers = rebuild_job_state.served_callers(job, job.covered_request)
+    let waiting: Vec<str> = []
+    for name in callers { if !rebuild_job_state.is_watcher(name) { waiting.push(name.clone()) } }
+    try { leave_out(wanted, waiting)? } catch { _ => {} }
+    stepped(job, rebuild_job_state.Event.LeftOut { names: callers })
+}
+
+fn superseded_by_newer_request(build_process_id: i64) -> bool needs { std.sys.Host, std.os.Libc } {
+    let lock = try { hold_job_record()? } catch { _ => return false }
+    let job = current_job()
+    let taken = rebuild_job_state.should_supersede(job) && stop_unless_activating(build_process_id)
+    if taken { persist(stepped(job, rebuild_job_state.Event.Superseded)) }
+    release_job_record(move lock)
+    taken
+}
+
+fn set_aside_by_newer_request(build_process_id: i64, wanted: Option<str>) -> bool needs { std.sys.Host, std.os.Libc } {
+    let lock = try { hold_job_record()? } catch { _ => return false }
+    let job = current_job()
+    let taken = rebuild_job_state.has_newer_request(job) && job.arguments.len() == 0 && job.newer_arguments.len() == 0 && can_leave_out(wanted.clone()) && stop_unless_activating(build_process_id)
+    if taken {
+        persist(stepped(leave_out_requests(job, wanted ?? ""), rebuild_job_state.Event.SetAside))
+    }
+    release_job_record(move lock)
+    taken
+}
+
+fn run_build(rebuild_executable: str, arguments: Vec<str>, wanted: Option<str>, source: Option<str>) -> Option<i64> needs { std.sys.Host, std.os.Libc } {
+    try { begin_preparing()? } catch { _ => {} }
+    let argv: Vec<str> = [rebuild_executable.clone(), "--foreground"]
+    for argument in arguments { argv.push(argument.clone()) }
+    let environment = environment_with(["$PHASE_VARIABLE=${phase_path()}", "REBUILD_SOURCE_REVISION=${source ?? ""}"], [])
+    let command = std.sys.command(argv[0].clone())
+    for index in 1..argv.len() { std.sys.arg(mut command, argv[index].clone()) }
+    command.env = .Some(environment)
+    command.stdout = .Inherit
+    command.stderr = .Inherit
+    let options = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: false, detached: false }
+    let child = try { std.sys.spawn_io(command, options)? } catch { _ => return .Some(127) }
+    let build_process_id = std.sys.IoChild.pid(child).to_i64()
+    let started_at = monotonic_seconds()
+    let result: Option<Option<i64>> = .None
+    while monotonic_seconds() < started_at + REBUILD_TIMEOUT_SECONDS {
+        let finished = try { std.sys.IoChild.wait_within(mut child, 500000000)? } catch { _ => Option.Some(std.sys.Exit.Unknown) }
+        match finished {
+            .Some(exit) => { result = .Some(.Some(status_code(exit))); break }
+            .None => {}
+        }
+        if superseded_by_newer_request(build_process_id) {
+            say("Superseded: rebuilding with the newer work included.")
+            result = .Some(.None)
+            break
+        }
+        let is_slow = monotonic_seconds() >= started_at + SET_ASIDE_AFTER_SECONDS
+        if is_slow && set_aside_by_newer_request(build_process_id, wanted.clone()) {
+            say("Set aside: this goes on in the background.")
+            launch_package_build(rebuild_executable)
+            result = .Some(.None)
+            break
+        }
+    }
+    if result.is_none() { stop_processes(descendants(build_process_id)) }
+    let closed = try { status_code(std.sys.IoChild.close_exit(move child)?) } catch { _ => TIMED_OUT_EXIT_STATUS }
+    match result {
+        .Some(outcome) => match outcome {
+            .Some(status) => .Some(status)
+            .None => .None
+        }
+        .None => .Some(TIMED_OUT_EXIT_STATUS)
+    }
+}
+
+fn leaves_something_out(job: rebuild_job_state.State, wanted: Option<str>) -> bool needs { std.sys.Host } {
+    job.arguments.len() == 0 && revision_set_aside().is_some() && can_leave_out(wanted.clone())
+}
+
+pub struct Finish {
+    job: rebuild_job_state.State
+    served: Vec<str>
+}
+
+fn finish_build(exit_status: i64, wanted: Option<str>) -> Finish needs { std.sys.Host, std.os.Libc } {
+    let lock = try { hold_job_record()? } catch { _ => { warn("error: cannot lock the job record"); finish(1); return Finish { job: rebuild_job_state.empty(), served: [] } } }
+    let job = current_job()
+    match wanted {
+        .Some(revision) => { job = leave_out_requests(job, revision) }
+        .None => {}
+    }
+    let served = rebuild_job_state.served_callers(job, job.covered_request)
+    job = stepped(job, rebuild_job_state.Event.FinishedBuild { now: now_seconds(), exit_status })
+    job = stepped(job, rebuild_job_state.Event.LeftOut { names: served.clone() })
+    persist(job)
+    release_job_record(move lock)
+    Finish { job, served }
+}
+
+fn rebuild_without_what_is_set_aside(rebuild_executable: str, job: rebuild_job_state.State, wanted: str) -> rebuild_job_state.State needs { std.sys.Host, std.os.Libc } {
+    let fingerprint = source_fingerprint(job.arguments)
+    record_built_source(fingerprint.clone(), .None)
+    let source = source_without_what_is_set_aside(wanted)
+    let exit_status: i64 = 0
+    match source.clone() {
+        .Some(revision) => {
+            match run_build(rebuild_executable, job.arguments, .Some(wanted.clone()), .Some(revision.clone())) {
+                .Some(status) => { exit_status = status }
+                .None => return current_job()
+            }
+        }
+        .None => {}
+    }
+    if source.is_none() || exit_status != 0 {
+        say("This needs what is set aside, so it goes live with that.")
+        let finished = finish_build(exit_status, .Some(wanted.clone()))
+        record_built_source(source_fingerprint(finished.job.arguments), .Some(live_system()))
+        return finished.job
+    }
+    if source_fingerprint(job.arguments) == fingerprint { record_built_source(fingerprint.clone(), .Some(live_system())) }
+    try { record_live_source(.Some(wanted.clone()), source.clone())? } catch { _ => {} }
+    let finished = finish_build(exit_status, .None)
+    forget_unattended_failure()
+    tell_of_success(finished.served, true)
+    finished.job
+}
+
+fn rebuild_everything(rebuild_executable: str, job: rebuild_job_state.State, wanted: Option<str>) -> rebuild_job_state.State needs { std.sys.Host, std.os.Libc } {
+    let fingerprint = source_fingerprint(job.arguments)
+    record_built_source(fingerprint.clone(), .None)
+    let source: Option<str> = if job.arguments.len() == 0 && is_committed(wanted.clone()) { wanted.clone() } else { .None }
+    let exit_status = match run_build(rebuild_executable, job.arguments, wanted.clone(), source.clone()) {
+        .Some(status) => status
+        .None => return current_job()
+    }
+    let served = try { take_waiting_callers()? } catch { _ => [] }
+    everything_is_included()
+    if exit_status == 0 {
+        let is_unchanged = source_fingerprint(job.arguments) == fingerprint
+        if is_unchanged { record_built_source(fingerprint.clone(), .Some(live_system())) }
+        if is_unchanged && job.arguments.len() == 0 { source = wanted.clone() }
+        try { record_live_source(source.clone(), source.clone())? } catch { _ => {} }
+    }
+    let finished = finish_build(exit_status, .None)
+    for name in finished.served { served.push(name.clone()) }
+    if exit_status == 0 {
+        forget_unattended_failure()
+        tell_of_success(served, pending_update().is_some())
+    } else if !tell_of_failure(served, job_log_path()) {
+        record_unattended_failure(job_log_path())
+    }
+    finished.job
+}
+
+fn run_until_every_request_is_served(rebuild_executable: str) needs { std.sys.Host, std.os.Libc } {
+    let job = current_job()
+    while job.exit_status.is_none() {
+        let wanted = snapshot()
+        job = if leaves_something_out(job, wanted.clone()) {
+            rebuild_without_what_is_set_aside(rebuild_executable, job, wanted ?? "")
+        } else {
+            rebuild_everything(rebuild_executable, job, wanted.clone())
+        }
+    }
+}
+
+pub fn supervise(rebuild_executable: str) needs { std.sys.Host, std.os.Libc } {
+    let lock = try { std.sys.Fs.lock_path(state_path(SUPERVISOR_LOCK_NAME), .Exclusive)? } catch { _ => { finish(1); return } }
+    run_until_every_request_is_served(rebuild_executable)
+    launch_package_build(rebuild_executable)
+    std.sys.Fs.Lock.release(move lock)
+}
+
+pub fn launch_supervisor(rebuild_executable: str, previous: rebuild_job_state.State, arguments: Vec<str>) -> rebuild_job_state.State needs { std.sys.Host, std.os.Libc } {
+    let lock = try { std.sys.Fs.lock_path(state_path(SUPERVISOR_LOCK_NAME), .Exclusive)? } catch { _ => { warn("error: cannot hold the supervisor lock"); finish(1); return previous.clone() } }
+    let spawned = spawn_detached(
+        [rebuild_executable.clone(), SUPERVISOR_FLAG, rebuild_executable.clone()],
+        .None,
+        std.sys.Stream.File { path: job_log_path(), append: false },
+        .MergeStdout,
+    )
+    let process_id = match spawned {
+        .Some(id) => id
+        .None => { warn("error: cannot start the supervisor"); finish(1); 0 }
+    }
+    let job = stepped(previous, rebuild_job_state.Event.Started { now: now_seconds(), supervisor_process_id: process_id, arguments: arguments.clone() })
+    persist(job)
+    release_job_record_hold(move lock)
+    let waited: f64 = 0.0
+    while !supervisor_is_alive() && waited < 10.0 {
+        sleep_seconds(0.01)
+        waited += 0.01
+    }
+    job
+}
+
+fn release_job_record_hold(move lock: std.sys.Fs.Lock) needs { std.sys.Fs } {
+    std.sys.Fs.Lock.release(move lock)
+}

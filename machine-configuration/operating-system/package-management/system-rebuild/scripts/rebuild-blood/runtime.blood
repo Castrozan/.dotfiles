@@ -206,17 +206,17 @@ pub fn run_logged(argv: Vec<str>, environment: Option<Vec<str>>, log_path: str) 
     } catch { _ => 127 }
 }
 
-pub fn spawn_detached(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std.sys.Stream, stderr: std.sys.Stream) -> bool needs { std.sys.Process } {
+pub fn spawn_detached(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std.sys.Stream, stderr: std.sys.Stream) -> Option<i64> needs { std.sys.Process } {
     let command = command_of(argv, environment, stdout.clone(), stderr.clone())
     let options = std.sys.SpawnOptions { stdin: .Null, stdout: stdout.clone(), stderr: stderr.clone(), own_group: false, reset_sigpipe: false, detached: true }
     try {
         let child = std.sys.spawn_io(command, options)?
         match std.sys.IoChild.detach(move child) {
-            std.Result.Ok { value } => true
+            std.Result.Ok { value } => Option.Some(value.to_i64())
             std.Result.Err { error: std.sys.IoDetachError { child, error } } => {
                 std.sys.IoChild.abort(move child)
-                false
+                Option.None
             }
         }
-    } catch { _ => false }
+    } catch { _ => Option.None }
 }
