@@ -23,8 +23,6 @@ pub fn MovedInput.described(input: MovedInput) -> str {
     "${input.path} ${input.source}"
 }
 
-pub fn MovedInput.evidence(input: MovedInput) -> str { "$LOCK_EVIDENCE${input.described()}" }
-
 pub fn moved_input_in(evidence: str) -> Option<str> {
     if !evidence.starts_with(LOCK_EVIDENCE) { return .None }
     .Some(evidence[LOCK_EVIDENCE.len()..evidence.len()].clone())

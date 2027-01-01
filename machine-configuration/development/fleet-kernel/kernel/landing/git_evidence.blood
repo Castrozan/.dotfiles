@@ -34,7 +34,7 @@ priv fn keeps_landed_work(moved: BranchMove) -> bool needs { std.sys.Process } {
 priv fn is_published(config: KernelConfig, submodule_commit: str) -> bool needs { std.sys.Process } {
     let submodule = "${config.superproject}/${config.submodule}"
     let is_on_the_branch: Vec<str> = ["merge-base", "--is-ancestor", submodule_commit.clone(), "refs/remotes/origin/${config.branch}"]
-    if git_succeeds(submodule, is_on_the_branch.clone()) { return true }
+    if git_succeeds(submodule, is_on_the_branch) { return true }
     let _ = git_succeeds(submodule, ["fetch", "--quiet", "origin", config.branch.clone()])
     git_succeeds(submodule, is_on_the_branch)
 }

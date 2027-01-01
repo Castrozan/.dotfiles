@@ -13,6 +13,7 @@ pub struct KernelConfig {
     pub transcripts: str
 }
 
+@derive(Copy)
 pub enum GovernedRepository { Superproject, Submodule }
 
 pub fn governed_repository(config: KernelConfig, remote_url: str) -> Option<GovernedRepository> {

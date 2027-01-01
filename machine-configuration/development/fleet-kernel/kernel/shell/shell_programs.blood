@@ -106,47 +106,55 @@ fn Walk.run_program(mut walk: Walk, mut scope: Scope, program: str, arguments: V
             scope.set_positional(words_from(scope.values_of("@"), 1))
             return ""
         }
-        "ssh" => return walk.run_remotely(arguments, request)
-        "rex" => {
-            let opened = opened_in_a_pane(arguments)
-            if !opened.is_empty() { let _ = walk.run_words(mut scope, request.with_words(opened)) }
-        }
-        "xargs" => return walk.run_from_list(mut scope, arguments, request)
-        "find" | "fd" => {
-            let launched = command_after_marker(arguments, "-exec -execdir -ok -okdir -x --exec -X --exec-batch")
-            if !launched.is_empty() { return walk.run_words(mut scope, request.with_words(launched)) }
-        }
-        "devenv" => {
-            let start = if arguments.contains("--") { first_operand(arguments, 1, "") } else { 1 }
-            if arguments.len() > start && arguments[0] == "shell" {
-                return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
-            }
-        }
-        "nix" => {
-            let launched = command_after_marker(arguments, "-c --command")
-            if !launched.is_empty() { return walk.run_words(mut scope, request.with_words(launched)) }
-        }
-        "nix-shell" => {
-            let launched = command_after_marker(arguments, "--run --command")
-            if !launched.is_empty() { return walk.run_text(mut scope, launched[0], request) }
-        }
-        "uv" | "poetry" | "pipx" => {
-            if arguments.len() > 1 && arguments[0] == "run" {
-                let start = first_operand(arguments, 1, "-p --python --with --project --directory --extra --group --from --env-file")
-                return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
-            }
-        }
-        "uvx" => {
-            let start = first_operand(arguments, 0, "-p --python --with --from")
-            return walk.run_words(mut scope, request.with_words(words_from(arguments, start)))
-        }
         _ => {}
     }
+    if walk.run_launcher(mut scope, name, arguments, request) is .Some(printed) { return printed }
     if name.starts_with("python") { return walk.run_python(mut scope, arguments, request) }
     let resolved = if program.contains("/") { path_from(scope.directory, program) } else { program.clone() }
     if walk.written.contains(resolved) { return walk.run_file(mut scope, program, request.with_words(arguments)) }
     walk.record(scope, resolved, arguments, request)
     printed_by(scope, name, arguments, request.input)
+}
+
+fn Walk.run_launcher(mut walk: Walk, mut scope: Scope, name: str, arguments: Vec<str>, request: Request) -> Option<str> {
+    match name {
+        "ssh" => return .Some(walk.run_remotely(arguments, request))
+        "rex" => {
+            let opened = opened_in_a_pane(arguments)
+            if !opened.is_empty() { let _ = walk.run_words(mut scope, request.with_words(opened)) }
+        }
+        "xargs" => return .Some(walk.run_from_list(mut scope, arguments, request))
+        "find" | "fd" => {
+            let launched = command_after_marker(arguments, "-exec -execdir -ok -okdir -x --exec -X --exec-batch")
+            if !launched.is_empty() { return .Some(walk.run_words(mut scope, request.with_words(launched))) }
+        }
+        "devenv" => {
+            let start = if arguments.contains("--") { first_operand(arguments, 1, "") } else { 1 }
+            if arguments.len() > start && arguments[0] == "shell" {
+                return .Some(walk.run_words(mut scope, request.with_words(words_from(arguments, start))))
+            }
+        }
+        "nix" => {
+            let launched = command_after_marker(arguments, "-c --command")
+            if !launched.is_empty() { return .Some(walk.run_words(mut scope, request.with_words(launched))) }
+        }
+        "nix-shell" => {
+            let launched = command_after_marker(arguments, "--run --command")
+            if !launched.is_empty() { return .Some(walk.run_text(mut scope, launched[0], request)) }
+        }
+        "uv" | "poetry" | "pipx" => {
+            if arguments.len() > 1 && arguments[0] == "run" {
+                let start = first_operand(arguments, 1, "-p --python --with --project --directory --extra --group --from --env-file")
+                return .Some(walk.run_words(mut scope, request.with_words(words_from(arguments, start))))
+            }
+        }
+        "uvx" => {
+            let start = first_operand(arguments, 0, "-p --python --with --from")
+            return .Some(walk.run_words(mut scope, request.with_words(words_from(arguments, start))))
+        }
+        _ => {}
+    }
+    .None
 }
 
 fn Scope.declare(mut scope: Scope, declaration: str, argument: str) {
