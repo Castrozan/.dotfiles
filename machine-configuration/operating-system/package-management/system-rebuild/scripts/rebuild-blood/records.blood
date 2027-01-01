@@ -167,7 +167,7 @@ pub fn read_job() -> Option<rebuild_job_state.State> needs { std.sys.Env, std.sy
     match read_file(state_path(JOB_RECORD_NAME)) {
         .None => .None
         .Some(text) => {
-            let parsed = try { .Some(loads(text)?) } catch { _ => .None }
+            let parsed: Option<Json> = try { Option.Some(loads(text)?) } catch { _ => Option.None }
             match parsed {
                 .Some(record) => .Some(job_from_json(record))
                 .None => {
