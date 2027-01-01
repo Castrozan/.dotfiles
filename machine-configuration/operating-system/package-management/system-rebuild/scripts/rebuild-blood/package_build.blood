@@ -1,0 +1,144 @@
+namespace rebuild
+
+pub const BUILD_LOCK_NAME: str = "package-build.lock"
+pub const BUILD_RECORD_NAME: str = "package-build.json"
+pub const BUILD_LOG_NAME: str = "package-build.log"
+pub const BACKGROUND_WORKER_FLAG: str = "--package-build-worker"
+
+pub fn package_log_path() -> str needs { std.sys.Env } {
+    state_path(BUILD_LOG_NAME)
+}
+
+fn read_build_record() -> Json needs { std.sys.Env, std.sys.Fs } {
+    match read_json_record(state_path(BUILD_RECORD_NAME)) {
+        .Some(record) => record
+        .None => empty_object()
+    }
+}
+
+fn write_build_record(record: Json) needs { std.sys.Env, std.sys.Fs } {
+    try { write_file(state_path(BUILD_RECORD_NAME), dumps(record))? } catch { _ => {} }
+}
+
+fn try_to_hold_build_lock() -> Option<std.sys.Fs.Lock> needs { std.sys.Env, std.sys.Fs } {
+    try { std.sys.Fs.try_lock_path(state_path(BUILD_LOCK_NAME), .Exclusive)? } catch { _ => Option.None }
+}
+
+pub fn running_process_id() -> Option<i64> needs { std.sys.Env, std.sys.Fs } {
+    match try_to_hold_build_lock() {
+        .Some(lock) => { std.sys.Fs.Lock.release(move lock); .None }
+        .None => integer_of(member_of(read_build_record(), "process_id"))
+    }
+}
+
+pub fn describe_packages() -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let record = read_build_record()
+    if running_process_id().is_some() {
+        let started = number_of(member_of(record, "started_at")) ?? 0.0
+        let elapsed = (now_seconds() - started).to_i64()
+        return .Some("changed packages have been building in the background for ${elapsed}s; changes go live without them, and they switch on when ready.")
+    }
+    let revision = revision_set_aside()
+    if revision.is_some() && revision == failed_revision() {
+        return .Some("a slow change failed to build and stays off. log: ${package_log_path()}")
+    }
+    let wanted = pending_update()
+    if wanted.is_none() && revision.is_none() { return .None }
+    match wanted {
+        .Some(lock) => {
+            if text_of(member_of(record, "failed")) == .Some(package_set_identity(lock)) {
+                return .Some("changed packages failed to build and stay off. log: ${package_log_path()}")
+            }
+        }
+        .None => {}
+    }
+    .Some("changed packages are waiting and build after the next rebuild.")
+}
+
+pub fn launch_package_build(rebuild_executable: str) needs { std.sys.Env, std.sys.Process } {
+    let environment = environment_with([], ["CLAUDE_CODE_SESSION_ID", "REX_BLOCK"])
+    let _ = spawn_detached([rebuild_executable.clone(), BACKGROUND_WORKER_FLAG, rebuild_executable.clone()], .Some(environment), .Null, .Null)
+}
+
+fn report_failure(record: Json, identity: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    write_build_record(set_member(record, "failed", Json.Text { value: identity.clone() }))
+    if text_of(member_of(record, "failed")) != .Some(identity.clone()) {
+        tell_lucas(rebuild_job_state.packages_failure_text(machine(), quoted_errors(package_log_path()), package_log_path()))
+    }
+}
+
+fn run_background_build(rebuild_executable: str, source: Option<str>) -> i64 needs { std.sys.Env, std.sys.Process } {
+    let environment = environment_with(["REBUILD_SOURCE_REVISION=${source ?? ""}"], [])
+    run_logged([rebuild_executable.clone(), "--build-packages"], .Some(environment), package_log_path())
+}
+
+fn started_record() -> Json needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let members: Vec<Member> = [
+        Member { key: "failed", value: field(read_build_record(), "failed") },
+        Member { key: "process_id", value: Json.Int { value: std.sys.Process.pid().to_i64() } },
+        Member { key: "started_at", value: Json.Float { value: now_seconds() } },
+    ]
+    let record = Json.Object { members }
+    write_build_record(record)
+    record
+}
+
+fn report_set_aside_failure(record: Json, revision: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } {
+    let is_first_failure = failed_revision().is_none()
+    let callers = try { take_waiting_callers()? } catch { _ => [] }
+    try { update_record(SET_ASIDE_NAME, [Member { key: "failed_revision", value: Json.Text { value: revision.clone() } }])? } catch { _ => {} }
+    if (callers.len() > 0 || is_first_failure) && !tell_of_failure(callers, package_log_path()) {
+        write_build_record(set_member(record, "failed", Json.Text { value: revision.clone() }))
+    }
+}
+
+fn build_what_is_set_aside(rebuild_executable: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.os.Libc } {
+    if revision_set_aside() == failed_revision() {
+        let tried_newer = try { try_newer_source()? } catch { _ => false }
+        if !tried_newer { return false }
+    }
+    loop {
+        let revision = match revision_set_aside() {
+            .Some(text) => text
+            .None => return false
+        }
+        let record = started_record()
+        let exit_status = run_background_build(rebuild_executable, .Some(revision.clone()))
+        if revision_set_aside() != .Some(revision.clone()) { continue }
+        if exit_status != 0 {
+            report_set_aside_failure(record, revision)
+            return false
+        }
+        write_build_record(set_member(record, "failed", Json.Null))
+        try { update_record(SET_ASIDE_NAME, [Member { key: "is_built", value: Json.Bool { value: true } }])? } catch { _ => {} }
+        return true
+    }
+    false
+}
+
+fn build_pending_packages(rebuild_executable: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.os.Libc } {
+    if revision_set_aside().is_some() { return build_what_is_set_aside(rebuild_executable) }
+    let wanted = match pending_update() {
+        .Some(lock) => lock
+        .None => return false
+    }
+    let record = started_record()
+    if run_background_build(rebuild_executable, .None) != 0 {
+        report_failure(record, package_set_identity(wanted))
+        return false
+    }
+    write_build_record(set_member(record, "failed", Json.Null))
+    let _ = write_lock(READY_LOCK_NAME, wanted)
+    true
+}
+
+pub fn run_package_build_worker(rebuild_executable: str) -> i64 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.os.Libc } {
+    match try_to_hold_build_lock() {
+        .None => 0
+        .Some(lock) => {
+            let packages_are_ready = build_pending_packages(rebuild_executable)
+            std.sys.Fs.Lock.release(move lock)
+            if packages_are_ready { run_attached([rebuild_executable.clone()], .None) } else { 0 }
+        }
+    }
+}
