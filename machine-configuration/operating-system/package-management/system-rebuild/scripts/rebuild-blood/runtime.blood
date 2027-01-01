@@ -212,8 +212,11 @@ pub fn spawn_detached(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std
     try {
         let child = std.sys.spawn_io(command, options)?
         match std.sys.IoChild.detach(move child) {
-            .Ok { value } => true
-            .Err { error } => false
+            std.Result.Ok { value } => true
+            std.Result.Err { error: std.sys.IoDetachError { child, error } } => {
+                std.sys.IoChild.abort(move child)
+                false
+            }
         }
     } catch { _ => false }
 }
