@@ -129,6 +129,7 @@ pub fn stop_unless_activating(build_process_id: i64) -> bool needs { std.sys.Env
     } catch { _ => false }
 }
 
+@inline
 pub fn activation_held_off<R, E>(body: |bool| -> R from { body } fails E) -> R needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, E } {
     let path = phase_path()
     if !file_exists(path) { write_file(path, "")? }
