@@ -70,7 +70,7 @@
     blood-nix.url = "github:grisetio/blood-nix/099288efcd8903807f3d17ecc854bed8f050d4e5";
     blood-nix.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
-    standin.url = "github:Castrozan/standin/d99dd237b04fe28cb4ddc65e6524ea1e75b5e6a9";
+    standin.url = "github:Castrozan/standin/1bba032d191602a5494ff51894380899b2417a33";
     standin.inputs.nixpkgs.follows = "nixpkgs";
 
     fleet-kernel = {
