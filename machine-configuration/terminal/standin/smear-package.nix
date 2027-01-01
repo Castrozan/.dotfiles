@@ -30,6 +30,7 @@ blood.buildBloodPackage {
     hash = "sha256-26p2H4VqoLyq6CQNyjr/kLK5a+4plJ2zM23NTsHTyY8=";
   };
   entry = "dropin";
+  patches = [ ./smear-on-blood-0.0.29.patch ];
   doCheck = false;
   postPatch = lib.concatMapStrings leaveToFfmpeg jobsLeftToFfmpeg + ''
     substituteInPlace probe/main.blood --replace-fail \

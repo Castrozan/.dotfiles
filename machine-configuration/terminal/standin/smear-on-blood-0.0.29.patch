@@ -1,0 +1,292 @@
+diff --git a/dropin/package.blood b/dropin/package.blood
+index ff7f345..ae2cc2a 100644
+--- a/dropin/package.blood
++++ b/dropin/package.blood
+@@ -11,6 +11,8 @@ Package {
+         Dep { name: "vp9", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+         Dep { name: "av1", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+         Dep { name: "h264", caps: [.Fs, .Stdio, .Env, .Scheduler] }
++        Dep { name: "subs", caps: [.Fs, .Stdio, .Env, .Scheduler] }
++        Dep { name: "subs.film", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+         Dep { name: "titles", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+         Dep { name: "prores", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+         Dep { name: "h264enc", caps: [.Fs, .Stdio, .Env, .Scheduler] }
+diff --git a/dropin/system/system.blood b/dropin/system/system.blood
+index 5ce9b34..4199763 100644
+--- a/dropin/system/system.blood
++++ b/dropin/system/system.blood
+@@ -44,9 +44,11 @@ pub fn replace_by(path: [u8], args: Vec<std.bytes.Bytes>) -> std.os.Errno needs
+     provide { std.mem.Arena } {
+         let r = try {
+             let name = std.ffi.CStr.from_bytes(path)?
+-            let texts: Vec<std.ffi.CStr> = []
+-            for a in args { texts.push(std.ffi.CStr.from_bytes(a.view_of())?) }
+-            let list: Vec<u64> = [t.as_ptr() for t in texts]
++            let list: Vec<u64> = []
++            for a in args {
++                let text = std.ffi.CStr.from_bytes(a.view_of())?
++                list.push(text.as_ptr())
++            }
+             list.push(0)
+             let _ = Kernel.execv(name, list)?
+         } catch {
+@@ -312,9 +314,11 @@ pub fn run_past(path: str, args: Vec<std.bytes.Bytes>, skip: u64) -> (u8, u64) n
+     provide { std.mem.Arena } {
+         try {
+             let name = std.ffi.CStr.from_str(path)?
+-            let texts: Vec<std.ffi.CStr> = []
+-            for a in args { texts.push(std.ffi.CStr.from_bytes(a.view_of())?) }
+-            let list: Vec<u64> = [t.as_ptr() for t in texts]
++            let list: Vec<u64> = []
++            for a in args {
++                let text = std.ffi.CStr.from_bytes(a.view_of())?
++                list.push(text.as_ptr())
++            }
+             list.push(0)
+             let ends = [0i32; 2]
+             let _ = Kernel.pipe(mut ends)?
+diff --git a/libs/net/far.blood b/libs/net/far.blood
+index 09a718b..30457a3 100644
+--- a/libs/net/far.blood
++++ b/libs/net/far.blood
+@@ -167,6 +167,13 @@ fn Desk.job(mut d: Desk) -> Job {
+     .Load { block: i, at, len, remote: d.known[d.plan.file].remote.bare() }
+ }
+ 
++priv fn number_of(fd: std.os.Fd) -> i32 {
++    match fd.borrow().virtual_id() {
++        .Some(id) => id.to_i32()
++        .None => fd.borrow().raw_fd()
++    }
++}
++
+ /// Remote files over the file system below.
+ pub layer Far: std.sys.Fs, Web needs { std.sys.Fs, Online } {
+     let desk: std.sync.Shared<std.sync.Mutex<Desk>> = std.sync.Shared.new_mutex(Desk {})
+@@ -209,24 +216,25 @@ pub layer Far: std.sys.Fs, Web needs { std.sys.Fs, Online } {
+             let known = std.sync.Shared.with_mutex(desk, |mut d: Desk| { d.start(path) })
+             if known is .Some(fd) {
+                 if how != .Read { fail denied(path) }
+-                return std.os.from_raw(fd)
++                let .Some(made) = std.os.Fd.virtual(fd.to_u32()) else { fail denied(path) }
++            return made
+             }
+         }
+         std.sys.Fs.open(path, how)?
+     }
+     fn close(move fd: std.os.Fd) fails { std.sys.IoError } {
+-        if fd.borrow().raw_fd() >= FIRST {
++        if number_of(fd) >= FIRST {
+             let _ = std.os.into_raw(move fd)
+             return
+         }
+         std.sys.Fs.close(move fd)?
+     }
+     fn size(fd: std.os.Fd) -> u64 fails { std.sys.IoError } {
+-        if fd.borrow().raw_fd() < FIRST { return std.sys.Fs.size(fd)? }
++        if number_of(fd) < FIRST { return std.sys.Fs.size(fd)? }
+         stat_of(desk, fd)?.len
+     }
+     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } {
+-        if fd.borrow().raw_fd() < FIRST { return std.sys.Fs.stat_fd(fd)? }
++        if number_of(fd) < FIRST { return std.sys.Fs.stat_fd(fd)? }
+         stat_of(desk, fd)?
+     }
+     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } {
+@@ -241,7 +249,7 @@ pub layer Far: std.sys.Fs, Web needs { std.sys.Fs, Online } {
+         std.sys.Fs.exists(path)?
+     }
+     fn read_at(fd: std.os.Fd, at: u64, len: u64, mut into: std.bytes.Bytes) -> u64 fails { std.sys.IoError } {
+-        let raw = fd.borrow().raw_fd()
++        let raw = number_of(fd)
+         if raw < FIRST { return std.sys.Fs.read_at(fd, at, len, mut into)? }
+         let .Some(i) = std.sync.Shared.with_mutex(desk, |mut d: Desk| { d.file(raw) }) else { fail std.sys.IoError { kind: .Invalid, path: "" } }
+         read_far(desk, i, at, len, mut into) catch {
+@@ -252,7 +260,7 @@ pub layer Far: std.sys.Fs, Web needs { std.sys.Fs, Online } {
+         }
+     }
+     fn native_fd(fd: std.os.Fd) -> Option<std.sys.NativeFileFd> {
+-        if fd.borrow().raw_fd() >= FIRST { return .None }
++        if number_of(fd) >= FIRST { return .None }
+         std.sys.Fs.native_fd(fd)
+     }
+     fn mmap_ro_fd(fd: std.os.Fd) -> std.ReadMap fails { std.sys.IoError } { std.sys.Fs.mmap_ro_fd(fd)? }
+@@ -308,7 +316,7 @@ priv fn stat_for(i: u64, len: u64) -> std.sys.Stat {
+ }
+ 
+ priv fn stat_of(desk: std.sync.Shared<std.sync.Mutex<Desk>>, fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } {
+-    let raw = fd.borrow().raw_fd()
++    let raw = number_of(fd)
+     let found = std.sync.Shared.with_mutex(desk, |mut d: Desk| {
+         let i = d.file(raw)
+         if i is .Some(n) { Option.Some(stat_for(n, d.known[n].remote.size)) } else { Option<std.sys.Stat>.None }
+diff --git a/libs/resample/convert.blood b/libs/resample/convert.blood
+index 1fb8be4..7e019a7 100644
+--- a/libs/resample/convert.blood
++++ b/libs/resample/convert.blood
+@@ -52,7 +52,7 @@ pub struct Desk<T> { plane: Vec<T>, out: Vec<Vec<T>>, mixed: Vec<T>, room: Room<
+ /// What one thread needs. One of the two desks stays empty.
+ pub struct Worker { raw: std.bytes.Bytes, made: std.bytes.Bytes, plain: Desk<f32>, fine: Desk<f64>, fault: Option<str> }
+ 
+-priv fn new_desk<T: Real + std.Copy>(p: Plan, used: bool) -> Desk<T> {
++priv fn new_desk<T: Real + std.Copy + std.Storable>(p: Plan, used: bool) -> Desk<T> {
+     let zero = Real.of<T>(0.0)
+     if !used { return Desk { plane: [], out: [], mixed: [], room: new_room<T>(p.shape, 0), line: [] } }
+     let (lo, hi) = p.shape.span(0, p.block)
+@@ -97,7 +97,7 @@ priv fn make_block(p: Plan, k: u64, count: u64, b: [u8], base: u64, mut w: Worke
+     }
+ }
+ 
+-priv fn fill_block<T: Real + std.Copy, V: Wide<T> + std.Copy>(p: Plan, f: Filter<T>, first: u64, count: u64, b: [u8], base: u64, mut d: Desk<T>, mut made: [u8]) {
++priv fn fill_block<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(p: Plan, f: Filter<T>, first: u64, count: u64, b: [u8], base: u64, mut d: Desk<T>, mut made: [u8]) {
+     let zero = Real.of<T>(0.0)
+     let size = p.from.frame()
+     let (lo, hi) = p.shape.span(first, count)
+diff --git a/libs/resample/filter.blood b/libs/resample/filter.blood
+index c2fcea1..14fbef1 100644
+--- a/libs/resample/filter.blood
++++ b/libs/resample/filter.blood
+@@ -84,7 +84,7 @@ priv fn halving_taps(ratio: f64, g: Grade) -> u64 {
+     std.f64.ceil(((g.halving - 7.95) / (2.285 * open) + 1.0) / 4.0).to_u64()
+ }
+ 
+-priv fn halver<T: Real + std.Copy>(n: u64, g: Grade) -> Halver<T> {
++priv fn halver<T: Real + std.Copy + std.Storable>(n: u64, g: Grade) -> Halver<T> {
+     let beta = 0.1102 * (g.halving - 8.7)
+     let half: Vec<f64> = []
+     let sum: f64 = 0.0
+@@ -117,16 +117,16 @@ pub fn Shape.new(from: u64, to: u64, g: Grade) -> Shape {
+     Shape { halvings, ratio, up, down, taps, exact: up <= MOST_ROWS }
+ }
+ 
+-pub fn new_filter<T: Real + std.Copy>(s: Shape, g: Grade) -> Filter<T> {
++pub fn new_filter<T: Real + std.Copy + std.Storable>(s: Shape, g: Grade) -> Filter<T> {
+     make_filter<T>(s, g, false)
+ }
+ 
+ /// A full-band interpolator for peak detection. The original samples must stay unchanged.
+-pub fn interpolator<T: Real + std.Copy>(s: Shape, g: Grade) -> Filter<T> {
++pub fn interpolator<T: Real + std.Copy + std.Storable>(s: Shape, g: Grade) -> Filter<T> {
+     make_filter<T>(s, g, true)
+ }
+ 
+-priv fn make_filter<T: Real + std.Copy>(s: Shape, g: Grade, full: bool) -> Filter<T> {
++priv fn make_filter<T: Real + std.Copy + std.Storable>(s: Shape, g: Grade, full: bool) -> Filter<T> {
+     let halvers: Vec<Halver<T>> = []
+     for n in s.halvings { halvers.push(halver<T>(n, g)) }
+     let n = if s.exact { s.up } else { GRID + 3 }
+@@ -177,7 +177,7 @@ pub fn Shape.span(s: Shape, first: u64, count: u64) -> (i64, i64) {
+ pub struct Room<T> { sides: Vec<T>, middles: Vec<T>, half: Vec<T> }
+ 
+ /// `span` is the longest input that will come.
+-pub fn new_room<T: Real + std.Copy>(s: Shape, span: u64) -> Room<T> {
++pub fn new_room<T: Real + std.Copy + std.Storable>(s: Shape, span: u64) -> Room<T> {
+     let n = if s.halvings.is_empty() { 0 } else { span / 2 + 1 }
+     let zero = Real.of<T>(0.0)
+     Room { sides: Vec.filled(n, zero), middles: Vec.filled(n, zero), half: Vec.filled(n, zero) }
+@@ -185,7 +185,7 @@ pub fn new_room<T: Real + std.Copy>(s: Shape, span: u64) -> Room<T> {
+ 
+ /// Puts out[i], the half-rate sample in the middle of x[2 i] to x[2 i + 4 n - 2], for all of `out`.
+ @inline(never)
+-priv fn halve<T: Real + std.Copy, V: Wide<T> + std.Copy>(h: Halver<T>, x: [T], mut sides: [T], mut middles: [T], mut out: [T]) {
++priv fn halve<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(h: Halver<T>, x: [T], mut sides: [T], mut middles: [T], mut out: [T]) {
+     let n = h.taps.len()
+     let count = out.len()
+     let w = Wide.lanes<V>()
+@@ -237,7 +237,7 @@ priv fn copy_over<T: Real>(from: [T], mut to: [T]) { for i in 0..from.len() { to
+ 
+ /// Output samples `first` and following; `first` is a multiple of `up` when the rows are exact. `x` holds the input
+ /// samples named by `span`, and is overwritten. `line` is room for one row.
+-pub fn run<T: Real + std.Copy, V: Wide<T> + std.Copy>(s: Shape, f: Filter<T>, first: u64, mut x: [T], mut out: [T], mut room: Room<T>, mut line: Vec<T>) {
++pub fn run<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(s: Shape, f: Filter<T>, first: u64, mut x: [T], mut out: [T], mut room: Room<T>, mut line: Vec<T>) {
+     let len = x.len()
+     for h in f.halvers {
+         let n = (len + 3) / 2 - 2 * h.taps.len()
+@@ -250,7 +250,7 @@ pub fn run<T: Real + std.Copy, V: Wide<T> + std.Copy>(s: Shape, f: Filter<T>, fi
+ 
+ /// One sum of products. `four` adds up in the same order, so it does not matter which of them works on a sample.
+ @inline(always)
+-priv fn one<T: Real + std.Copy, V: Wide<T> + std.Copy>(h: [T], x: [T]) -> T {
++priv fn one<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(h: [T], x: [T]) -> T {
+     let zero: V = Wide.splat<V>(Real.of<T>(0.0))
+     let a = zero
+     let b = zero
+@@ -266,7 +266,7 @@ priv fn one<T: Real + std.Copy, V: Wide<T> + std.Copy>(h: [T], x: [T]) -> T {
+ 
+ /// The same row at four places of `x`, `step` samples apart.
+ @inline(always)
+-priv fn four<T: Real + std.Copy, V: Wide<T> + std.Copy>(h: [T], x: [T], step: u64) -> [T; 4] {
++priv fn four<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(h: [T], x: [T], step: u64) -> [T; 4] {
+     let zero: V = Wide.splat<V>(Real.of<T>(0.0))
+     let a0 = zero
+     let a1 = zero
+@@ -307,7 +307,7 @@ priv fn four<T: Real + std.Copy, V: Wide<T> + std.Copy>(h: [T], x: [T], step: u6
+ }
+ 
+ @inline(never)
+-priv fn run_exact<T: Real + std.Copy, V: Wide<T> + std.Copy>(s: Shape, rows: [T], x: [T], mut out: [T]) {
++priv fn run_exact<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(s: Shape, rows: [T], x: [T], mut out: [T]) {
+     let n = s.taps
+     let group = 4 * s.up
+     let at: u64 = 0
+@@ -329,7 +329,7 @@ priv fn run_exact<T: Real + std.Copy, V: Wide<T> + std.Copy>(s: Shape, rows: [T]
+ 
+ /// Third-order interpolation (Lagrange) of the rows.
+ @inline(never)
+-priv fn run_between<T: Real + std.Copy, V: Wide<T> + std.Copy>(s: Shape, rows: [T], first: u64, x: [T], mut out: [T], mut line: Vec<T>) {
++priv fn run_between<T: Real + std.Copy + std.Storable, V: Wide<T> + std.Copy>(s: Shape, rows: [T], first: u64, x: [T], mut out: [T], mut line: Vec<T>) {
+     let n = s.taps
+     let start = first * s.down / s.up
+     let zero: V = Wide.splat<V>(Real.of<T>(0.0))
+diff --git a/libs/sound/render.blood b/libs/sound/render.blood
+index f0b5386..24b5fa1 100644
+--- a/libs/sound/render.blood
++++ b/libs/sound/render.blood
+@@ -205,7 +205,7 @@ priv fn fetch(fd: std.os.Fd, wav: resample.Wav, from: u64, to: u64, mut raw: std
+ }
+ 
+ /// The samples of `b` in the channels of the output, times the gain of the track, into `out`.
+-priv fn take_in<T: resample.Real + Row + std.Copy>(t: Track, to: resample.Format, b: [u8], mut line: Vec<T>, mut out: [T]) {
++priv fn take_in<T: resample.Real + Row + std.Copy + std.Storable>(t: Track, to: resample.Format, b: [u8], mut line: Vec<T>, mut out: [T]) {
+     if t.map.is_empty() {
+         // All channels alike: one long row.
+         let flat = resample.Format { kind: t.wav.f.kind, channels: 1, rate: t.wav.f.rate, mask: 0 }
+@@ -223,14 +223,14 @@ priv fn take_in<T: resample.Real + Row + std.Copy>(t: Track, to: resample.Format
+     }
+ }
+ 
+-priv fn size_to<T: resample.Real + std.Copy>(mut v: Vec<T>, n: u64) {
++priv fn size_to<T: resample.Real + std.Copy + std.Storable>(mut v: Vec<T>, n: u64) {
+     if v.len() > n { v.truncate(n) }
+     v.reserve(n - v.len())
+     while v.len() < n { v.push(resample.Real.of<T>(0.0)) }
+ }
+ 
+ /// Adds up frames `from` to `to` of the output in `d.sum`.
+-priv fn add_up<T: resample.Real + Row + std.Copy>(
++priv fn add_up<T: resample.Real + Row + std.Copy + std.Storable>(
+     p: Plan, inputs: [std.os.Fd], from: u64, to: u64, mut d: Desk<T>, mut raw: std.bytes.Bytes, mut key: Vec<f32>, mut cells: Vec<u32>, mut paths: Paths,
+ ) -> bool needs { std.sys.Fs } {
+     let ch = p.to.channels
+@@ -377,7 +377,7 @@ pub fn render(p: Plan, inputs: [std.os.Fd], from: u64, to: u64, limit: bool, mut
+     else { render_in<f64>(p, inputs, from, to, limit, mut w.fine, mut w.raw, mut w.made, mut w.key, mut w.cells, mut w.ride, mut w.paths, mut w.top, mut w.lowest, mut w.cut, mut w.fault) }
+ }
+ 
+-priv fn render_in<T: resample.Real + Row + std.Copy>(
++priv fn render_in<T: resample.Real + Row + std.Copy + std.Storable>(
+     p: Plan, inputs: [std.os.Fd], from: u64, to: u64, limit: bool, mut d: Desk<T>, mut raw: std.bytes.Bytes, mut made: std.bytes.Bytes, mut key: Vec<f32>, mut cells: Vec<u32>,
+     mut ride: Vec<u32>, mut paths: Paths, mut top: f64, mut lowest: u32, mut cut: u64, mut fault: Option<str>,
+ ) -> bool needs { std.sys.Fs } {
+diff --git a/package.blood b/package.blood
+index 7214ae9..d1d1b12 100644
+--- a/package.blood
++++ b/package.blood
+@@ -3,7 +3,7 @@ Package {
+     name: "smear"
+     version: "0.1.0"
+     src: "src"
+-    entry: "smear.main"
++    entry: "dropin.main"
+     caps: [.Fs, .Env, .Stdio]
+     ffi: Ffi {
+         symbols: ["bbm_*"]

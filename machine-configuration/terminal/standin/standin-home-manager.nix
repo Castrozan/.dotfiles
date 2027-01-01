@@ -10,7 +10,7 @@ let
 
   standin = inputs.standin.packages.${system}.default;
 
-  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_28;
+  release = inputs.blood-nix.legacyPackages.${system}.blood_0_0_29;
 
   bloodProgram =
     name:
@@ -23,7 +23,7 @@ let
     };
 
   smear = pkgs.callPackage ./smear-package.nix {
-    blood = inputs.blood-nix.legacyPackages.${system}.blood_0_0_25;
+    blood = release;
   };
 in
 {
