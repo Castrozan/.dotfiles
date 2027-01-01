@@ -51,7 +51,7 @@ pub fn acquire_exclusive_run_lock(name: str, typical_duration_seconds: u64, log_
         return Acquired { descriptor: 0 - 1, status: acquisition }
     }
     let metadata = "pid=${std.sys.Process.pid()}\nstarted_epoch=${std.time.wall_ns() / 1000000000}\nscript=$name\ntypical_duration_seconds=$typical_duration_seconds\nlog_path=$log_path\n"
-    if run_with_input([lock_python(), driver, "write", metadata_path, "$descriptor"], .Some(environment), metadata) != 0 {
+    if run_with_input([lock_python(), driver, "write", metadata_path, "$descriptor"], .Some(environment.clone()), metadata) != 0 {
         return Acquired { descriptor, status: 1 }
     }
     Acquired { descriptor, status: 0 }
