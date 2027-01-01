@@ -96,7 +96,7 @@ pub fn system_lock_holders() -> Vec<i64> needs { std.sys.Env, std.sys.Fs, std.sy
 fn signal_as_root(ids: Vec<i64>, signal_number: i64) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let command: Vec<str> = ["kill", "-$signal_number"]
     for id in ids { command.push("$id") }
-    run_as_root(command)
+    let _ = run_as_root(command)
 }
 
 fn still_running(ids: Vec<i64>) -> bool needs { std.sys.Process } {
@@ -129,13 +129,11 @@ pub fn stop_unless_activating(build_process_id: i64) -> bool needs { std.sys.Env
     } catch { _ => false }
 }
 
-pub fn activation_held_off(body: |bool| -> i64 from { body }) -> i64 needs { std.sys.Env, std.sys.Fs } {
+pub fn activation_held_off<R>(body: |bool| -> R from { body }) -> R needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let path = phase_path()
-    if !file_exists(path) { try { write_file(path, "")? } catch { _ => {} } }
-    try {
-        std.sys.Fs.with_lock(path, .Exclusive, || {
-            let phase = read_file(path) ?? ""
-            body(phase != ACTIVATING)
-        })?
-    } catch { _ => 1 }
+    if !file_exists(path) { write_file(path, "")? }
+    std.sys.Fs.with_lock(path, .Exclusive, || {
+        let phase = read_file(path) ?? ""
+        body(phase != ACTIVATING)
+    })?
 }
