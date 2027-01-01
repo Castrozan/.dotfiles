@@ -817,17 +817,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798346618,
-        "narHash": "sha256-LLDuleHCWoacCb1ce8ah1w4fPCNeFMHyqTGMEzgWCg8=",
+        "lastModified": 1798487992,
+        "narHash": "sha256-k3GNpgEH5RQk3DSADQ0Jo1aZF43QZtt8c+zUWWe7ZvU=",
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "7368715aef50255ef93bbabe6e79b8621e6f597c",
+        "rev": "df52c4b5700fa77ac6b89d01e0afb9b4f156c4b2",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "home-assistant",
-        "rev": "7368715aef50255ef93bbabe6e79b8621e6f597c",
+        "rev": "df52c4b5700fa77ac6b89d01e0afb9b4f156c4b2",
         "type": "github"
       }
     },

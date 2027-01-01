@@ -52,7 +52,7 @@
       flake = false;
     };
 
-    home-assistant.url = "github:Castrozan/home-assistant/7368715aef50255ef93bbabe6e79b8621e6f597c";
+    home-assistant.url = "github:Castrozan/home-assistant/df52c4b5700fa77ac6b89d01e0afb9b4f156c4b2";
     home-assistant.inputs.nixpkgs.follows = "nixpkgs";
 
     clawde.url = "github:Castrozan/clawde/276fce82e5b6dab107bedf63c106302e8b44c3c9";
