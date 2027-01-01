@@ -302,17 +302,17 @@
     "cockpit-session-bridge": {
       "flake": false,
       "locked": {
-        "lastModified": 1795900147,
-        "narHash": "sha256-BwPZZCJjkkFay/9zqWAdWWxlOZJsHXusofgb5Yz9Qts=",
+        "lastModified": 1798487980,
+        "narHash": "sha256-lPAyzWKg+nMhvWUUJwOfGUDcvciGiXuZ6OjCrU0kK+s=",
         "owner": "Castrozan",
         "repo": "cockpit-session-bridge",
-        "rev": "52936ce427ede179715f3e5ebcb2283d44672d59",
+        "rev": "3ed1e6045a7184cccdf3062cb24466808f81a6f3",
         "type": "github"
       },
       "original": {
         "owner": "Castrozan",
         "repo": "cockpit-session-bridge",
-        "rev": "52936ce427ede179715f3e5ebcb2283d44672d59",
+        "rev": "3ed1e6045a7184cccdf3062cb24466808f81a6f3",
         "type": "github"
       }
     },
