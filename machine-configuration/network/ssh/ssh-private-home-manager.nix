@@ -37,16 +37,19 @@ in
 
     settings = {
       "*" = { };
-      "github.com" = {
+      "github.com" = reusedConnection // {
         HostName = "github.com";
         User = "git";
-        ControlMaster = "auto";
-        ControlPath = "~/.ssh/control-%C";
-        ControlPersist = "10m";
         IdentityFile = [
           "~/.ssh/id_ed25519"
           "~/.ssh/id_rsa"
         ];
+      };
+    }
+    // lib.optionalAttrs isDarwin {
+      "chise kira rin" = reusedConnection // {
+        ServerAliveInterval = 30;
+        ServerAliveCountMax = 4;
       };
     };
   };
