@@ -96,6 +96,52 @@ original-for = --version
 original-for = -version
 rejection = find: unsupported
 
+[git grep]
+program = regex-git
+option-with-value = -C
+option-with-value = -c
+option-with-value = --git-dir
+option-with-value = --work-tree
+option-with-value = --namespace
+option-with-value = --config-env
+option-with-value = --attr-source
+single-run = yes
+
+[git log]
+program = regex-git
+option-with-value = -C
+option-with-value = -c
+option-with-value = --git-dir
+option-with-value = --work-tree
+option-with-value = --namespace
+option-with-value = --config-env
+option-with-value = --attr-source
+original-for = --output
+original-for = --output=*
+single-run = yes
+
+[git rev-list]
+program = regex-git
+option-with-value = -C
+option-with-value = -c
+option-with-value = --git-dir
+option-with-value = --work-tree
+option-with-value = --namespace
+option-with-value = --config-env
+option-with-value = --attr-source
+single-run = yes
+
+[git shortlog]
+program = regex-git
+option-with-value = -C
+option-with-value = -c
+option-with-value = --git-dir
+option-with-value = --work-tree
+option-with-value = --namespace
+option-with-value = --config-env
+option-with-value = --attr-source
+single-run = yes
+
 [git status]
 program = bgit
 only-with-argument = --short
