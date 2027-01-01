@@ -76,8 +76,8 @@ fn command_of(argv: Vec<str>, environment: Option<Vec<str>>, stdout: std.sys.Str
     let command = std.sys.command(argv[0].clone())
     for index in 1..argv.len() { std.sys.arg(mut command, argv[index].clone()) }
     command.env = environment.clone()
-    command.stdout = stdout
-    command.stderr = stderr
+    command.stdout = stdout.clone()
+    command.stderr = stderr.clone()
     command
 }
 
