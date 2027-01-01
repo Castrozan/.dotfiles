@@ -53,7 +53,7 @@ in
       };
     }
     // lib.optionalAttrs isDarwin {
-      "chise kira rin" = reusedConnection // {
+      "Match originalhost chise,kira,rin sessiontype exec,subsystem" = reusedConnection // {
         ServerAliveInterval = 30;
         ServerAliveCountMax = 4;
       };
