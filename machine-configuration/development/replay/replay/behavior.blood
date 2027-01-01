@@ -196,7 +196,7 @@ priv fn is_entry_name(name: str) -> bool {
     true
 }
 
-priv fn path_in(repository: str, given: str) -> str needs { std.sys.Fs, std.sys.Process } fails { CannotReplay, std.sys.IoError } {
+priv fn path_in(repository: str, given: str) -> str needs { std.sys.Fs, std.sys.Process } fails { CannotReplay } {
     let folder = git_answers(".", ["rev-parse", "--show-prefix"]) ?? ""
     let whole = std.path.normalize(if given.starts_with("/") { given.clone() } else { "$repository/$folder$given" })
     let real = std.sys.Fs.resolve(whole) ?? whole
@@ -259,7 +259,7 @@ pub fn keep_behavior(repository: str, words: Vec<str>, does: str, paths: Vec<str
         list_entries(repository, paths_listed)?
         return SAME
     }
-    let .Some(name) = words.get_cloned(1) else { fail CannotReplay { reason: "replay behavior is followed by list [PATH...], set NAME --does TEXT --paths A,B or drop NAME" } }
+    let .Some(name) = words.get_view(1) else { fail CannotReplay { reason: "replay behavior is followed by list [PATH...], set NAME --does TEXT --paths A,B or drop NAME" } }
     if words.len() != 2 { fail CannotReplay { reason: "$action takes one name" } }
     if action == "set" { set_entry(repository, name, does, paths)?; return SAME }
     if action == "drop" { drop_entry(repository, name)?; return SAME }

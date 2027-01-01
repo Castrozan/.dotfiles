@@ -29,7 +29,7 @@ priv struct Commit {
 
 priv fn patch_of(repository: str, commit: str) -> str needs { std.sys.Process } fails { CannotReplay } {
     let script = r#"git diff-tree -p "$0" | git patch-id --stable"#
-    let output = run_in(repository, ["sh", "-c", script.clone(), commit.clone()], 60000000000)?
+    let output = run_in(repository, ["sh", "-c", script, commit.clone()], 60000000000)?
     if !succeeded(output) { fail CannotReplay { reason: "git gave no patch id for $commit: ${output.stderr.trim()}" } }
     let words = std.text.split_whitespace(output.stdout)
     if words.is_empty() { "" } else { words[0].clone() }

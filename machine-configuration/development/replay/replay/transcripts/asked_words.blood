@@ -115,7 +115,7 @@ priv fn session_file_of(path: str) -> str {
     "${path[..cut]}.jsonl"
 }
 
-priv fn mark_briefs(messages: Vec<Message>, transcript: str) -> Vec<Message> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
+priv fn mark_briefs(messages: Vec<Message>, transcript: str) -> Vec<Message> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay } {
     let marked = messages.clone()
     if marked.is_empty() { return marked }
     let parts: Vec<str> = []
