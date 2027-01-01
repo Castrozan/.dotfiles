@@ -61,7 +61,7 @@ in
   );
 
   programs.bash.bashrcExtra = ''
-    [[ ":$PATH:" != *":$HOME/.local/share/standin/bin:"* ]] && export PATH="$HOME/.local/share/standin/bin:$PATH"
+    [[ $PATH != "$HOME/.local/share/standin/bin:"* ]] && { shopt -q login_shell || [[ ":$PATH:" != *":$HOME/.local/share/standin/bin:"* ]]; } && export PATH="$HOME/.local/share/standin/bin:$PATH"
   '';
 
   home.activation.linkReplacedCommands = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
