@@ -393,7 +393,7 @@ fn reload_hammerspoon_config() needs { std.sys.Host } {
     let cli = find_on_path("hs", env_or("PATH", "")) ?? "/opt/homebrew/bin/hs"
     let usable = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(cli.clone()))?.mode.to_u64() & 73 } catch { _ => 0 }
     if usable == 0 { return }
-    let _ = run_silenced([cli, "-c", "hs.reload()"], 5)
+    let _ = run_silenced([cli, "-c", "(reloadWhenConfigurationChanged or hs.reload)()"], 5)
 }
 
 fn delete_unused_application_bundles_once_a_day() needs { std.sys.Host } {
