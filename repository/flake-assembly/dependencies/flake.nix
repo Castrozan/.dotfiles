@@ -43,7 +43,7 @@
     };
 
     workspace-window-switcher = {
-      url = "github:Castrozan/workspace-window-switcher/fa3313b55b70d54318635b931a1dc61c77ccf0aa";
+      url = "github:Castrozan/workspace-window-switcher/03ee255b167cfd86a4ceca2a98e8df2dcb437a61";
       flake = false;
     };
 
