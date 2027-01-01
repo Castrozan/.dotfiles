@@ -63,7 +63,6 @@
 
     ../network/tailscale/tailscale-daemon-home-manager.nix
 
-    ../terminal/workspace-manager/cockpit-session-bridge/cockpit-session-bridge-home-manager.nix
     ../network/cloudflare-tunnel-connector/cloudflare-tunnel-connector-home-manager.nix
 
     ../media/obsidian/obsidian-home-manager.nix

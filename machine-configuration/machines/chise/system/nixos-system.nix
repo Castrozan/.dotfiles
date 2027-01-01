@@ -33,16 +33,11 @@ in
     ../../../security/privilege-escalation/sudo-nixos.nix
     ../../../security/certificate-trust/certificate-bundle-environment-nixos.nix
     ../../../desktop/input/mouse/mouse-polling-rate-nixos.nix
-    ../../../terminal/workspace-manager/cockpit-session-bridge/cockpit-session-bridge-nixos.nix
     ../../../network/cloudflare-tunnel-connector/cloudflare-tunnel-connector-nixos.nix
   ]
   ++ lib.optional (builtins.pathExists ../../../../private-configuration/machines/chise/cloudflare-tunnel-connector.nix) ../../../../private-configuration/machines/chise/cloudflare-tunnel-connector.nix;
 
   custom = {
-    cockpitSessionBridge = {
-      enable = true;
-      tmuxEnumerationSocket = "";
-    };
 
     lidSwitch.disable = true;
   };

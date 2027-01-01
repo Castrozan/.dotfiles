@@ -299,23 +299,6 @@
         "type": "github"
       }
     },
-    "cockpit-session-bridge": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798842348,
-        "narHash": "sha256-tVOG/aV49JCsuFb32sRJEjL7mn7pFao5OcBLaJcc6+M=",
-        "owner": "Castrozan",
-        "repo": "cockpit-session-bridge",
-        "rev": "17c405c7bfc774811305358b591199104785b4cc",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Castrozan",
-        "repo": "cockpit-session-bridge",
-        "rev": "17c405c7bfc774811305358b591199104785b4cc",
-        "type": "github"
-      }
-    },
     "crate2nix": {
       "flake": false,
       "locked": {
@@ -364,7 +347,6 @@
         "avatar": "avatar",
         "blood-nix": "blood-nix",
         "clawde": "clawde",
-        "cockpit-session-bridge": "cockpit-session-bridge",
         "deploy-rs": "deploy-rs",
         "devenv": "devenv",
         "fleet-kernel": "fleet-kernel",

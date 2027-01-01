@@ -16,9 +16,4 @@ in
     )
   )
   ++ lib.optional (builtins.pathExists ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix) ../../../private-configuration/machines/rin/cloudflare-tunnel-connector.nix;
-
-  custom.cockpitSessionBridge = {
-    enable = true;
-    tmuxEnumerationSocket = "";
-  };
 }

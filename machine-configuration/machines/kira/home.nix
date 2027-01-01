@@ -30,10 +30,5 @@ in
   custom = {
     workMode.enable = true;
 
-    cockpitSessionBridge = {
-      enable = true;
-      tmuxEnumerationSocket = "";
-      tmuxMutationSocket = "";
-    };
   };
 }

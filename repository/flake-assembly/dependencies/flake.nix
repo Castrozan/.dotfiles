@@ -32,10 +32,6 @@
 
     memory-system.url = "git+ssh://git@github.com/Castrozan/memory-system?rev=b3db6879c358008f4596043befa67c65b98598ac";
 
-    cockpit-session-bridge = {
-      url = "github:Castrozan/cockpit-session-bridge/17c405c7bfc774811305358b591199104785b4cc";
-      flake = false;
-    };
 
     quickshell-workspace-tools = {
       url = "github:Castrozan/quickshell-workspace-tools/eca6da3eabf4bef20fca2baf48c5eb55fad8d19f";
