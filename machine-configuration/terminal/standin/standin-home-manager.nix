@@ -53,6 +53,7 @@ in
   ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
     pkgs.ffmpeg
     (pkgs.callPackage ./gsed-package.nix { })
+    (pkgs.callPackage ./regex-git-package.nix { })
   ];
 
   xdg.configFile."standin/config".source = config.lib.file.mkOutOfStoreSymlink (
