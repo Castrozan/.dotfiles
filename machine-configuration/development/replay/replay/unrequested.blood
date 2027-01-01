@@ -224,14 +224,14 @@ priv fn ReadRequest.unread_run(request: ReadRequest, run: Vec<Commit>, readings:
         reading.outcome = TOO_MANY_ROUNDS.clone()
         remember(request.readings_path, reading)?
         std.sys.Stdio.write_out("${request.surface.name}: not checked, because the $most_rounds changes before it were each reported within $round_minutes minutes. Nothing is known\nabout these commits, and no answer is needed:\n  ${listed.trim()}\n$plain")?
-        return NOT_REPLAYED
+        return DIFFERENT
     }
     let diff = own_diff(request.repository, run, files)?
     if diff.len() > longest_diff {
         reading.outcome = TOO_LARGE.clone()
         remember(request.readings_path, reading)?
         std.sys.Stdio.write_out("${request.surface.name}: not checked, because the change is ${diff.len()} bytes and the limit is $longest_diff (replay config diff-bytes). Look yourself for behavior nobody\nasked to change in:\n  ${listed.trim()}\n$plain")?
-        return NOT_REPLAYED
+        return DIFFERENT
     }
     let folder = "${request.scratch}/change"
     clear(request.scratch)?

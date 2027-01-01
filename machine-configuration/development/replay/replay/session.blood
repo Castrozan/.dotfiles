@@ -9,6 +9,7 @@ pub struct Event {
     pub directory: str
     pub background: bool
     pub waits_ms: u64
+    @std.Json(default: true) pub trees: Vec<str>
 }
 
 @derive(std.Json)
@@ -17,6 +18,8 @@ pub struct FoundCommit {
     pub parent: str
     pub repository: str
     pub commit: str
+    @std.Json(default: true) pub first_failed: i64
+    @std.Json(default: true) pub last_failed: i64
 }
 
 pub struct Session { pub id: str }

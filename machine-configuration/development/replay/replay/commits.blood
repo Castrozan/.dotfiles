@@ -3,6 +3,7 @@ namespace replay
 priv const MOST_COMMITS: str = "--max-count=30"
 priv const LONGEST_BACKGROUND_SECONDS: i64 = 3600
 priv const EDIT_COMMIT_WITHIN_SECONDS: i64 = 60
+priv const SHORTEST_RETRY_SECONDS: i64 = 3600
 
 priv struct Window {
     start: Event
@@ -60,11 +61,34 @@ priv fn declared_surfaces(tree: str) -> Vec<Surface> needs { std.sys.Fs, std.sys
     surfaces_of(tree) ?? (surfaces_at(tree, "HEAD") ?? [])
 }
 
+priv fn outside_worktree(common: str) -> str {
+    let marker = "/worktrees/"
+    let start = std.text.find(common, marker) catch { NotFound => return common.clone() }
+    let inside = common[(start + marker.len())..].clone()
+    let modules = std.text.find(inside, "/modules/") catch { NotFound => return common.clone() }
+    "${common[..start]}${inside[modules..]}"
+}
+
 priv fn main_tree(tree: str) -> str needs { std.sys.Process } {
-    let common = git_answers(tree, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) ?? ""
+    let common = outside_worktree(git_answers(tree, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) ?? "")
     if common.ends_with("/.git") { return common[..(common.len() - "/.git".len())].clone() }
     let submodule = git_answers(tree, ["config", "--file", "$common/config", "core.worktree"]) ?? ""
     if submodule.is_empty() { tree.clone() } else { std.path.normalize("$common/$submodule") }
+}
+
+priv fn holds(repository: str, commit: str) -> bool needs { std.sys.Process } {
+    git_answers(repository, ["cat-file", "-e", commit.clone()]).is_some()
+}
+
+priv fn lasting_repository(tree: str, commit: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    let main = main_tree(tree)
+    if main == tree || !(std.sys.Fs.exists("$main/.git") ?? false) { return tree.clone() }
+    if holds(main, commit) { return main }
+    let _ = git_answers(main, [
+        "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-recurse-submodules",
+        tree.clone(), commit.clone(),
+    ])
+    if holds(main, commit) { main } else { tree.clone() }
 }
 
 priv fn reflog_since(tree: str, since: i64, path: str) -> Vec<ReflogEntry> needs { std.sys.Process } {
@@ -126,7 +150,7 @@ priv fn commit_of_edit(event: Event, tree: str) -> Vec<ReflogEntry> needs { std.
     []
 }
 
-priv fn trees_reached(event: Event) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+pub fn trees_reached(event: Event) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let paths: Vec<str> = []
     if event.kind == "edit" { paths.push(event.text.clone()) } else {
         paths = paths_named_in(event.text, event.directory)
@@ -142,54 +166,140 @@ priv fn trees_reached(event: Event) -> Vec<str> needs { std.sys.Env, std.sys.Fs,
     declared
 }
 
+priv fn Session.recorded(session: Session, kind: str) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs } {
+    let commits: Vec<FoundCommit> = []
+    for line in session.lines(kind) { commits.push(std.json.decode<FoundCommit>(line.clone()) catch { _ => continue }) }
+    commits
+}
+
+priv fn Session.rewrite_commits(session: Session, commits: Vec<FoundCommit>) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    if commits.is_empty() { session.forget("commits"); return }
+    let text = ""
+    for commit in commits { text.push("${std.json.encode(commit)}\n") }
+    std.sys.Fs.write_atomic(session.file("commits"), text)?
+}
+
+priv fn Session.commits_reached(session: Session, events: Vec<Event>, now: i64) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let known = session.lines("seen")
+    let reached = session.recorded("kept")
+    for commit in reached { known.push(commit.commit.clone()) }
+    let entries: Vec<(str, ReflogEntry)> = []
+    for window in windows_of(events, now) {
+        for tree in trees_reached(window.start) {
+            for entry in commits_of_window(session, window, tree, now) { entries.push((tree.clone(), entry.clone())) }
+        }
+    }
+    for event in events {
+        if event.kind != "edit" { continue }
+        for tree in trees_reached(event) { for entry in commit_of_edit(event, tree) { entries.push((tree.clone(), entry.clone())) } }
+    }
+    for (tree, entry) in entries {
+        if known.contains(entry.commit) { continue }
+        known.push(entry.commit.clone())
+        reached.push(FoundCommit {
+            tree: tree.clone(), parent: entry.parent.clone(), repository: lasting_repository(tree, entry.commit),
+            commit: entry.commit.clone(), first_failed: 0, last_failed: 0,
+        })
+    }
+    reached
+}
+
+pub fn Session.keep_commits(session: Session) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    keep_sessions_private()?
+    std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
+        let kept = session.recorded("kept").len()
+        let reached = session.commits_reached(session.events(), seconds_now())
+        for index in kept..reached.len() { session.add("kept", std.json.encode(reached[index]))? }
+    })?
+}
+
+pub fn Session.note_lost_trees(session: Session, id: str) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = session.lines("lost")
+    for commit in session.recorded("kept") { found.push(commit.tree.clone()) }
+    for commit in session.recorded("commits") { found.push(commit.tree.clone()) }
+    for event in session.events() {
+        if event.kind != "start" || event.id != id { continue }
+        for tree in event.trees {
+            if found.contains(tree) || (std.sys.Fs.exists(tree) ?? true) { continue }
+            found.push(tree.clone())
+            session.add("lost", tree)?
+        }
+    }
+}
+
 pub fn Session.find_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
     let found: Vec<FoundCommit> = []
     keep_sessions_private()?
     std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
         let now = seconds_now()
         let events = session.events()
-        let kept = ""
-        let entries: Vec<(str, ReflogEntry)> = []
+        let reached = session.commits_reached(events, now)
+        let open = ""
         for window in windows_of(events, now) {
-            for tree in trees_reached(window.start) {
-                for entry in commits_of_window(session, window, tree, now) { entries.push((tree.clone(), entry.clone())) }
-            }
             if window.is_open {
                 let still = window.start.clone()
-                kept.push("${std.json.encode(still)}\n")
+                open.push("${std.json.encode(still)}\n")
             }
         }
-        for event in events {
-            if event.kind != "edit" { continue }
-            for tree in trees_reached(event) { for entry in commit_of_edit(event, tree) { entries.push((tree.clone(), entry.clone())) } }
-        }
-        std.sys.Fs.write_atomic(session.file("events"), kept)?
         let seen = session.lines("seen")
-        for (tree, entry) in entries {
-            if seen.contains(entry.commit) { continue }
-            seen.push(entry.commit.clone())
-            session.add("seen", entry.commit)?
-            let commit = FoundCommit { tree: tree.clone(), parent: entry.parent.clone(), repository: main_tree(tree), commit: entry.commit.clone() }
+        for commit in reached {
+            if seen.contains(commit.commit) { continue }
+            seen.push(commit.commit.clone())
             session.add("commits", std.json.encode(commit))?
-            found.push(commit)
+            session.add("seen", commit.commit)?
+            found.push(commit.clone())
         }
+        std.sys.Fs.write_atomic(session.file("events"), open)?
+        session.forget("kept")
     })?
     found
 }
 
-pub fn Session.take_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
-    let taken: Vec<FoundCommit> = []
+priv fn FoundCommit.is_due(commit: FoundCommit, now: i64) -> bool {
+    commit.last_failed == 0 || now - commit.last_failed >= std.num.max(SHORTEST_RETRY_SECONDS, commit.last_failed - commit.first_failed)
+}
+
+pub fn Session.due_commits(session: Session) -> Vec<FoundCommit> needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let due: Vec<FoundCommit> = []
     std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
-        for line in session.lines("commits") {
-            let commit = std.json.decode<FoundCommit>(line.clone()) catch { _ => continue }
+        let now = seconds_now()
+        let listed: Vec<FoundCommit> = []
+        for commit in session.recorded("commits") {
             let kept: Vec<FoundCommit> = []
-            for earlier in taken { if earlier.tree != commit.tree || earlier.parent != commit.parent { kept.push(earlier.clone()) } }
-            kept.push(commit)
-            taken = kept
+            for earlier in listed { if earlier.tree != commit.tree || earlier.parent != commit.parent { kept.push(earlier.clone()) } }
+            kept.push(commit.clone())
+            listed = kept
         }
-        session.forget("commits")
+        session.rewrite_commits(listed)?
+        for commit in listed { if commit.is_due(now) { due.push(commit.clone()) } }
     })?
-    taken
+    due
+}
+
+pub fn Session.settle_commits(session: Session, names: Vec<str>, failed: bool) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let given_up: Vec<str> = []
+    std.sys.Fs.with_lock(session.file("lock"), .Exclusive, || {
+        let now = seconds_now()
+        let listed: Vec<FoundCommit> = []
+        for commit in session.recorded("commits") {
+            if !names.contains(commit.commit) { listed.push(commit.clone()); continue }
+            if !failed { continue }
+            let first = if commit.first_failed == 0 { now } else { commit.first_failed }
+            if now - first >= WEEK_SECONDS { given_up.push(commit.commit.clone()); continue }
+            let again = commit.clone()
+            again.first_failed = first
+            again.last_failed = now
+            listed.push(again)
+        }
+        session.rewrite_commits(listed)?
+    })?
+    given_up
+}
+
+pub fn FoundCommit.is_gone(commit: FoundCommit) -> bool needs { std.sys.Fs, std.sys.Process } {
+    if !(std.sys.Fs.exists("${commit.repository}/.git") ?? true) { return true }
+    let output = run_in(commit.repository, ["git", "cat-file", "-e", commit.commit.clone()], GIT_TIMEOUT_NANOSECONDS) catch { _ => return false }
+    output.status is .Code { code: 1 }
 }
 
 pub fn compared_surfaces(commits: Vec<FoundCommit>) -> Map<str, Vec<str>> needs { std.sys.Fs, std.sys.Process } {

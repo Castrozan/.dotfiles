@@ -27,7 +27,8 @@ Settings are kept in ~/.config/replay/config.json, and VALUE standard returns on
 Past inputs are private: a report quotes only those the AGENT reading it made, one of claude, codex or opencode.
 A runner may read REPLAY_CHANGED, a file of changed lines as path, tab and line number, and write to the file REPLAY_UNRUN
 one line naming each piece of changed code its inputs did not run. The report then says so, and nothing waits on it.
-It exits 0 without differences, 1 with differences or changed code that no input ran, and 2 when it could not replay.
+It exits 0 without differences, 1 with differences, changed code that no input ran or a change too large or too often
+changed to read, and 2 when it could not replay.
 """
 pub const SAME: u8 = 0
 pub const DIFFERENT: u8 = 1
