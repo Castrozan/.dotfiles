@@ -134,6 +134,6 @@ pub fn activation_held_off<R, E>(body: |bool| -> R from { body } fails E) -> R n
     if !file_exists(path) { write_file(path, "")? }
     std.sys.Fs.with_lock(path, .Exclusive, || {
         let phase = read_file(path) ?? ""
-        body(phase != ACTIVATING)
+        body(phase != ACTIVATING)?
     })?
 }
