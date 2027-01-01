@@ -54,8 +54,8 @@ in
     }
     // lib.optionalAttrs isDarwin {
       "Match originalhost chise,kira,rin sessiontype exec,subsystem" = reusedConnection // {
-        ServerAliveInterval = 30;
-        ServerAliveCountMax = 4;
+        ServerAliveInterval = 15;
+        ServerAliveCountMax = 20;
       };
     };
   };
