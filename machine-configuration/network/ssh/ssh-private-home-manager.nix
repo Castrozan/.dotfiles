@@ -16,6 +16,12 @@ let
   privateSshOverrideExists = privateConfigExists && builtins.pathExists privateSshOverridePath;
   isWorkpcLinux = !isDarwin && !isNixOS;
 
+  reusedConnection = {
+    ControlMaster = "auto";
+    ControlPath = "~/.ssh/control-%C";
+    ControlPersist = "10m";
+  };
+
   workpcGenerateScript = pkgs.writeShellApplication {
     name = "generate-private-ssh-config";
     runtimeInputs = [ pkgs.coreutils ];
