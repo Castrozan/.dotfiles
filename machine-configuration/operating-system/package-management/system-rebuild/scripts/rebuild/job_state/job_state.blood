@@ -7,16 +7,19 @@ pub const EVERY_OUTCOME_PREFIX: str = "every-outcome:"
 pub const CANCELLED_EXIT_STATUS: i64 = 130
 pub const UNRECORDED_EXIT_STATUS: i64 = 1
 
+@derive(Eq, Hash)
 pub struct Finished {
     covered_request: i64
     exit_status: i64
 }
 
+@derive(Eq, Hash)
 pub struct Expectation {
     name: str
     request: i64
 }
 
+@derive(Eq, Hash)
 pub struct State {
     supervisor_process_id: i64
     started_at_epoch_seconds: f64
@@ -33,6 +36,7 @@ pub struct State {
     finished_builds: Vec<Finished>
 }
 
+@derive(Eq, Hash)
 pub enum Event {
     Started { now: f64, supervisor_process_id: i64, arguments: Vec<str> }
     Joined { now: f64, arguments: Vec<str> }

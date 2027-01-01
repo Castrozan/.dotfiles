@@ -1,5 +1,6 @@
 Package {
     name: "rebuild"
     entry: "rebuild.main"
+    deps: [Dep { name: "rebuild_job_state" }]
     ffi: Ffi {}
 }
