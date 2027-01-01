@@ -115,11 +115,8 @@ static int connect_to_blood_hex(void) {
 
 static const char *failure_to_tell_hex(const char *command) {
   int connection = connect_to_blood_hex();
-  if (connection < 0) {
-    char fallback[64];
-    snprintf(fallback, sizeof fallback, "hex-dictation %s >&2", command);
-    return system(fallback) == 0 ? NULL : "hex-dictation failed";
-  }
+  if (connection < 0)
+    return "Blood Hex is not running";
 
   char request[32];
   int length = snprintf(request, sizeof request, "%s\n", command);
@@ -144,8 +141,10 @@ static bool is_longer_than_typed(CFAbsoluteTime pressed) {
   return released - pressed >= LONGEST_TYPED_SPACE_SECONDS;
 }
 
+static char press[64];
+
 static void say(const char *line) {
-  if (puts(line) < 0 || fflush(stdout) != 0)
+  if (printf("%s %s\n", press, line) < 0 || fflush(stdout) != 0)
     exit(1);
 }
 
@@ -178,8 +177,9 @@ int main(void) {
   pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
   prepare_space_repeat_filter();
   only_space_is_down();
-  char press[64];
-  while (fgets(press, sizeof press, stdin))
+  while (fgets(press, sizeof press, stdin)) {
+    press[strcspn(press, "\n")] = 0;
     follow_press();
+  }
   return 0;
 }
