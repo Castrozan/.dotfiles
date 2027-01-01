@@ -1,0 +1,1 @@
+{"does":"Letting go of a held Space in a Claude Code prompt stops the transcribing and sends the transcription.","paths":["machine-configuration/voice/start-while-space-held","agent-harness/harnesses/claude-code/plugins/mods/hex-dictation"]}
