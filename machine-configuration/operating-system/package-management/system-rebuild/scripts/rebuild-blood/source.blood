@@ -1,0 +1,86 @@
+namespace rebuild
+
+pub const BUILT_SOURCE_NAME: str = "built-source.json"
+pub const UNATTENDED_FAILURE_NAME: str = "unattended-failure.json"
+
+fn source_checkouts() -> Vec<str> needs { std.sys.Env } {
+    [dotfiles_checkout(), entrypoint_checkout()]
+}
+
+fn checkout_content(checkout: str) -> Option<Vec<u8>> needs { std.sys.Process } {
+    let content: Vec<u8> = []
+    let commands: Vec<Vec<str>> = [["rev-parse", "HEAD"], ["diff", "HEAD", "--submodule=diff"]]
+    for arguments in commands {
+        match git_bytes(checkout, arguments) {
+            .Some(bytes) => { for byte in bytes { content.push(byte) } }
+            .None => return .None
+        }
+    }
+    .Some(content)
+}
+
+fn checkout_revision(checkout: str) -> str needs { std.sys.Process } {
+    git_output(checkout, ["rev-parse", "HEAD"]) ?? ""
+}
+
+pub fn source_fingerprint(arguments: Vec<str>) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let pieces: Vec<Vec<u8>> = [bytes_of_text(dumps(text_list(arguments)))]
+    for checkout in source_checkouts() {
+        if file_exists("$checkout/.git") {
+            match checkout_content(checkout) {
+                .Some(content) => pieces.push(content)
+                .None => return .None
+            }
+        }
+    }
+    let held = match held_package_names() {
+        .Some(names) => names
+        .None => return .None
+    }
+    held.sort()
+    pieces.push(bytes_of_text(dumps(text_list(held))))
+    pieces.push(bytes_of_text(revision_set_aside() ?? ""))
+    .Some(sha256_hex(pieces))
+}
+
+pub fn record_built_source(fingerprint: Option<str>, system: Option<str>) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let members: Vec<Member> = [
+        Member { key: "fingerprint", value: optional_text(fingerprint) },
+        Member { key: "system", value: optional_text(system) },
+        Member { key: "revision", value: Json.Text { value: checkout_revision(dotfiles_checkout()) } },
+    ]
+    try { write_file(state_path(BUILT_SOURCE_NAME), dumps(Json.Object { members }))? } catch { _ => {} }
+}
+
+fn built_source() -> Json needs { std.sys.Env, std.sys.Fs } {
+    match read_json_record(state_path(BUILT_SOURCE_NAME)) {
+        .Some(record) => record
+        .None => Json.Object { members: [
+            Member { key: "fingerprint", value: Json.Null },
+            Member { key: "system", value: Json.Null },
+        ] }
+    }
+}
+
+pub fn record_unattended_failure(log_path: str) needs { std.sys.Env, std.sys.Fs } {
+    let members: Vec<Member> = [
+        Member { key: "revision", value: field(built_source(), "revision") },
+        Member { key: "log", value: Json.Text { value: log_path.clone() } },
+    ]
+    try { write_file(state_path(UNATTENDED_FAILURE_NAME), dumps(Json.Object { members }))? } catch { _ => {} }
+}
+
+pub fn forget_unattended_failure() needs { std.sys.Env, std.sys.Fs } {
+    remove_file(state_path(UNATTENDED_FAILURE_NAME))
+}
+
+pub fn is_being_built(arguments: Vec<str>) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match source_fingerprint(arguments) {
+        .None => false
+        .Some(fingerprint) => text_of(member_of(built_source(), "fingerprint")) == .Some(fingerprint)
+    }
+}
+
+pub fn is_already_live(arguments: Vec<str>) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    is_being_built(arguments) && text_of(member_of(built_source(), "system")) == .Some(live_system())
+}
