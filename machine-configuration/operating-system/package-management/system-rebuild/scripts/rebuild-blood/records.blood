@@ -1,0 +1,207 @@
+namespace rebuild
+
+pub const JOB_RECORD_NAME: str = "current-rebuild.json"
+pub const JOB_LOCK_NAME: str = "job.lock"
+pub const JOB_LOG_NAME: str = "rebuild.log"
+pub const SUPERVISOR_LOCK_NAME: str = "supervisor.lock"
+pub const LIVENESS_POLL_SECONDS: f64 = 0.5
+
+pub fn state_directory() -> str needs { std.sys.Env } {
+    let state_home = env_nonempty("XDG_STATE_HOME") ?? "${home_directory()}/.local/state"
+    "$state_home/dotfiles/rebuild-job"
+}
+
+pub fn state_path(name: str) -> str needs { std.sys.Env } {
+    "${state_directory()}/$name"
+}
+
+pub fn job_log_path() -> str needs { std.sys.Env } {
+    state_path(JOB_LOG_NAME)
+}
+
+pub fn member_of(object: Json, key: str) -> Option<Json> {
+    match object {
+        .Object { members } => {
+            for member in members {
+                if member.key == key { return .Some(member.value.clone()) }
+            }
+            .None
+        }
+        else => .None
+    }
+}
+
+pub fn text_of(value: Option<Json>) -> Option<str> {
+    match value {
+        .Some(Json.Text { value }) => .Some(value.clone())
+        else => .None
+    }
+}
+
+pub fn integer_of(value: Option<Json>) -> Option<i64> {
+    match value {
+        .Some(Json.Int { value }) => .Some(value)
+        .Some(Json.Float { value }) => .Some(value.to_i64())
+        else => .None
+    }
+}
+
+pub fn number_of(value: Option<Json>) -> Option<f64> {
+    match value {
+        .Some(Json.Float { value }) => .Some(value)
+        .Some(Json.Int { value }) => .Some(value.to_f64())
+        else => .None
+    }
+}
+
+pub fn texts_of(value: Option<Json>) -> Vec<str> {
+    let texts: Vec<str> = []
+    match value {
+        .Some(Json.List { items }) => {
+            for item in items {
+                match item {
+                    Json.Text { value } => texts.push(value.clone())
+                    else => {}
+                }
+            }
+        }
+        else => {}
+    }
+    texts
+}
+
+pub fn text_list(texts: Vec<str>) -> Json {
+    let items: Vec<Json> = []
+    for text in texts { items.push(Json.Text { value: text.clone() }) }
+    Json.List { items }
+}
+
+fn optional_number(value: Option<f64>) -> Json {
+    match value {
+        .Some(number) => Json.Float { value: number }
+        .None => Json.Null
+    }
+}
+
+fn optional_integer(value: Option<i64>) -> Json {
+    match value {
+        .Some(number) => Json.Int { value: number }
+        .None => Json.Null
+    }
+}
+
+pub fn job_to_json(job: rebuild_job_state.State) -> Json {
+    let callers: Vec<Member> = []
+    for entry in job.request_by_caller {
+        callers.push(Member { key: entry.name.clone(), value: Json.Int { value: entry.request } })
+    }
+    let builds: Vec<Json> = []
+    for build in job.finished_builds {
+        let fields: Vec<Member> = [
+            Member { key: "covered_request", value: Json.Int { value: build.covered_request } },
+            Member { key: "exit_status", value: Json.Int { value: build.exit_status } },
+        ]
+        builds.push(Json.Object { members: fields })
+    }
+    let members: Vec<Member> = [
+        Member { key: "supervisor_process_id", value: Json.Int { value: job.supervisor_process_id } },
+        Member { key: "started_at_epoch_seconds", value: Json.Float { value: job.started_at_epoch_seconds } },
+        Member { key: "arguments", value: text_list(job.arguments) },
+        Member { key: "exit_status", value: optional_integer(job.exit_status) },
+        Member { key: "finished_at_epoch_seconds", value: optional_number(job.finished_at_epoch_seconds) },
+        Member { key: "latest_request", value: Json.Int { value: job.latest_request } },
+        Member { key: "covered_request", value: Json.Int { value: job.covered_request } },
+        Member { key: "oldest_unserved_request_at", value: Json.Float { value: job.oldest_unserved_request_at } },
+        Member { key: "newer_request_at", value: optional_number(job.newer_request_at) },
+        Member { key: "newer_arguments", value: text_list(job.newer_arguments) },
+        Member { key: "superseded_builds", value: Json.Int { value: job.superseded_builds } },
+        Member { key: "request_by_caller", value: Json.Object { members: callers } },
+        Member { key: "finished_builds", value: Json.List { items: builds } },
+    ]
+    Json.Object { members }
+}
+
+pub fn job_from_json(record: Json) -> rebuild_job_state.State {
+    let job = rebuild_job_state.empty()
+    job.supervisor_process_id = integer_of(member_of(record, "supervisor_process_id")) ?? 0
+    job.started_at_epoch_seconds = number_of(member_of(record, "started_at_epoch_seconds")) ?? 0.0
+    job.arguments = texts_of(member_of(record, "arguments"))
+    job.exit_status = integer_of(member_of(record, "exit_status"))
+    job.finished_at_epoch_seconds = number_of(member_of(record, "finished_at_epoch_seconds"))
+    job.latest_request = integer_of(member_of(record, "latest_request")) ?? 0
+    job.covered_request = integer_of(member_of(record, "covered_request")) ?? 0
+    job.oldest_unserved_request_at = number_of(member_of(record, "oldest_unserved_request_at")) ?? 0.0
+    job.newer_request_at = number_of(member_of(record, "newer_request_at"))
+    job.newer_arguments = texts_of(member_of(record, "newer_arguments"))
+    job.superseded_builds = integer_of(member_of(record, "superseded_builds")) ?? 0
+    match member_of(record, "request_by_caller") {
+        .Some(Json.Object { members }) => {
+            for member in members {
+                job.request_by_caller.push(rebuild_job_state.Expectation { name: member.key.clone(), request: integer_of(.Some(member.value.clone())) ?? 0 })
+            }
+        }
+        else => {}
+    }
+    match member_of(record, "finished_builds") {
+        .Some(Json.List { items }) => {
+            for item in items {
+                job.finished_builds.push(rebuild_job_state.Finished {
+                    covered_request: integer_of(member_of(item, "covered_request")) ?? 0
+                    exit_status: integer_of(member_of(item, "exit_status")) ?? 0
+                })
+            }
+        }
+        else => {}
+    }
+    job
+}
+
+pub fn read_json_record(path: str) -> Option<Json> needs { std.sys.Fs } {
+    match read_file(path) {
+        .Some(text) => try { .Some(loads(text)?) } catch { _ => .None }
+        .None => .None
+    }
+}
+
+pub fn read_job() -> Option<rebuild_job_state.State> needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.os.Libc } {
+    match read_file(state_path(JOB_RECORD_NAME)) {
+        .None => .None
+        .Some(text) => {
+            let parsed = try { .Some(loads(text)?) } catch { _ => .None }
+            match parsed {
+                .Some(record) => .Some(job_from_json(record))
+                .None => {
+                    warn("error: ${state_path(JOB_RECORD_NAME)} is not valid JSON")
+                    finish(1)
+                    .None
+                }
+            }
+        }
+    }
+}
+
+pub fn write_job(job: rebuild_job_state.State) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let record_path = state_path(JOB_RECORD_NAME)
+    let pending_path = state_path("current-rebuild.${std.sys.Process.pid()}.pending")
+    write_file(pending_path, dumps(job_to_json(job)))?
+    replace_file(pending_path, record_path)?
+}
+
+pub fn supervisor_is_alive() -> bool needs { std.sys.Env, std.sys.Fs } {
+    let path = state_path(SUPERVISOR_LOCK_NAME)
+    if !file_exists(path) { return false }
+    try {
+        match std.sys.Fs.try_lock_path(path, .Shared)? {
+            .Some(lock) => { std.sys.Fs.Lock.release(move lock); false }
+            .None => true
+        }
+    } catch { _ => false }
+}
+
+pub fn job_is_running(job: rebuild_job_state.State) -> bool needs { std.sys.Env, std.sys.Fs } {
+    job.exit_status.is_none() && supervisor_is_alive()
+}
+
+pub fn make_state_directory() needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(state_directory())?
+}
