@@ -129,12 +129,20 @@ pub fn stop_unless_activating(build_process_id: i64) -> bool needs { std.sys.Env
     } catch { _ => false }
 }
 
-@inline
-pub fn activation_held_off<R, E>(body: |bool| -> R from { body } fails E) -> R needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, E } {
+pub linear struct ActivationHold {
+    lock: std.sys.Fs.Lock
+    may_stop: bool
+}
+
+pub fn hold_activation() -> ActivationHold needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let path = phase_path()
     if !file_exists(path) { write_file(path, "")? }
-    std.sys.Fs.with_lock(path, .Exclusive, || {
-        let phase = read_file(path) ?? ""
-        body(phase != ACTIVATING)?
-    })?
+    let lock = std.sys.Fs.lock_path(path, .Exclusive)?
+    let phase = read_file(path) ?? ""
+    ActivationHold { lock, may_stop: phase != ACTIVATING }
+}
+
+pub fn release_activation(move hold: ActivationHold) needs { std.sys.Fs } {
+    let ActivationHold { lock, may_stop } = hold
+    std.sys.Fs.Lock.release(move lock)
 }
