@@ -135,14 +135,14 @@ pub fn entrypoint_revision() -> Option<str> needs { std.sys.Env, std.sys.Fs, std
 
 fn nonempty(value: Option<str>) -> Option<str> {
     match value {
-        .Some(text) => if text.len() > 0 { .Some(text) } else { .None }
+        .Some(text) => if text.len() > 0 { .Some(text.clone()) } else { .None }
         .None => .None
     }
 }
 
 pub fn snapshot() -> Option<str> needs { std.sys.Env, std.sys.Process } {
-    let revision = match nonempty(git_here(["stash", "create"])) {
-        .Some(created) => .Some(created)
+    let revision: Option<str> = match nonempty(git_here(["stash", "create"])) {
+        .Some(created) => .Some(created.clone())
         .None => nonempty(git_here(["rev-parse", "HEAD"]))
     }
     match revision {
@@ -189,9 +189,9 @@ pub fn can_leave_out(revision: Option<str>) -> bool needs { std.sys.Env, std.sys
     if is_empty_object(live_source) { return false }
     let system = text_of(member_of(live_source, "system"))
     if system.is_none() || system != .Some(live_system()) { return false }
-    let entrypoint = match member_of(live_source, "entrypoint") {
-        .Some(Json.Text { value }) => Option.Some(value.clone())
-        _ => Option.None
+    let entrypoint: Option<str> = match member_of(live_source, "entrypoint") {
+        .Some(Json.Text { value }) => .Some(value.clone())
+        _ => .None
     }
     entrypoint == entrypoint_revision()
 }
