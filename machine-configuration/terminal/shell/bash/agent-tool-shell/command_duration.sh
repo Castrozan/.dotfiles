@@ -6,7 +6,9 @@ MACOS_HEAVY_THERMAL_PRESSURE=2
 
 watch_agent_command() {
 	local parent_process_name
-	if [[ -r /proc/$PPID/comm ]]; then
+	if [[ $PPID == "${CLAUDE_PID:-}" ]]; then
+		parent_process_name=claude
+	elif [[ -r /proc/$PPID/comm ]]; then
 		read -r parent_process_name <"/proc/$PPID/comm"
 	else
 		parent_process_name=$(ps -o comm= -p "$PPID" 2>/dev/null)
@@ -34,7 +36,7 @@ report_agent_command_duration() {
 report_heavy_command_on_a_hot_mac() {
 	((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 503)) && [[ $OSTYPE == darwin* ]] || return 0
 	local IFS=' ' used_by_children thermal_pressure duration processor_seconds=0
-	used_by_children=${ times; }
+	used_by_children=${ times;}
 	for duration in ${used_by_children##*$'\n'}; do
 		duration=${duration%%[.,]*}
 		processor_seconds=$((processor_seconds + ${duration%m*} * 60 + ${duration#*m}))
