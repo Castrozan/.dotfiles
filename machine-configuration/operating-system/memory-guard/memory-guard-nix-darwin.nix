@@ -10,6 +10,7 @@ in
     Label = label;
     ProgramArguments = [
       "${pkgs.python312}/bin/python3"
+      "-B"
       "${./scripts}/memory_guard.py"
       username
     ];
