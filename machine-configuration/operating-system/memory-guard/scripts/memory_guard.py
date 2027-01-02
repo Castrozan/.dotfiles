@@ -4,7 +4,7 @@ import time
 
 from commands import commands_that_may_be_killed, sessions_among
 from darwin_processes import (
-    kill_processes,
+    end_processes,
     read_command_line,
     read_error_output,
     read_integer_setting,
@@ -13,6 +13,7 @@ from darwin_processes import (
     still_runs,
 )
 from notices import (
+    drop_old_notices,
     gigabytes,
     keep_notice,
     kill_notice,
@@ -74,6 +75,7 @@ class MemoryGuard:
         )
 
     def check(self):
+        drop_old_notices()
         if self.is_freeing_memory():
             return
         processes = read_processes()
@@ -88,10 +90,11 @@ class MemoryGuard:
     def kill(self, command, processes):
         command_line = shortened(read_command_line(command.largest))
         notice = kill_notice(command_line, command.footprint, self.physical_memory)
+        noticed = []
         try:
             noticed = leave_notices(command, sessions_among(processes), notice)
         finally:
-            kill_processes(command.processes)
+            end_processes(command.processes, None if noticed else command.shell)
         record(
             "killed",
             command=command_line,

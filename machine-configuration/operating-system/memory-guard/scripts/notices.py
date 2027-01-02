@@ -9,6 +9,7 @@ from pathlib import Path
 COMMAND_TIMEOUT_SECONDS = 20
 LONGEST_SHOWN_COMMAND = 160
 KEPT_NOTICES = Path("/var/run/memory-guard")
+SECONDS_TO_KEEP_A_NOTICE = 60
 NOTIFICATION_SCRIPT = (
     "on run argv",
     'display notification (item 1 of argv) with title "Memory guard"',
@@ -65,6 +66,12 @@ def leave_notice(output, owner, text):
 def keep_notice(unix_session, text):
     KEPT_NOTICES.mkdir(exist_ok=True)
     (KEPT_NOTICES / str(unix_session)).write_bytes(text.encode())
+
+
+def drop_old_notices():
+    for notice in KEPT_NOTICES.glob("*"):
+        if time.time() - notice.stat().st_mtime > SECONDS_TO_KEEP_A_NOTICE:
+            notice.unlink()
 
 
 def show_notification(username, text):

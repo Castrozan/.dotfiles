@@ -20,7 +20,7 @@ SESSION_PROGRAMS = {
     "pi",
 }
 REMOTE_LOGIN_PROGRAMS = {"sshd", "sshd-session"}
-LOGIN_SHELL = "bash"
+SHELL = "bash"
 UNIX_SESSION_OF_LAUNCHD = 1
 
 
@@ -36,6 +36,13 @@ class Command:
     @property
     def largest(self):
         return max(self.processes, key=lambda process: process.footprint)
+
+    @property
+    def shell(self):
+        for process in self.processes:
+            if process.pid == process.unix_session and process.program == SHELL:
+                return process
+        return None
 
 
 def is_application(process):
@@ -62,7 +69,7 @@ def login_shells_among(processes):
     return [
         process
         for process in processes
-        if process.parent in logins and process.program == LOGIN_SHELL
+        if process.parent in logins and process.program == SHELL
     ]
 
 

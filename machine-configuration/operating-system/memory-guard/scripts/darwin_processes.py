@@ -195,13 +195,20 @@ def still_runs(process):
     )
 
 
-def kill_processes(processes):
+def send(process, number):
+    if still_runs(process):
+        try:
+            os.kill(process.pid, number)
+        except ProcessLookupError:
+            return
+
+
+def end_processes(processes, shell_that_reports=None):
+    if shell_that_reports:
+        send(shell_that_reports, signal.SIGTERM)
     for process in sorted(processes, key=lambda process: process.started):
-        if still_runs(process):
-            try:
-                os.kill(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                continue
+        if process != shell_that_reports:
+            send(process, signal.SIGKILL)
 
 
 def read_error_output(process):

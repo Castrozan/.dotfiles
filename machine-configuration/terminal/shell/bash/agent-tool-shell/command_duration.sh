@@ -2,7 +2,7 @@
 
 AGENT_COMMAND_DURATION_REPORT_THRESHOLD_MILLISECONDS=1000
 
-agent_harness_is_parent_process() {
+watch_agent_command() {
 	local parent_process_name
 	if [[ -r /proc/$PPID/comm ]]; then
 		read -r parent_process_name <"/proc/$PPID/comm"
@@ -10,9 +10,16 @@ agent_harness_is_parent_process() {
 		parent_process_name=$(ps -o comm= -p "$PPID" 2>/dev/null)
 	fi
 	case "${parent_process_name##*/}" in
-	claude | opencode | .opencode-wrapp* | pi) return 0 ;;
+	claude | opencode | .opencode-wrapp* | pi)
+		AGENT_COMMAND_STARTED=$EPOCHREALTIME
+		trap 'report_agent_command_duration; show_memory_guard_notice' EXIT
+		;;
+	codex | grok) trap show_memory_guard_notice EXIT ;;
 	esac
-	return 1
+}
+
+show_memory_guard_notice() {
+	[[ -r /var/run/memory-guard/$$ ]] && cat "/var/run/memory-guard/$$" >&2
 }
 
 report_agent_command_duration() {
@@ -22,7 +29,6 @@ report_agent_command_duration() {
 	printf '[took %d.%ds]\n' $((elapsed_milliseconds / 1000)) $((elapsed_milliseconds % 1000 / 100)) >&2
 }
 
-if [[ -n ${EPOCHREALTIME:-} ]] && agent_harness_is_parent_process; then
-	AGENT_COMMAND_STARTED=$EPOCHREALTIME
-	trap report_agent_command_duration EXIT
+if [[ -n ${EPOCHREALTIME:-} ]]; then
+	watch_agent_command
 fi
