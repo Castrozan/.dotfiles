@@ -1,6 +1,8 @@
 import re
 from dataclasses import dataclass
 
+from darwin_processes import has_app_role
+
 SYSTEM_PROGRAM_PATH = re.compile(
     r"^(/System/|/usr/libexec/|/usr/sbin/|/sbin/|/Library/(?!Developer/|Frameworks/|Java/))"
 )
@@ -41,6 +43,10 @@ def is_application(process):
     return bool(match) and match["name"] not in COMMANDS_PACKAGED_AS_APPLICATIONS
 
 
+def is_application_with_windows(process):
+    return is_application(process) and has_app_role(process)
+
+
 def is_ordinary(process):
     return not SYSTEM_PROGRAM_PATH.match(process.path) and not is_application(process)
 
@@ -73,14 +79,14 @@ def with_everything_they_run_in(starting, processes):
 def everything_they_run(starting, processes):
     children = {}
     for process in processes:
-        children.setdefault(process.parent, []).append(process.pid)
+        children.setdefault(process.parent, []).append(process)
     found = set()
     waiting = [process.pid for process in starting]
     while waiting:
         for child in children.get(waiting.pop(), []):
-            if child not in found:
-                found.add(child)
-                waiting.append(child)
+            if child.pid not in found and not is_application_with_windows(child):
+                found.add(child.pid)
+                waiting.append(child.pid)
     return found
 
 

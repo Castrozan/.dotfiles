@@ -15,6 +15,8 @@ STANDARD_ERROR = 2
 KERNEL_SETTINGS = 1
 PROCESS_ARGUMENTS = 49
 NO_TERMINAL = 0xFFFFFFFF
+APP_ROLE = 6
+NO_APP_ROLE = 0
 
 
 class ResourceUsage(ctypes.Structure):
@@ -174,6 +176,10 @@ def read_process(pid):
         path=read_path(pid),
         footprint=footprint,
     )
+
+
+def has_app_role(process):
+    return LIBC.getpriority(APP_ROLE, process.pid) != NO_APP_ROLE
 
 
 def read_processes():
