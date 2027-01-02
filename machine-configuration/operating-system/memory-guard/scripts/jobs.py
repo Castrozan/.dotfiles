@@ -1,12 +1,8 @@
 import re
 from dataclasses import dataclass
 
-OPERATING_SYSTEM_PATHS = (
-    "/System/",
-    "/Library/Apple/",
-    "/usr/libexec/",
-    "/usr/sbin/",
-    "/sbin/",
+SYSTEM_PROGRAM_PATH = re.compile(
+    r"^(/System/|/usr/libexec/|/usr/sbin/|/sbin/|/Library/(?!Developer/|Frameworks/|Java/))"
 )
 APPLICATION_PATH = re.compile(
     r"^.*?/(?P<name>[^/]+)\.app/Contents/(?!Developer/)", re.DOTALL
@@ -42,7 +38,7 @@ def application_name(path):
 
 
 def belongs_to_the_system(process):
-    return not process.path or process.path.startswith(OPERATING_SYSTEM_PATHS)
+    return not process.path or bool(SYSTEM_PROGRAM_PATH.match(process.path))
 
 
 def is_recoverable_alone(process):
