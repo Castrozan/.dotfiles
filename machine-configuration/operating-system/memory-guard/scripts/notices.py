@@ -4,9 +4,11 @@ import pwd
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 COMMAND_TIMEOUT_SECONDS = 20
 LONGEST_SHOWN_COMMAND = 160
+KEPT_NOTICES = Path("/var/run/memory-guard")
 NOTIFICATION_SCRIPT = (
     "on run argv",
     'display notification (item 1 of argv) with title "Memory guard"',
@@ -58,6 +60,11 @@ def leave_notice(output, owner, text):
         return False
     finally:
         os.seteuid(0)
+
+
+def keep_notice(unix_session, text):
+    KEPT_NOTICES.mkdir(exist_ok=True)
+    (KEPT_NOTICES / str(unix_session)).write_bytes(text.encode())
 
 
 def show_notification(username, text):

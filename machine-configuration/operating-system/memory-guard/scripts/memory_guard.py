@@ -14,6 +14,7 @@ from darwin_processes import (
 )
 from notices import (
     gigabytes,
+    keep_notice,
     kill_notice,
     leave_notice,
     notify_person,
@@ -36,6 +37,18 @@ def error_outputs(processes):
         if output and output.path != DISCARDED_OUTPUT:
             outputs.setdefault(output, process.owner)
     return outputs
+
+
+def leave_notices(command, sessions, notice):
+    outputs_of_sessions = error_outputs(sessions)
+    noticed = [
+        output.path
+        for output, owner in error_outputs(command.processes).items()
+        if output not in outputs_of_sessions and leave_notice(output, owner, notice)
+    ]
+    if not noticed:
+        keep_notice(command.largest.unix_session, notice)
+    return noticed
 
 
 class MemoryGuard:
@@ -75,13 +88,10 @@ class MemoryGuard:
     def kill(self, command, processes):
         command_line = shortened(read_command_line(command.largest))
         notice = kill_notice(command_line, command.footprint, self.physical_memory)
-        outputs_of_sessions = error_outputs(sessions_among(processes))
-        noticed = [
-            output.path
-            for output, owner in error_outputs(command.processes).items()
-            if output not in outputs_of_sessions and leave_notice(output, owner, notice)
-        ]
-        kill_processes(command.processes)
+        try:
+            noticed = leave_notices(command, sessions_among(processes), notice)
+        finally:
+            kill_processes(command.processes)
         record(
             "killed",
             command=command_line,

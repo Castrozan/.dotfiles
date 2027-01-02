@@ -18,6 +18,8 @@ SESSION_PROGRAMS = {
     "pi",
 }
 REMOTE_LOGIN_PROGRAMS = {"sshd", "sshd-session"}
+LOGIN_SHELL = "bash"
+UNIX_SESSION_OF_LAUNCHD = 1
 
 
 @dataclass(frozen=True)
@@ -47,9 +49,14 @@ def sessions_among(processes):
     return [process for process in processes if process.program in SESSION_PROGRAMS]
 
 
-def remote_logins_among(processes):
+def login_shells_among(processes):
+    logins = {
+        process.pid for process in processes if process.program in REMOTE_LOGIN_PROGRAMS
+    }
     return [
-        process for process in processes if process.program in REMOTE_LOGIN_PROGRAMS
+        process
+        for process in processes
+        if process.parent in logins and process.program == LOGIN_SHELL
     ]
 
 
@@ -77,9 +84,17 @@ def everything_they_run(starting, processes):
     return found
 
 
+def key_of_its_command(process, session_groups):
+    if process.group in session_groups:
+        return ("process", *process.identity)
+    if process.unix_session > UNIX_SESSION_OF_LAUNCHD and not process.has_terminal:
+        return ("unix_session", process.unix_session)
+    return ("group", process.group)
+
+
 def commands_that_may_be_killed(processes, own_pid):
     sessions = sessions_among(processes)
-    callers = sessions + remote_logins_among(processes)
+    callers = sessions + login_shells_among(processes)
     protected = with_everything_they_run_in(callers, processes) | {own_pid}
     called = everything_they_run(callers, processes)
     session_groups = {session.group for session in sessions}
@@ -89,9 +104,6 @@ def commands_that_may_be_killed(processes, own_pid):
             continue
         if process.pid not in called and not is_ordinary(process):
             continue
-        if process.group in session_groups:
-            key = ("process", *process.identity)
-        else:
-            key = ("group", process.group)
+        key = key_of_its_command(process, session_groups)
         members.setdefault(key, []).append(process)
     return [Command(key, tuple(grouped)) for key, grouped in members.items()]

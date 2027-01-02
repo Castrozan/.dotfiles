@@ -14,6 +14,7 @@ OPEN_FILE_FLAVOR = 2
 STANDARD_ERROR = 2
 KERNEL_SETTINGS = 1
 PROCESS_ARGUMENTS = 49
+NO_TERMINAL = 0xFFFFFFFF
 
 
 class ResourceUsage(ctypes.Structure):
@@ -37,7 +38,9 @@ class BasicInformation(ctypes.Structure):
         ("names", ctypes.c_char * 48),
         ("open_files", ctypes.c_uint32),
         ("group", ctypes.c_uint32),
-        ("terminal", ctypes.c_uint32 * 3),
+        ("job_control_count", ctypes.c_uint32),
+        ("terminal", ctypes.c_uint32),
+        ("terminal_group", ctypes.c_uint32),
         ("nice", ctypes.c_int32),
         ("start_seconds", ctypes.c_uint64),
         ("start_microseconds", ctypes.c_uint64),
@@ -85,6 +88,8 @@ class Process:
     pid: int
     parent: int
     group: int
+    unix_session: int
+    has_terminal: bool
     owner: int
     started: tuple
     path: str
@@ -162,6 +167,8 @@ def read_process(pid):
         pid=pid,
         parent=information.parent,
         group=information.group,
+        unix_session=LIBC.getsid(pid),
+        has_terminal=information.terminal != NO_TERMINAL,
         owner=information.owner,
         started=(information.start_seconds, information.start_microseconds),
         path=read_path(pid),
@@ -220,4 +227,5 @@ def read_command_line(process):
         return process.path
     count = int.from_bytes(buffer.raw[:4], sys.byteorder)
     arguments = buffer.raw[4 : size.value].partition(b"\0")[2].lstrip(b"\0")
-    return " ".join(os.fsdecode(word) for word in arguments.split(b"\0")[:count])
+    words = arguments.split(b"\0")[:count]
+    return " ".join(word.decode(errors="replace") for word in words)
