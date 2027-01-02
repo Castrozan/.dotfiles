@@ -80,6 +80,7 @@ in
       default = "auto";
       description = "Protocol towards Cloudflare; http2 where the network blocks QUIC, whose retries drop connections.";
     };
+
     ingress = lib.mkOption {
       type = lib.types.listOf ingressRouteSubmodule;
       default = [ ];
