@@ -16,9 +16,9 @@ watch_agent_command() {
 	case "${parent_process_name##*/}" in
 	claude | opencode | .opencode-wrapp* | pi)
 		AGENT_COMMAND_STARTED=$EPOCHREALTIME
-		trap 'report_agent_command_duration; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
+		trap 'set +e; report_agent_command_duration; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
 		;;
-	codex | grok) trap 'report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT ;;
+	codex | grok) trap 'set +e; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT ;;
 	esac
 }
 
