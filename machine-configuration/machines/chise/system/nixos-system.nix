@@ -130,6 +130,8 @@ in
     openssh = {
       enable = true;
       settings = {
+        MaxSessions = 200;
+        MaxStartups = "100:30:300";
         PermitRootLogin = "no";
         PubkeyAuthentication = true;
       };
