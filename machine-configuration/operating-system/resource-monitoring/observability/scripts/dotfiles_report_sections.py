@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 MAX_SOURCE_BYTES = 128 * 1024
+MEMORY_GUARD_LOG = Path("/var/log/memory-guard.log")
+SHOWN_MEMORY_GUARD_EVENTS = 5
 DARWIN_SYSTEM_METRICS = {
     "family_rss_megabytes": ("family",),
     "load_average": ("window",),
@@ -132,5 +134,32 @@ def print_host_samples():
         print(f"  {name:34} {sample['value']:12.2f}  {sample['timestamp']}")
 
 
+def memory_guard_events():
+    try:
+        lines = recent_sampler_lines(MEMORY_GUARD_LOG)
+    except OSError:
+        return []
+    events = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("event") != "started":
+            events.append(event)
+    return events[-SHOWN_MEMORY_GUARD_EVENTS:]
+
+
+def print_memory_guard_events():
+    for event in memory_guard_events():
+        subject = next(
+            (event[key] for key in ("command", "largest", "reason") if event.get(key)),
+            event.get("pids", ""),
+        )
+        print(
+            f"  {event['time']}  {event['event']}  {event.get('footprint', '')}  {subject}"
+        )
+
+
 if __name__ == "__main__":
-    {"rebuild": print_latest_rebuild, "samples": print_host_samples}[sys.argv[1]]()
+    {"rebuild": print_latest_rebuild, "samples": print_host_samples, "memory-guard": print_memory_guard_events}[sys.argv[1]]()
