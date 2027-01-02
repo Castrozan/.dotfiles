@@ -45,21 +45,19 @@ in
     dontStrip = true;
     buildPhase = ''
       runHook preBuild
-      ONLY=grep bash build
       ONLY=find bash build
       runHook postBuild
     '';
     installPhase = ''
       runHook preInstall
-      install -Dm755 dist/linux-x86_64/grep "$out/bin/brep"
       install -Dm755 dist/linux-x86_64/find "$out/bin/brep-find"
       runHook postInstall
     '';
     meta = {
-      description = "GNU grep and find, rewritten in Blood";
+      description = "GNU find, rewritten in Blood";
       homepage = "https://github.com/maria-rcks/brep";
       license = lib.licenses.gpl3Plus;
-      mainProgram = "brep";
+      mainProgram = "brep-find";
       platforms = [ "x86_64-linux" ];
     };
   }
