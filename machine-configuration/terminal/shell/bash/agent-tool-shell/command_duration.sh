@@ -60,7 +60,7 @@ report_heavy_command_on_a_hot_mac() {
 	((processor_seconds >= AGENT_COMMAND_HEAVY_PROCESSOR_SECONDS)) || return 0
 	thermal_pressure=$(/usr/bin/notifyutil -g com.apple.system.thermalpressurelevel)
 	((${thermal_pressure##* } >= MACOS_HEAVY_THERMAL_PRESSURE)) || return 0
-	printf '[heat] This command used %d s of processor time while this Mac is overheated and lags for the user. Run the next heavy one on an idle machine over ssh.\n' "$processor_seconds" >&2
+	printf '[heat] This command used %d s of processor time while this Mac is overheated and lags for the user. Run the next heavy one on chise over ssh.\n' "$processor_seconds" >&2
 }
 
 if [[ -n ${EPOCHREALTIME:-} ]]; then
