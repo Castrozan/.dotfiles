@@ -86,6 +86,11 @@ in
   programs = {
     bash = {
       enable = true;
+      bashrcExtra = ''
+        if [[ $- != *i* && $SHLVL == 1 && -n $BASH_EXECUTION_STRING && -r $BASH_ENV ]] && ! shopt -q login_shell; then
+          . "$BASH_ENV"
+        fi
+      '';
       initExtra = ''
         if [[ $- == *i* ]]; then
           if enable -f ${flylineLoadableBuiltin}/lib/libflyline.loadable flyline 2>/dev/null; then
