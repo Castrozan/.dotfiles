@@ -53,8 +53,14 @@ class ShortageJudge:
         return self.is_critical() or written >= SWAP_PER_SECOND_WHEN_SHORT * seconds
 
     def is_serious(self):
-        written = self.readings[-1].swap_written - self.shortage_began.swap_written
-        return self.is_critical() or written >= SWAP_IN_SHORTAGE_BEFORE_KILLING
+        return (
+            self.is_critical()
+            or self.swap_in_shortage >= SWAP_IN_SHORTAGE_BEFORE_KILLING
+        )
+
+    @property
+    def swap_in_shortage(self):
+        return self.readings[-1].swap_written - self.shortage_began.swap_written
 
     @property
     def seconds_short(self):
