@@ -15,11 +15,25 @@ watch_agent_command() {
 	fi
 	case "${parent_process_name##*/}" in
 	claude | opencode | .opencode-wrapp* | pi)
+		give_way_to_the_user
 		AGENT_COMMAND_STARTED=$EPOCHREALTIME
 		trap 'set +e; report_agent_command_duration; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
 		;;
-	codex | grok) trap 'set +e; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT ;;
+	codex | grok)
+		give_way_to_the_user
+		trap 'set +e; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
+		;;
 	esac
+}
+
+give_way_to_the_user() {
+	if [[ -n ${AGENT_COMMAND_GIVES_WAY:-} ]]; then
+		unset AGENT_COMMAND_GIVES_WAY
+	elif [[ $OSTYPE == darwin* && $- == hBc && -n ${BASH_EXECUTION_STRING:-} ]]; then
+		shopt -s execfail
+		AGENT_COMMAND_GIVES_WAY=1 exec /usr/sbin/taskpolicy -c utility "$BASH" -c "$BASH_EXECUTION_STRING"
+		shopt -u execfail
+	fi
 }
 
 show_memory_guard_notice() {
