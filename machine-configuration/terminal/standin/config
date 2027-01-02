@@ -160,15 +160,15 @@ option-with-value = --config-env
 option-with-value = --attr-source
 
 [grep]
-program = brep
-original-for = -P*
-original-for = -[!-]*P*
-original-for = --perl-regexp
+program = rg-grep
 original-for = -V
 original-for = --help
 original-for = --version
-original-for = *\\[!][(){}|+?<>bBwWsS'`0-9.*^$\\]*
-rejection = grep: unsupported
+rejection = rg-grep: unsupported
+rejection = rg: regex
+rejection = rg: the literal
+rejection = rg: compiled regex
+rejection = rg: PCRE2
 
 [jq]
 program = bjq
