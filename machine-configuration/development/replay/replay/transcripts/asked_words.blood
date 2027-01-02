@@ -5,6 +5,9 @@ priv const LONGEST_SEARCHED: u64 = 80
 priv const LONGEST_SENDER: u64 = 40
 priv const SENT_WITHIN_NANOSECONDS: i64 = 600000000000
 priv const SEARCH_TIMEOUT_NANOSECONDS: u64 = 60000000000
+priv const SHORTEST_TAIL: u64 = 1048576
+priv const PROBE_LENGTH: u64 = 262144
+priv const TIMESTAMP_MARK: str = "\"timestamp\":"
 priv const TOOL_USE_MARK: str = "\"type\":\"tool_use\""
 priv const USER_MARK: str = "\"type\":\"user\""
 priv const QUEUED_MARK: str = "\"type\":\"queued_command\""
@@ -18,12 +21,39 @@ pub struct AskedWords {
     pub text: str
 }
 
+@derive(std.Json)
 priv struct Message {
     at: i64
     written: str
     text: str
     sender: str
     is_brief: bool
+    was_queued: bool
+    was_searched: bool
+}
+
+@derive(std.Json)
+priv struct KnownMessages {
+    length_read: u64
+    messages: Vec<Message>
+}
+
+priv struct AskingSession {
+    transcript: str
+    until: i64
+    known: KnownMessages
+}
+
+@derive(Copy)
+priv struct Place {
+    session: u64
+    position: u64
+    at: i64
+}
+
+priv struct Shown {
+    places: Vec<Place>
+    leaves_out_older: bool
 }
 
 priv fn instant_of(written: str) -> i64 { (std.time.parse_rfc3339(written) catch { _ => return 0 }).ns }
@@ -79,21 +109,71 @@ priv fn message_in(line: [u8]) -> Option<Message> fails { std.json.Bad } {
     let text = without_pastes(text_of(words)?).trim()
     if text.is_empty() { return .None }
     let written = row.str_or("timestamp", "")?
-    .Some(Message { at: instant_of(written), written, is_brief: is_signed(text), text, sender: "" })
+    .Some(Message { at: instant_of(written), written, is_brief: is_signed(text), text, sender: "", was_queued: false, was_searched: false })
 }
 
-priv fn messages_of(transcript: str, until: i64) -> Vec<Message> needs { std.sys.Fs } fails { std.sys.IoError } {
-    let messages: Vec<Message> = []
-    let seen: Set<str> = Set.new()
+priv fn memory_of(transcript: str) -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    "${owned_directory("${cache_directory()}/replay-messages")?}/${std.hash.wyhash(transcript, 0)}"
+}
+
+priv fn known_messages(transcript: str) -> KnownMessages needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let none = KnownMessages { length_read: 0, messages: [] }
+    let known = std.json.decode<KnownMessages>(std.sys.Fs.read_text(memory_of(transcript)?) ?? "") catch { _ => none.clone() }
+    let file = std.sys.Fs.open(transcript, .Read)?
+    defer std.sys.Fs.close_quiet(move file)
+    let size = std.sys.Fs.size(file)?
+    if size < known.length_read { known = none }
     let contents = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(file, known.length_read, size - known.length_read, mut contents)?
+    let bytes = contents.view_of()
+    let whole = bytes.len()
+    while whole > 0 && bytes[whole - 1] != '\n' { whole -= 1 }
     for mark in [USER_MARK, QUEUED_MARK] {
-        for_each_marked_line(transcript, mark, mut contents, { line =>
+        for_each_marked_line_in(bytes[..whole], mark, { line =>
             let found = message_in(line) catch { std.json.Bad { .. } => .None }
-            if found is .Some(message) { if message.at <= until && seen.insert(message.text.clone()) { messages.push(message) } }
-        })?
+            if found is .Some(message) { known.messages.push(Message { was_queued: mark == QUEUED_MARK, ..message }) }
+        })
     }
-    messages.sort_by({ left, right => left.at.cmp(right.at) })
-    messages
+    known.length_read += whole
+    known
+}
+
+priv fn positions_until(messages: Vec<Message>, until: i64) -> Vec<u64> {
+    let positions: Vec<u64> = []
+    let seen: Set<str> = Set.new()
+    for was_queued in [false, true] {
+        for position in 0..messages.len() {
+            let message = messages[position]
+            if message.was_queued == was_queued && message.at <= until && seen.insert(message.text.clone()) { positions.push(position) }
+        }
+    }
+    positions.sort_by({ left, right => messages[left].at.cmp(messages[right].at) })
+    positions
+}
+
+priv fn latest_moment_in(bytes: [u8]) -> i64 {
+    let latest: i64 = 0
+    for_each_marked_line_in(bytes, TIMESTAMP_MARK, { line =>
+        latest = std.num.max(latest, instant_of(std.json.Cursor.new(line).str_or("timestamp", "") catch { std.json.Bad { .. } => "" }))
+    })
+    latest
+}
+
+priv fn read_since(path: str, since: i64, mut contents: std.bytes.Bytes) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move file)
+    let size = std.sys.Fs.size(file)?
+    let tail = SHORTEST_TAIL
+    while tail < size {
+        contents.clear()
+        let _ = std.sys.Fs.read_at(file, size - tail, PROBE_LENGTH, mut contents)?
+        let latest = latest_moment_in(contents.view_of())
+        if latest > 0 && latest < since { break }
+        tail *= 2
+    }
+    tail = std.num.min(tail, size)
+    contents.clear()
+    let _ = std.sys.Fs.read_at(file, size - tail, tail, mut contents)?
 }
 
 priv fn searched_part(text: str) -> str {
@@ -115,32 +195,77 @@ priv fn session_file_of(path: str) -> str {
     "${path[..cut]}.jsonl"
 }
 
-priv fn mark_briefs(messages: Vec<Message>, transcript: str) -> Vec<Message> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay } {
-    let marked = messages.clone()
-    if marked.is_empty() { return marked }
+priv fn find_senders(mut sessions: Vec<AskingSession>, places: Vec<Place>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay } {
+    let searched: Vec<Place> = []
     let parts: Vec<str> = []
-    for message in marked { parts.push(searched_part(message.text)) }
-    let minutes = (std.time.wall_ns() - marked[0].at + SENT_WITHIN_NANOSECONDS) / 60000000000 + 1
+    let since = std.i64.MAX
+    for place in places {
+        sessions[place.session].known.messages[place.position].was_searched = true
+        let part = searched_part(sessions[place.session].known.messages[place.position].text)
+        if place.at == 0 || part.len() < SHORTEST_SEARCHED { continue }
+        since = std.num.min(since, place.at - SENT_WITHIN_NANOSECONDS)
+        searched.push(place)
+        parts.push(part)
+    }
+    if searched.is_empty() { return }
+    let minutes = (std.time.wall_ns() - since) / 60000000000 + 1
     let projects = "${std.sys.Env.var("HOME") ?? ""}/.claude/projects"
     let output = run_in(projects, ["find", projects.clone(), "-name", "*.jsonl", "-mmin", "-$minutes"], SEARCH_TIMEOUT_NANOSECONDS)?
     if !succeeded(output) { fail CannotReplay { reason: "the other sessions were not searched for briefs: ${output.stderr.trim()}" } }
     let contents = std.bytes.Bytes.new()
     for path in output.stdout.lines() {
-        let session = session_file_of(path)
-        if session == transcript { continue }
-        for_each_marked_line(path, TOOL_USE_MARK, mut contents, { line =>
+        let sender = session_file_of(path)
+        read_since(path, since, mut contents) catch { std.sys.IoError { .. } => continue }
+        for_each_marked_line_in(contents.view_of(), TOOL_USE_MARK, { line =>
             let sent = instant_of(std.json.Cursor.new(line).str_or("timestamp", "") catch { std.json.Bad { .. } => "" })
-            for index in 0..marked.len() {
-                let at = marked[index].at
-                if sent > at || at - sent > SENT_WITHIN_NANOSECONDS || parts[index].len() < SHORTEST_SEARCHED || !marked[index].sender.is_empty() { continue }
+            for index in 0..searched.len() {
+                let Place { session, position, at } = searched[index]
+                if sent > at || at - sent > SENT_WITHIN_NANOSECONDS || sender == sessions[session].transcript || !sessions[session].known.messages[position].sender.is_empty() { continue }
                 if contains_bytes(line, parts[index]) {
-                    marked[index].is_brief = true
-                    marked[index].sender = session.clone()
+                    sessions[session].known.messages[position].is_brief = true
+                    sessions[session].known.messages[position].sender = sender.clone()
                 }
             }
-        }) catch { std.sys.IoError { .. } => {} }
+        })
     }
-    marked
+}
+
+priv fn remember_messages(session: AskingSession) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let known = session.known.clone()
+    let settled = std.time.wall_ns() - SENT_WITHIN_NANOSECONDS
+    for message in mut known.messages { if message.sender.is_empty() && message.at > settled { message.was_searched = false } }
+    std.sys.Fs.write_atomic(memory_of(session.transcript)?, std.json.encode(known))?
+}
+
+priv fn include_session(mut sessions: Vec<AskingSession>, transcript: str, until: i64) -> bool needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    for index in 0..sessions.len() {
+        if sessions[index].transcript != transcript { continue }
+        if sessions[index].until >= until { return false }
+        sessions[index].until = until
+        return true
+    }
+    if !(std.sys.Fs.exists(transcript)?) { return false }
+    sessions.push(AskingSession { transcript: transcript.clone(), until, known: known_messages(transcript)? })
+    true
+}
+
+priv fn newest_that_fit(sessions: Vec<AskingSession>, longest_words: u64, longest_message: u64) -> Shown {
+    let all: Vec<Place> = []
+    for session in 0..sessions.len() {
+        for position in positions_until(sessions[session].known.messages, sessions[session].until) {
+            all.push(Place { session, position, at: sessions[session].known.messages[position].at })
+        }
+    }
+    all.sort_by({ left, right => left.at.cmp(right.at) })
+    let places: Vec<Place> = []
+    let length: u64 = 0
+    for offset in 0..all.len() {
+        let place = all[all.len() - 1 - offset]
+        length += shown_message(sessions[place.session].known.messages[place.position], longest_message).len()
+        if length > longest_words { return Shown { places, leaves_out_older: true } }
+        places.push(place)
+    }
+    Shown { places, leaves_out_older: false }
 }
 
 priv fn shown_message(message: Message, longest: u64) -> str {
@@ -151,31 +276,27 @@ priv fn shown_message(message: Message, longest: u64) -> str {
 }
 
 pub fn words_asked(transcript: str) -> AskedWords needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
-    if transcript.is_empty() || !(std.sys.Fs.exists(transcript)?) { return AskedWords { known: false, text: "" } }
-    let read: Set<str> = Set.new()
-    let waiting: Vec<(str, i64)> = [(transcript.clone(), std.i64.MAX)]
-    let all: Vec<Message> = []
-    while !waiting.is_empty() {
-        let (path, until) = waiting.pop() catch { NotFound => break }
-        if !read.insert(path.clone()) || !(std.sys.Fs.exists(path)?) { continue }
-        for message in mark_briefs(messages_of(path, until)?, path)? {
-            if !message.sender.is_empty() { waiting.push((message.sender.clone(), message.at)) }
-            all.push(message.clone())
-        }
-    }
-    all.sort_by({ left, right => left.at.cmp(right.at) })
-    let lines: Vec<str> = []
     let longest_words = setting_number("words-bytes")?
     let longest_message = setting_number("message-bytes")?
-    let length: u64 = 0
-    let left_out: u64 = 0
-    for offset in 0..all.len() {
-        let line = shown_message(all[all.len() - 1 - offset], longest_message)
-        if left_out > 0 || length + line.len() > longest_words { left_out += 1; continue }
-        length += line.len()
-        lines.push(line)
+    let sessions: Vec<AskingSession> = []
+    if transcript.is_empty() || !include_session(mut sessions, transcript, std.i64.MAX)? { return AskedWords { known: false, text: "" } }
+    let shown = newest_that_fit(sessions, longest_words, longest_message)
+    loop {
+        let unsearched: Vec<Place> = []
+        let has_grown = false
+        for place in shown.places {
+            let message = sessions[place.session].known.messages[place.position].clone()
+            if !message.was_searched { unsearched.push(place) }
+            if !message.sender.is_empty() && include_session(mut sessions, message.sender, message.at)? { has_grown = true }
+        }
+        if unsearched.is_empty() && !has_grown { break }
+        find_senders(mut sessions, unsearched)?
+        shown = newest_that_fit(sessions, longest_words, longest_message)
     }
-    if left_out > 0 { lines.push("[$left_out older messages left out for length]\n") }
+    for session in sessions { remember_messages(session)? }
+    let lines: Vec<str> = []
+    for place in shown.places { lines.push(shown_message(sessions[place.session].known.messages[place.position], longest_message)) }
+    if shown.leaves_out_older { lines.push("[older messages left out for length]\n") }
     lines.reverse()
-    AskedWords { known: !all.is_empty(), text: std.text.join(lines, "") }
+    AskedWords { known: !lines.is_empty(), text: std.text.join(lines, "") }
 }

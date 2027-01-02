@@ -26,7 +26,10 @@ priv fn record_files_under(directory: str) -> Vec<str> needs { std.sys.Fs } {
 pub fn for_each_marked_line(path: str, mark: str, mut contents: std.bytes.Bytes, visit: [u8] -> ()) needs { std.sys.Fs } fails { std.sys.IoError } {
     contents.clear()
     let _ = std.sys.Fs.read_into(path, mut contents)?
-    let bytes = contents.view_of()
+    for_each_marked_line_in(contents.view_of(), mark, visit)
+}
+
+pub fn for_each_marked_line_in(bytes: [u8], mark: str, visit: [u8] -> ()) {
     let position: u64 = 0
     while position < bytes.len() {
         let hit = std.bytes.find(bytes, position, bytes.len(), mark)
