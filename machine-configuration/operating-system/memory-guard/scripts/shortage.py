@@ -3,15 +3,13 @@ from dataclasses import dataclass
 
 GIGABYTE = 1024**3
 WINDOW_SECONDS = 10
-SWAP_WRITTEN_IN_WINDOW = 1 * GIGABYTE
+SWAP_PER_SECOND_WHEN_SHORT = GIGABYTE / 10
+SWAP_IN_SHORTAGE_BEFORE_KILLING = 3 * GIGABYTE
 CRITICAL_PRESSURE = 4
-SMALLEST_STOPPABLE_SHARE = 0.2
+SMALLEST_KILLABLE_SHARE = 0.2
 GROWTH_IN_WINDOW = GIGABYTE // 4
-SECONDS_BEFORE_STOPPING_A_STEADY_JOB = 30
+SECONDS_BEFORE_KILLING_A_STEADY_COMMAND = 30
 SECONDS_BEFORE_WARNING = 60
-SECONDS_BETWEEN_STOPS = 4
-CALM_SECONDS_BEFORE_RESUMING = 30
-SPARE_SHARE_WHEN_RESUMING = 0.1
 
 
 @dataclass(frozen=True)
@@ -19,73 +17,67 @@ class Reading:
     seconds: float
     swap_written: int
     pressure: int
-    available: int
 
 
 class ShortageJudge:
     def __init__(self, physical_memory):
         self.physical_memory = physical_memory
+        self.start_over()
+
+    def start_over(self):
         self.readings = deque()
         self.footprints = deque()
-        self.short_since = None
-        self.last_short = float("-inf")
-        self.last_stop = float("-inf")
+        self.shortage_began = None
 
-    def observe(self, reading, jobs):
+    def observe(self, reading, commands):
         self.readings.append(reading)
-        self.footprints.append({job.key: job.footprint for job in jobs})
-        while reading.seconds - self.readings[0].seconds > WINDOW_SECONDS:
+        self.footprints.append({command.key: command.footprint for command in commands})
+        while (
+            len(self.readings) > 2
+            and reading.seconds - self.readings[1].seconds >= WINDOW_SECONDS
+        ):
             self.readings.popleft()
             self.footprints.popleft()
-        if self.is_short():
-            self.last_short = reading.seconds
-            if self.short_since is None:
-                self.short_since = reading.seconds
-        else:
-            self.short_since = None
+        if not self.is_short():
+            self.shortage_began = None
+        elif self.shortage_began is None:
+            self.shortage_began = self.readings[0]
 
-    @property
-    def now(self):
-        return self.readings[-1].seconds
+    def is_critical(self):
+        return self.readings[-1].pressure >= CRITICAL_PRESSURE
 
-    @property
-    def swap_written_in_window(self):
-        return self.readings[-1].swap_written - self.readings[0].swap_written
+    def is_short(self):
+        first, last = self.readings[0], self.readings[-1]
+        seconds = max(last.seconds - first.seconds, WINDOW_SECONDS)
+        written = last.swap_written - first.swap_written
+        return self.is_critical() or written >= SWAP_PER_SECOND_WHEN_SHORT * seconds
+
+    def is_serious(self):
+        written = self.readings[-1].swap_written - self.shortage_began.swap_written
+        return self.is_critical() or written >= SWAP_IN_SHORTAGE_BEFORE_KILLING
 
     @property
     def seconds_short(self):
-        return 0 if self.short_since is None else self.now - self.short_since
+        if self.shortage_began is None:
+            return 0
+        return self.readings[-1].seconds - self.shortage_began.seconds
 
-    def is_short(self):
-        return (
-            self.swap_written_in_window >= SWAP_WRITTEN_IN_WINDOW
-            or self.readings[-1].pressure >= CRITICAL_PRESSURE
-        )
+    def growth(self, command):
+        return command.footprint - self.footprints[0].get(command.key, 0)
 
-    def growth(self, job):
-        return job.footprint - self.footprints[0].get(job.key, 0)
-
-    def job_to_stop(self, jobs):
-        if self.short_since is None or self.now - self.last_stop < SECONDS_BETWEEN_STOPS:
+    def command_to_kill(self, commands):
+        if self.shortage_began is None:
             return None
-        smallest = self.physical_memory * SMALLEST_STOPPABLE_SHARE
-        large = [job for job in jobs if job.footprint >= smallest and not job.stopped]
-        growing = [job for job in large if self.growth(job) >= GROWTH_IN_WINDOW]
-        if growing:
+        smallest = self.physical_memory * SMALLEST_KILLABLE_SHARE
+        large = [command for command in commands if command.footprint >= smallest]
+        growing = [
+            command for command in large if self.growth(command) >= GROWTH_IN_WINDOW
+        ]
+        if growing and self.is_serious():
             return max(growing, key=self.growth)
-        if large and self.seconds_short >= SECONDS_BEFORE_STOPPING_A_STEADY_JOB:
-            return max(large, key=lambda job: job.footprint)
+        if large and self.seconds_short >= SECONDS_BEFORE_KILLING_A_STEADY_COMMAND:
+            return max(large, key=lambda command: command.footprint)
         return None
-
-    def can_never_fit(self, job):
-        return job.footprint >= self.physical_memory
-
-    def has_room_for(self, job):
-        spare = self.physical_memory * SPARE_SHARE_WHEN_RESUMING
-        return (
-            self.now - max(self.last_short, self.last_stop) >= CALM_SECONDS_BEFORE_RESUMING
-            and self.readings[-1].available >= job.footprint + spare
-        )
 
     def needs_warning(self):
         return self.seconds_short >= SECONDS_BEFORE_WARNING

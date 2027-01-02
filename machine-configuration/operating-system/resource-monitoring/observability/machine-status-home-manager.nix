@@ -37,7 +37,7 @@ in
         command = dotfilesSection "samples";
       }
       {
-        title = "Jobs stopped to save memory";
+        title = "Commands killed to save memory";
         command = dotfilesSection "memory-guard";
       }
     ];

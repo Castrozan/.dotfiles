@@ -1,14 +1,19 @@
 import ctypes
 import os
+import signal
+import sys
 from dataclasses import dataclass
 
 LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
 LIBC = ctypes.CDLL("/usr/lib/libSystem.dylib", use_errno=True)
 RESOURCE_USAGE_FLAVOR = 4
 BASIC_INFORMATION_FLAVOR = 3
-STOPPED_STATUS = 4
 MAXIMUM_PATH_BYTES = 4096
 VIRTUAL_MEMORY_FLAVOR = 4
+OPEN_FILE_FLAVOR = 2
+STANDARD_ERROR = 2
+KERNEL_SETTINGS = 1
+PROCESS_ARGUMENTS = 49
 
 
 class ResourceUsage(ctypes.Structure):
@@ -53,7 +58,26 @@ class VirtualMemoryStatistics(ctypes.Structure):
     ]
 
 
+class OpenFileDescription(ctypes.Structure):
+    _fields_ = [
+        ("file_information", ctypes.c_uint32 * 6),
+        ("device", ctypes.c_uint32),
+        ("mode", ctypes.c_uint16),
+        ("link_count", ctypes.c_uint16),
+        ("inode", ctypes.c_uint64),
+        ("other_details", ctypes.c_uint64 * 17),
+        ("path", ctypes.c_char * 1024),
+    ]
+
+
 HOST_PORT = LIBC.mach_host_self()
+
+
+@dataclass(frozen=True)
+class OpenFile:
+    path: str
+    device: int
+    inode: int
 
 
 @dataclass(frozen=True)
@@ -63,13 +87,16 @@ class Process:
     group: int
     owner: int
     started: tuple
-    stopped: bool
     path: str
     footprint: int
 
     @property
     def identity(self):
         return self.pid, self.started
+
+    @property
+    def program(self):
+        return self.path.rsplit("/", 1)[-1]
 
 
 def read_integer_setting(name):
@@ -137,7 +164,6 @@ def read_process(pid):
         group=information.group,
         owner=information.owner,
         started=(information.start_seconds, information.start_microseconds),
-        stopped=information.status == STOPPED_STATUS,
         path=read_path(pid),
         footprint=footprint,
     )
@@ -156,10 +182,42 @@ def still_runs(process):
     )
 
 
-def signal_processes(processes, number):
-    for process in processes:
+def kill_processes(processes):
+    for process in sorted(processes, key=lambda process: process.started):
         if still_runs(process):
             try:
-                os.kill(process.pid, number)
+                os.kill(process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 continue
+
+
+def read_error_output(process):
+    description = OpenFileDescription()
+    size = ctypes.sizeof(description)
+    written = LIBPROC.proc_pidfdinfo(
+        process.pid,
+        STANDARD_ERROR,
+        OPEN_FILE_FLAVOR,
+        ctypes.byref(description),
+        size,
+    )
+    if written != size:
+        return None
+    return OpenFile(
+        path=os.fsdecode(description.path),
+        device=description.device,
+        inode=description.inode,
+    )
+
+
+def read_command_line(process):
+    setting = (ctypes.c_int * 3)(KERNEL_SETTINGS, PROCESS_ARGUMENTS, process.pid)
+    size = ctypes.c_size_t(0)
+    if LIBC.sysctl(setting, 3, None, ctypes.byref(size), None, 0):
+        return process.path
+    buffer = ctypes.create_string_buffer(size.value)
+    if LIBC.sysctl(setting, 3, buffer, ctypes.byref(size), None, 0):
+        return process.path
+    count = int.from_bytes(buffer.raw[:4], sys.byteorder)
+    arguments = buffer.raw[4 : size.value].partition(b"\0")[2].lstrip(b"\0")
+    return " ".join(os.fsdecode(word) for word in arguments.split(b"\0")[:count])
