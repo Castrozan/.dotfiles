@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from darwin_processes import has_app_role
+from darwin_processes import has_app_role, read_command_line
 
 SYSTEM_PROGRAM_PATH = re.compile(
     r"^(/System/|/usr/libexec/|/usr/sbin/|/sbin/|/Library/(?!Developer/|Frameworks/|Java/))"
@@ -19,6 +19,7 @@ SESSION_PROGRAMS = {
     "opencode",
     "pi",
 }
+SEARCH_TOOLS_INSIDE_CLAUDE = {"bfs", "rg", "ugrep"}
 REMOTE_LOGIN_PROGRAMS = {"sshd", "sshd-session"}
 SHELL = "bash"
 UNIX_SESSION_OF_LAUNCHD = 1
@@ -58,8 +59,15 @@ def is_ordinary(process):
     return not SYSTEM_PROGRAM_PATH.match(process.path) and not is_application(process)
 
 
+def is_session(process):
+    if process.program not in SESSION_PROGRAMS:
+        return False
+    started_as = read_command_line(process).partition(" ")[0]
+    return started_as not in SEARCH_TOOLS_INSIDE_CLAUDE
+
+
 def sessions_among(processes):
-    return [process for process in processes if process.program in SESSION_PROGRAMS]
+    return [process for process in processes if is_session(process)]
 
 
 def login_shells_among(processes):
