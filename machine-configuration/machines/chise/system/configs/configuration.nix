@@ -57,6 +57,8 @@
     };
   };
 
+  hardware.block.scheduler.nvme0n1 = "mq-deadline";
+
   nixpkgs.config.allowUnfree = true;
 
   documentation = {
