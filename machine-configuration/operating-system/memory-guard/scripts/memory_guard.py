@@ -72,23 +72,23 @@ class MemoryGuard:
             self.warn(processes)
 
     def stop(self, job, processes):
+        signal_processes(job.processes, signal.SIGSTOP)
+        self.judge.last_stop = self.judge.now
+        parents = {process.pid: process.parent for process in processes}
+        command = shown_command(job.largest.pid) or job.largest.path
+        pane = owning_pane(job.largest, parents)
         ends = self.judge.can_never_fit(job)
         if ends:
             signal_processes(job.processes, signal.SIGTERM)
             signal_processes(job.processes, signal.SIGCONT)
             self.ending.append((time.monotonic() + SECONDS_TO_END_CLEANLY, job))
         else:
-            signal_processes(job.processes, signal.SIGSTOP)
             self.change_paused(
                 self.paused | {process.identity for process in job.processes}
             )
-        self.judge.last_stop = self.judge.now
-        self.announce_stop(job, processes, ends)
+        self.announce_stop(job, command, pane, ends)
 
-    def announce_stop(self, job, processes, ends):
-        parents = {process.pid: process.parent for process in processes}
-        command = shown_command(job.largest.pid) or job.largest.path
-        pane = owning_pane(job.largest, parents)
+    def announce_stop(self, job, command, pane, ends):
         record(
             "ended" if ends else "paused",
             command=command,
@@ -104,9 +104,9 @@ class MemoryGuard:
         held = gigabytes(job.footprint)
         reason = (
             f"`{command}` held {held} while this Mac, with "
-            f"{gigabytes(self.physical_memory)} in all, was running out: it wrote "
-            f"{gigabytes(self.judge.swap_written_in_window)} to swap in "
-            f"{WINDOW_SECONDS} seconds."
+            f"{gigabytes(self.physical_memory)} in all, was running out of memory "
+            f"({gigabytes(self.judge.swap_written_in_window)} written to swap in "
+            f"{WINDOW_SECONDS} seconds)."
         )
         advice = (
             "Make it hold less at once, such as by reading its input in pieces, "
