@@ -1,10 +1,13 @@
+import json
 import os
 import signal
 import sys
 import time
+from pathlib import Path
 
 from darwin_processes import (
     read_integer_setting,
+    read_pages_written_to_swap,
     read_processes,
     signal_processes,
 )
@@ -16,6 +19,22 @@ SECONDS_BETWEEN_READINGS = 2
 SECONDS_TO_END_CLEANLY = 5
 SECONDS_BETWEEN_WARNINGS = 1800
 LISTED_IN_WARNING = 3
+PAUSED_PROCESSES_FILE = Path("/var/db/memory-guard-paused.json")
+
+
+def load_paused():
+    if not PAUSED_PROCESSES_FILE.exists():
+        return set()
+    return {
+        (pid, tuple(started))
+        for pid, started in json.loads(PAUSED_PROCESSES_FILE.read_text())
+    }
+
+
+def save_paused(paused):
+    written = PAUSED_PROCESSES_FILE.with_suffix(".new")
+    written.write_text(json.dumps(sorted(paused)))
+    written.replace(PAUSED_PROCESSES_FILE)
 
 
 class MemoryGuard:
@@ -24,17 +43,16 @@ class MemoryGuard:
         self.page_size = read_integer_setting("hw.pagesize")
         self.judge = ShortageJudge(self.physical_memory)
         self.messenger = Messenger(username)
-        self.paused = {}
+        self.paused = load_paused()
         self.ending = []
         self.told = set()
         self.last_warning = float("-inf")
 
     def read_memory(self):
-        swapped_pages = read_integer_setting("vm.compressor.swapper.swapouts_total")
         available_percent = read_integer_setting("kern.memorystatus_level")
         return Reading(
             seconds=time.monotonic(),
-            swap_written=swapped_pages * self.page_size,
+            swap_written=read_pages_written_to_swap() * self.page_size,
             pressure=read_integer_setting("kern.memorystatus_vm_pressure_level"),
             available=self.physical_memory * available_percent // 100,
         )
@@ -44,7 +62,7 @@ class MemoryGuard:
         jobs = jobs_that_may_be_stopped(processes, self.physical_memory, os.getpid())
         self.judge.observe(self.read_memory(), jobs)
         self.finish_ending()
-        self.forget_jobs_no_longer_paused(jobs)
+        self.forget_processes_no_longer_paused(processes)
         job = self.judge.job_to_stop(jobs)
         if job:
             self.stop(job, processes)
@@ -61,7 +79,9 @@ class MemoryGuard:
             self.ending.append((time.monotonic() + SECONDS_TO_END_CLEANLY, job))
         else:
             signal_processes(job.processes, signal.SIGSTOP)
-            self.paused[job.key] = job.largest.identity
+            self.change_paused(
+                self.paused | {process.identity for process in job.processes}
+            )
         self.judge.last_stop = self.judge.now
         self.announce_stop(job, processes, ends)
 
@@ -118,24 +138,37 @@ class MemoryGuard:
                 waiting.append((deadline, job))
         self.ending = waiting
 
-    def forget_jobs_no_longer_paused(self, jobs):
-        stopped = {job.key for job in jobs if job.stopped}
-        for key in [key for key in self.paused if key not in stopped]:
-            del self.paused[key]
+    def change_paused(self, paused):
+        if paused != self.paused:
+            save_paused(paused)
+            self.paused = paused
+
+    def forget_processes_no_longer_paused(self, processes):
+        self.change_paused(
+            self.paused & {process.identity for process in processes if process.stopped}
+        )
 
     def resume_one_that_fits(self, jobs):
-        waiting = [job for job in jobs if job.key in self.paused]
-        for job in sorted(waiting, key=lambda job: job.footprint):
-            if self.judge.has_room_for(job):
-                signal_processes(job.processes, signal.SIGCONT)
-                del self.paused[job.key]
-                self.judge.last_stop = self.judge.now
-                record(
-                    "resumed",
-                    pids=[process.pid for process in job.processes],
-                    footprint=gigabytes(job.footprint),
-                )
+        waiting = [
+            job
+            for job in jobs
+            if any(process.identity in self.paused for process in job.processes)
+        ]
+        if not waiting:
             return
+        job = min(waiting, key=lambda job: job.footprint)
+        if not self.judge.has_room_for(job):
+            return
+        signal_processes(job.processes, signal.SIGCONT)
+        self.change_paused(
+            self.paused - {process.identity for process in job.processes}
+        )
+        self.judge.last_stop = self.judge.now
+        record(
+            "resumed",
+            pids=[process.pid for process in job.processes],
+            footprint=gigabytes(job.footprint),
+        )
 
     def warn(self, processes):
         if self.judge.now - self.last_warning < SECONDS_BETWEEN_WARNINGS:

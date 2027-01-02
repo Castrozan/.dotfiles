@@ -8,6 +8,7 @@ RESOURCE_USAGE_FLAVOR = 4
 BASIC_INFORMATION_FLAVOR = 3
 STOPPED_STATUS = 4
 MAXIMUM_PATH_BYTES = 4096
+VIRTUAL_MEMORY_FLAVOR = 4
 
 
 class ResourceUsage(ctypes.Structure):
@@ -38,6 +39,23 @@ class BasicInformation(ctypes.Structure):
     ]
 
 
+class VirtualMemoryStatistics(ctypes.Structure):
+    _fields_ = [
+        ("page_counts", ctypes.c_uint32 * 4),
+        ("fault_counts", ctypes.c_uint64 * 9),
+        ("purgeable_and_speculative", ctypes.c_uint32 * 2),
+        ("decompressions", ctypes.c_uint64),
+        ("compressions", ctypes.c_uint64),
+        ("swapins", ctypes.c_uint64),
+        ("swapouts", ctypes.c_uint64),
+        ("later_counts", ctypes.c_uint32 * 4),
+        ("uncompressed_pages", ctypes.c_uint64),
+    ]
+
+
+HOST_PORT = LIBC.mach_host_self()
+
+
 @dataclass(frozen=True)
 class Process:
     pid: int
@@ -62,6 +80,17 @@ def read_integer_setting(name):
     ):
         raise OSError(ctypes.get_errno(), f"cannot read {name}")
     return value.value
+
+
+def read_pages_written_to_swap():
+    statistics = VirtualMemoryStatistics()
+    count = ctypes.c_uint32(ctypes.sizeof(statistics) // 4)
+    failure = LIBC.host_statistics64(
+        HOST_PORT, VIRTUAL_MEMORY_FLAVOR, ctypes.byref(statistics), ctypes.byref(count)
+    )
+    if failure:
+        raise OSError(failure, "cannot read virtual memory statistics")
+    return statistics.swapouts
 
 
 def read_basic_information(pid):
