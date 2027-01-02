@@ -162,4 +162,8 @@ def print_memory_guard_events():
 
 
 if __name__ == "__main__":
-    {"rebuild": print_latest_rebuild, "samples": print_host_samples, "memory-guard": print_memory_guard_events}[sys.argv[1]]()
+    {
+        "rebuild": print_latest_rebuild,
+        "samples": print_host_samples,
+        "memory-guard": print_memory_guard_events,
+    }[sys.argv[1]]()

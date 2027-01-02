@@ -31,9 +31,15 @@ in
         command = dotfilesSection "rebuild";
       }
     ]
-    ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin {
-      title = "Latest host samples";
-      command = dotfilesSection "samples";
-    };
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+      {
+        title = "Latest host samples";
+        command = dotfilesSection "samples";
+      }
+      {
+        title = "Jobs stopped to save memory";
+        command = dotfilesSection "memory-guard";
+      }
+    ];
   };
 }
