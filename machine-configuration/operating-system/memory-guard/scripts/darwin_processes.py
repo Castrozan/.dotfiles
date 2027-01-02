@@ -234,11 +234,12 @@ def read_command_line(process):
     setting = (ctypes.c_int * 3)(KERNEL_SETTINGS, PROCESS_ARGUMENTS, process.pid)
     size = ctypes.c_size_t(0)
     if LIBC.sysctl(setting, 3, None, ctypes.byref(size), None, 0):
-        return process.path
+        return process.program
     buffer = ctypes.create_string_buffer(size.value)
     if LIBC.sysctl(setting, 3, buffer, ctypes.byref(size), None, 0):
-        return process.path
+        return process.program
     count = int.from_bytes(buffer.raw[:4], sys.byteorder)
-    arguments = buffer.raw[4 : size.value].partition(b"\0")[2].lstrip(b"\0")
-    words = arguments.split(b"\0")[:count]
+    strings = buffer.raw[4 : size.value].partition(b"\0")[2].lstrip(b"\0")
+    program, *arguments = strings.split(b"\0")[: max(count, 1)]
+    words = [program.rpartition(b"/")[2], *arguments]
     return " ".join(word.decode(errors="replace") for word in words)
