@@ -40,6 +40,7 @@ let
     builtins.toJSON {
       tunnel = cloudflareTunnelConnectorConfig.tunnelId;
       "credentials-file" = cloudflareTunnelConnectorConfig.credentialsFile;
+      inherit (cloudflareTunnelConnectorConfig) protocol;
       ingress =
         lib.optional (anyHostnamePathRoute != null) {
           hostname = "*";
@@ -70,6 +71,15 @@ in
       description = "Path to the decrypted Cloudflare Tunnel connector credentials JSON, provisioned through home-manager agenix so the account tag and tunnel secret never land in the Nix store.";
     };
 
+    protocol = lib.mkOption {
+      type = lib.types.enum [
+        "auto"
+        "quic"
+        "http2"
+      ];
+      default = "auto";
+      description = "Protocol towards Cloudflare; http2 where the network blocks QUIC, whose retries drop connections.";
+    };
     ingress = lib.mkOption {
       type = lib.types.listOf ingressRouteSubmodule;
       default = [ ];
