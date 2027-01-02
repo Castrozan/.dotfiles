@@ -14,6 +14,8 @@ priv const QUEUED_MARK: str = "\"type\":\"queued_command\""
 priv const PASTE_START: str = "<pasted_content"
 priv const PASTE_END: str = "</pasted_content"
 priv const PASTE_LEFT_OUT: str = "[pasted text left out]"
+priv const LAUNCH_START: str = "Read /"
+priv const LAUNCH_END: str = " and carry it out to the end."
 priv const LUCAS_OPENINGS: [str; 4] = ["[voice]", "[wake]", "[Image", "[pasted"]
 
 pub struct AskedWords {
@@ -27,6 +29,7 @@ priv struct Message {
     written: str
     text: str
     sender: str
+    brief_path: str
     is_brief: bool
     was_queued: bool
     was_searched: bool
@@ -95,6 +98,15 @@ priv fn is_signed(text: str) -> bool {
     !sender.is_empty() && sender.len() <= LONGEST_SENDER && !sender.contains("\n") && !sender.contains(".") && !sender.contains(",")
 }
 
+priv fn launch_brief_path(text: str) -> str {
+    if text.contains("\n") || !text.starts_with(LAUNCH_START) || !text.ends_with(LAUNCH_END) { return "" }
+    text[(LAUNCH_START.len() - 1)..(text.len() - LAUNCH_END.len())].clone()
+}
+
+priv fn brief_at(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text(path) catch { _ => "[this session was started from a brief that can no longer be read, so what it was asked is unknown]" }
+}
+
 priv fn message_in(line: [u8]) -> Option<Message> fails { std.json.Bad } {
     let row = std.json.Cursor.new(line)
     let kind = row.str_or("type", "")?
@@ -109,7 +121,9 @@ priv fn message_in(line: [u8]) -> Option<Message> fails { std.json.Bad } {
     let text = without_pastes(text_of(words)?).trim()
     if text.is_empty() { return .None }
     let written = row.str_or("timestamp", "")?
-    .Some(Message { at: instant_of(written), written, is_brief: is_signed(text), text, sender: "", was_queued: false, was_searched: false })
+    let brief_path = launch_brief_path(text)
+    let is_brief = !brief_path.is_empty() || is_signed(text)
+    .Some(Message { at: instant_of(written), written, is_brief, brief_path, text, sender: "", was_queued: false, was_searched: false })
 }
 
 priv fn memory_of(transcript: str) -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
@@ -131,7 +145,10 @@ priv fn known_messages(transcript: str) -> KnownMessages needs { std.sys.Env, st
     for mark in [USER_MARK, QUEUED_MARK] {
         for_each_marked_line_in(bytes[..whole], mark, { line =>
             let found = message_in(line) catch { std.json.Bad { .. } => .None }
-            if found is .Some(message) { known.messages.push(Message { was_queued: mark == QUEUED_MARK, ..message }) }
+            if found is .Some(message) {
+                let text = if message.brief_path.is_empty() { message.text.clone() } else { brief_at(message.brief_path) }
+                known.messages.push(Message { was_queued: mark == QUEUED_MARK, text, ..message })
+            }
         })
     }
     known.length_read += whole
@@ -188,6 +205,17 @@ priv fn searched_part(text: str) -> str {
     if best.len() <= LONGEST_SEARCHED { best } else { best[..std.text.floor_char_boundary(best, LONGEST_SEARCHED)].clone() }
 }
 
+priv fn searched_in(message: Message) -> str {
+    if message.brief_path.is_empty() {
+        let part = searched_part(message.text)
+        return if part.len() < SHORTEST_SEARCHED { "" } else { part }
+    }
+    let parts = message.brief_path.split("/")
+    let ending: Vec<str> = []
+    for index in (parts.len() - std.num.min(parts.len(), 3))..parts.len() { ending.push(parts[index].clone()) }
+    std.text.join(ending, "/")
+}
+
 priv fn contains_bytes(line: [u8], part: str) -> bool { std.bytes.find(line, 0, line.len(), part) < line.len() }
 
 priv fn session_file_of(path: str) -> str {
@@ -201,8 +229,8 @@ priv fn find_senders(mut sessions: Vec<AskingSession>, places: Vec<Place>) needs
     let since = std.i64.MAX
     for place in places {
         sessions[place.session].known.messages[place.position].was_searched = true
-        let part = searched_part(sessions[place.session].known.messages[place.position].text)
-        if place.at == 0 || part.len() < SHORTEST_SEARCHED { continue }
+        let part = searched_in(sessions[place.session].known.messages[place.position])
+        if place.at == 0 || part.is_empty() { continue }
         since = std.num.min(since, place.at - SENT_WITHIN_NANOSECONDS)
         searched.push(place)
         parts.push(part)
@@ -249,7 +277,7 @@ priv fn include_session(mut sessions: Vec<AskingSession>, transcript: str, until
     true
 }
 
-priv fn newest_that_fit(sessions: Vec<AskingSession>, longest_words: u64, longest_message: u64) -> Shown {
+priv fn newest_that_fit(sessions: Vec<AskingSession>, longest_words: u64, longest_message: u64, longest_brief: u64) -> Shown {
     let all: Vec<Place> = []
     for session in 0..sessions.len() {
         for position in positions_until(sessions[session].known.messages, sessions[session].until) {
@@ -261,26 +289,30 @@ priv fn newest_that_fit(sessions: Vec<AskingSession>, longest_words: u64, longes
     let length: u64 = 0
     for offset in 0..all.len() {
         let place = all[all.len() - 1 - offset]
-        length += shown_message(sessions[place.session].known.messages[place.position], longest_message).len()
+        length += shown_message(sessions[place.session].known.messages[place.position], longest_message, if place.session == 0 { longest_brief } else { longest_message }).len()
         if length > longest_words { return Shown { places, leaves_out_older: true } }
         places.push(place)
     }
     Shown { places, leaves_out_older: false }
 }
 
-priv fn shown_message(message: Message, longest: u64) -> str {
+priv fn shown_message(message: Message, longest_message: u64, longest_brief: u64) -> str {
     let flat = message.text
+    let longest = if message.brief_path.is_empty() { longest_message } else { longest_brief }
     let shown = if flat.len() <= longest { flat.clone() } else { "${flat[..std.text.floor_char_boundary(flat, longest)]} [cut]" }
-    let who = if message.is_brief { "BRIEF from another agent" } else { "LUCAS" }
-    "[${message.written} $who] $shown\n"
+    if !message.is_brief { return "[${message.written} LUCAS] $shown\n" }
+    let lines: Vec<str> = []
+    for line in shown.lines() { lines.push("BRIEF: $line") }
+    "[${message.written} BRIEF from another agent]\n${std.text.join(lines, "\n")}\n"
 }
 
 pub fn words_asked(transcript: str) -> AskedWords needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { CannotReplay, std.sys.IoError } {
     let longest_words = setting_number("words-bytes")?
     let longest_message = setting_number("message-bytes")?
+    let longest_brief = setting_number("brief-bytes")?
     let sessions: Vec<AskingSession> = []
     if transcript.is_empty() || !include_session(mut sessions, transcript, std.i64.MAX)? { return AskedWords { known: false, text: "" } }
-    let shown = newest_that_fit(sessions, longest_words, longest_message)
+    let shown = newest_that_fit(sessions, longest_words, longest_message, longest_brief)
     loop {
         let unsearched: Vec<Place> = []
         let has_grown = false
@@ -291,11 +323,11 @@ pub fn words_asked(transcript: str) -> AskedWords needs { std.sys.Fs, std.sys.En
         }
         if unsearched.is_empty() && !has_grown { break }
         find_senders(mut sessions, unsearched)?
-        shown = newest_that_fit(sessions, longest_words, longest_message)
+        shown = newest_that_fit(sessions, longest_words, longest_message, longest_brief)
     }
     for session in sessions { remember_messages(session)? }
     let lines: Vec<str> = []
-    for place in shown.places { lines.push(shown_message(sessions[place.session].known.messages[place.position], longest_message)) }
+    for place in shown.places { lines.push(shown_message(sessions[place.session].known.messages[place.position], longest_message, if place.session == 0 { longest_brief } else { longest_message })) }
     if shown.leaves_out_older { lines.push("[older messages left out for length]\n") }
     lines.reverse()
     AskedWords { known: !lines.is_empty(), text: std.text.join(lines, "") }

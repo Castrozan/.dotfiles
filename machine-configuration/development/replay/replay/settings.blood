@@ -28,6 +28,7 @@ priv fn all_settings() -> Vec<Setting> {
         count("diff-bytes", "200000", 1000, 2000000, "the largest change it reads"),
         count("words-bytes", "40000", 1000, 1000000, "how much of what Lucas said it receives, newest first"),
         count("message-bytes", "2000", 100, 1000000, "how much of each message it receives"),
+        count("brief-bytes", "16000", 100, 1000000, "how much it receives of the brief the checked session was started from"),
         count("behavior-bytes", "40000", 1000, 1000000, "how much recorded behavior it receives"),
         count("rounds", "2", 1, 100, "how many reports in a row before it stops reading the fixes"),
         count("round-minutes", "60", 1, 100000, "how long a report counts as in a row"),

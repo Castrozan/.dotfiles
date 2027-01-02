@@ -1,0 +1,1 @@
+{"does":"Commits from a session that was started from a brief are checked too, judged against what the brief asked. The brief is shown to the reader as another agent's text, never as Lucas's own words.","paths":["machine-configuration/development/replay/replay/reader.blood","machine-configuration/development/replay/replay/transcripts/asked_words.blood"]}
