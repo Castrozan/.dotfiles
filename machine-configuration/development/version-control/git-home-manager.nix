@@ -44,6 +44,9 @@ in
       ".claude-context"
       ".worktrees/"
       ".deep-work/"
+      "HEARTBEAT.md"
+      ".claude/settings.local.json"
+      ".claude/worktrees/"
     ];
     includes = map (remotePattern: {
       condition = "hasconfig:remote.*.url:${remotePattern}";
