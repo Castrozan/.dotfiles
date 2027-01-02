@@ -1,0 +1,1 @@
+{"does":"When a job's memory use is making a Mac unusable, a guard pauses it, or ends it if it holds more than the whole Mac has, and tells its session why. Important work is not blocked: apps, agent sessions and the system are left alone, and a large job keeps running while memory is not short.","paths":["machine-configuration/operating-system/memory-guard"]}
