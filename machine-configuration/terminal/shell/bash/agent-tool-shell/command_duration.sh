@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 AGENT_COMMAND_DURATION_REPORT_THRESHOLD_MILLISECONDS=1000
+AGENT_COMMAND_HEAVY_PROCESSOR_SECONDS=30
+MACOS_HEAVY_THERMAL_PRESSURE=2
 
 watch_agent_command() {
 	local parent_process_name
@@ -12,9 +14,9 @@ watch_agent_command() {
 	case "${parent_process_name##*/}" in
 	claude | opencode | .opencode-wrapp* | pi)
 		AGENT_COMMAND_STARTED=$EPOCHREALTIME
-		trap 'report_agent_command_duration; show_memory_guard_notice' EXIT
+		trap 'report_agent_command_duration; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
 		;;
-	codex | grok) trap show_memory_guard_notice EXIT ;;
+	codex | grok) trap 'report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT ;;
 	esac
 }
 
@@ -27,6 +29,20 @@ report_agent_command_duration() {
 	local elapsed_milliseconds=$(((${finished/[.,]/} - ${AGENT_COMMAND_STARTED/[.,]/}) / 1000))
 	((elapsed_milliseconds >= AGENT_COMMAND_DURATION_REPORT_THRESHOLD_MILLISECONDS)) || return 0
 	printf '[took %d.%ds]\n' $((elapsed_milliseconds / 1000)) $((elapsed_milliseconds % 1000 / 100)) >&2
+}
+
+report_heavy_command_on_a_hot_mac() {
+	((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 503)) && [[ $OSTYPE == darwin* ]] || return 0
+	local IFS=' ' used_by_children thermal_pressure duration processor_seconds=0
+	used_by_children=${ times; }
+	for duration in ${used_by_children##*$'\n'}; do
+		duration=${duration%%[.,]*}
+		processor_seconds=$((processor_seconds + ${duration%m*} * 60 + ${duration#*m}))
+	done
+	((processor_seconds >= AGENT_COMMAND_HEAVY_PROCESSOR_SECONDS)) || return 0
+	thermal_pressure=$(/usr/bin/notifyutil -g com.apple.system.thermalpressurelevel)
+	((${thermal_pressure##* } >= MACOS_HEAVY_THERMAL_PRESSURE)) || return 0
+	printf '[heat] This command used %d s of processor time while this Mac is overheated and lags for Lucas. He wants heavy commands on his other machines then: run the next one there over ssh.\n' "$processor_seconds" >&2
 }
 
 if [[ -n ${EPOCHREALTIME:-} ]]; then
