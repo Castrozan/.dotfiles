@@ -101,7 +101,7 @@ class MemoryGuard:
             pids=[process.pid for process in command.processes],
             footprint=gigabytes(command.footprint),
             growth=gigabytes(self.judge.growth(command)),
-            swapped_in_shortage=gigabytes(self.judge.swap_in_shortage),
+            swapped_out=gigabytes(self.judge.swap_since(self.judge.filling_began)),
             seconds_short=round(self.judge.seconds_short),
             pressure=self.judge.readings[-1].pressure,
             notice_left_in=noticed,
