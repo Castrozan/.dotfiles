@@ -14,7 +14,7 @@ watch_agent_command() {
 		parent_process_name=$(ps -o comm= -p "$PPID" 2>/dev/null)
 	fi
 	case "${parent_process_name##*/}" in
-	claude | opencode | .opencode-wrapp* | pi)
+	claude | opencode | opencode-pty | .opencode-wrapp* | pi)
 		give_way_to_the_user "$@"
 		AGENT_COMMAND_STARTED=$EPOCHREALTIME
 		trap 'set +e; report_agent_command_duration; report_heavy_command_on_a_hot_mac; show_memory_guard_notice' EXIT
